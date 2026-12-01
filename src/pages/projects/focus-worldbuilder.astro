@@ -64,25 +64,23 @@ const done = [
 	'The isometric island, builders and plots',
 	'Streaks, XP and town levels',
 	'Tested on a real iPhone',
-];
-const next = ['Error handling, release assets and TestFlight'];
-const later = [
-	'Repair a ruin with a short session, and a weekly emergency pause',
-	'More kinds of building and landmarks',
+	'Repairing a ruin with a short session, and a weekly emergency pause',
+	'More kinds of building, and landmarks',
 	'A focus trends screen',
 	'A world that grows, with a rotatable globe',
-	'Android, after the iPhone launch',
+	'Android',
 ];
+const next = ['Error handling, release assets and TestFlight'];
 ---
 
 <BaseLayout
 	title="Focus Worldbuilder · The Mindtrail"
-	description="Stay off your phone and a block-style town builds itself. An iPhone focus app I'm building in public."
+	description="Stay off your phone and a block-style town builds itself. A focus app I'm building in public."
 	image={overview}
 >
 	<article class="fw">
 		<section class="hero">
-			<p class="badge">Building in public · iPhone first</p>
+			<p class="badge">Building in public · Flutter app</p>
 			<h1>Stay off your phone.<br />Build a <em>town.</em></h1>
 			<p class="lede">
 				Focus Worldbuilder is a mobile app where little blocky workers build a hut, a house, a
@@ -173,7 +171,7 @@ const later = [
 			<h2>Where it's at</h2>
 			<p class="intro">
 				I'm building this in the open. The code is public on GitHub, and this is the honest state of
-				it. The first release is iPhone only, built with Flutter.
+				it. It's built with Flutter.
 			</p>
 			<div class="cols">
 				<div>
@@ -183,10 +181,6 @@ const later = [
 				<div>
 					<h3>In progress</h3>
 					<ul>{next.map((d) => <li>{d}</li>)}</ul>
-				</div>
-				<div>
-					<h3>Coming after launch</h3>
-					<ul>{later.map((d) => <li>{d}</li>)}</ul>
 				</div>
 			</div>
 		</section>
@@ -507,7 +501,7 @@ const later = [
 			grid-template-columns: repeat(2, 1fr);
 		}
 		.cols {
-			grid-template-columns: repeat(3, 1fr);
+			grid-template-columns: repeat(2, 1fr);
 		}
 	}
 	@media (min-width: 900px) {
