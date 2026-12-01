@@ -1,22 +1,27 @@
 ---
 import { type CollectionEntry, render } from 'astro:content';
-import { getNotes } from '../../lib/notes';
+import { getNotes, readingMinutes } from '../../lib/notes';
 import BlogPost from '../../layouts/BlogPost.astro';
 
 export async function getStaticPaths() {
 	const posts = await getNotes();
 	return posts.map((post, i) => ({
 		params: { slug: post.id },
-		// posts are newest-first, so the newer neighbour is the previous index
-		props: { post, next: posts[i - 1]?.id },
+		// newest first: the next note is the older neighbour, and the oldest wraps round to the newest
+		props: { post, next: posts.length > 1 ? posts[(i + 1) % posts.length] : undefined },
 	}));
 }
-type Props = { post: CollectionEntry<'blog'>; next?: string };
+type Props = { post: CollectionEntry<'blog'>; next?: CollectionEntry<'blog'> };
 
 const { post, next } = Astro.props;
 const { Content, headings } = await render(post);
 ---
 
-<BlogPost {...post.data} headings={headings} next={next}>
+<BlogPost
+	{...post.data}
+	headings={headings}
+	minutes={readingMinutes(post.body)}
+	next={next && { post: next, minutes: readingMinutes(next.body) }}
+>
 	<Content />
 </BlogPost>
