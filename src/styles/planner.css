@@ -581,10 +581,29 @@
 	background: none;
 	font-size: 12px;
 }
+/* never split a task name inside a word; a long word is clipped instead */
+.pl-blk .pl-hand {
+	min-width: 4em;
+	overflow-wrap: normal;
+}
 @media (pointer: coarse) {
 	.pl-ctl button {
 		min-width: 40px;
 		min-height: 40px;
+	}
+	/* four 40px buttons leave no room for the text on a phone: show them only on the block you tapped */
+	.pl-ctl {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		display: none;
+		align-items: center;
+		padding-left: 6px;
+		background: #fff7e6;
+	}
+	.pl-blk:focus-within .pl-ctl {
+		display: flex;
 	}
 }
 .pl-past {
