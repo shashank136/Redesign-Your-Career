@@ -149,7 +149,7 @@ Software engineering is the movement of data from one point to another.
 
   
 
-Prioritize by **urgency and importance**. Protect time for important-but-not-urgent work (learning a service deeply, writing docs).
+Prioritize by **urgency and importance**. Protect time for important-but-not-urgent work (learning a service deeply, writing docs). I keep a small [planner](/planner/) for exactly this.
 
   
 

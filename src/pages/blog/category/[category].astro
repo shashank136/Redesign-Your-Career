@@ -1,9 +1,9 @@
 ---
-import { getCollection } from 'astro:content';
 import NoteCard from '../../../components/NoteCard.astro';
 import SectionLabel from '../../../components/SectionLabel.astro';
 import { SITE_TITLE } from '../../../consts';
 import { CATEGORIES, CATEGORY_KEYS, type CategoryKey } from '../../../lib/categories';
+import { getNotes } from '../../../lib/notes';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 
 export function getStaticPaths() {
@@ -12,9 +12,7 @@ export function getStaticPaths() {
 
 const key = Astro.params.category as CategoryKey;
 const label = CATEGORIES[key];
-const posts = (await getCollection('blog', (p) => p.data.category === key)).sort(
-	(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
-);
+const posts = (await getNotes()).filter((p) => p.data.category === key);
 ---
 
 <BaseLayout title={`${label} · ${SITE_TITLE}`} description={`Notes on ${label.toLowerCase()}.`}>

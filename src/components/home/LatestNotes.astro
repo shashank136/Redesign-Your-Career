@@ -1,12 +1,10 @@
 ---
-import { getCollection } from 'astro:content';
 import NoteCard from '../NoteCard.astro';
 import SectionLabel from '../SectionLabel.astro';
 import { categoryLabel } from '../../lib/categories';
+import { getNotes } from '../../lib/notes';
 
-const posts = (await getCollection('blog'))
-	.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
-	.slice(0, 3);
+const posts = (await getNotes()).slice(0, 3);
 
 // Shown in empty slots until real notes exist.
 const upcoming = ['System Design', 'How I Work'];

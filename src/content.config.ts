@@ -16,7 +16,37 @@ const blog = defineCollection({
 			updatedDate: z.coerce.date().optional(),
 			category: z.enum(CATEGORY_KEYS).optional(),
 			heroImage: z.optional(image()),
+			// slug of a project in src/content/projects/ this note is part of
+			project: z.string().optional(),
+			// drafts are left out of every page, the feed and the sitemap
+			draft: z.boolean().default(false),
 		}),
 });
 
-export const collections = { blog };
+// One file per project. Adding a file is all it takes to list a project (see docs/adding-a-project.md).
+const projects = defineCollection({
+	loader: glob({ base: './src/content/projects', pattern: '**/*.md' }),
+	schema: ({ image }) =>
+		z.object({
+			title: z.string(),
+			tagline: z.string(), // one line for cards and the page intro
+			headline: z.string().optional(), // big title on the page, *word* is shown in amber; defaults to the title
+			kind: z.string(), // "Flutter app", "Web tool", ...
+			status: z.enum(['idea', 'building', 'live', 'paused']),
+			statusNote: z.string().optional(), // "TestFlight", "Phase 1"
+			started: z.coerce.date(),
+			order: z.number().default(100), // lower = shown first
+			cover: image().optional(),
+			tryUrl: z.string().optional(), // e.g. /planner/
+			tryLabel: z.string().default('Try it'),
+			repoUrl: z.string().url().optional(),
+			done: z.array(z.string()).default([]), // "Where it's at"
+			inProgress: z.array(z.string()).default([]),
+			next: z.array(z.string()).default([]),
+			// true when the project has its own hand-built page; the file then only adds it to the lists
+			customPage: z.boolean().default(false),
+			draft: z.boolean().default(false),
+		}),
+});
+
+export const collections = { blog, projects };

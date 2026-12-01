@@ -1,0 +1,155 @@
+---
+import { Image } from 'astro:assets';
+import { getEntry, render } from 'astro:content';
+import SectionLabel from '../../components/SectionLabel.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getNotes } from '../../lib/notes';
+import { getProjects } from '../../lib/projects';
+
+export async function getStaticPaths() {
+	// customPage projects keep their own file in src/pages/projects/
+	const projects = (await getProjects()).filter((p) => !p.data.customPage);
+	return projects.map((project) => ({ params: { slug: project.id }, props: { project } }));
+}
+
+const { project } = Astro.props;
+const { title, headline, tagline, kind, cover, tryUrl, tryLabel, repoUrl, done, inProgress, next } = project.data;
+const { Content, headings } = await render(project);
+const notes = (await getNotes()).filter((n) => n.data.project === project.id);
+const hasHow = headings.some((h) => h.slug === 'how-it-works');
+const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// "*Block*" in the headline becomes the amber word
+const headlineHtml = escape(headline ?? title).replace(/\*(.+?)\*/g, '<em>$1</em>');
+const columns = [
+	{ name: 'Done', items: done },
+	{ name: 'In progress', items: inProgress },
+	{ name: 'Next', items: next },
+].filter((c) => c.items.length);
+---
+
+<BaseLayout title={`${title} · The Mindtrail`} description={tagline} image={cover}>
+	<section class="hero section">
+		<SectionLabel num={`Building in public · ${kind}`} />
+		<h1 set:html={headlineHtml} />
+		<p class="sub">{tagline}</p>
+		<div class="cta">
+			{tryUrl && <a class="btn" href={tryUrl}>{tryLabel} <span aria-hidden="true">&rarr;</span></a>}
+			{hasHow && <a class="btn btn--ink" href="#how-it-works">How it works</a>}
+		</div>
+	</section>
+
+	{
+		cover && (
+			<figure class="cover section">
+				<Image src={cover} alt={`${title} screenshot`} width={1200} />
+			</figure>
+		)
+	}
+
+	<div class="body section">
+		<div class="prose"><Content /></div>
+	</div>
+
+	{
+		columns.length > 0 && (
+			<section class="status section">
+				<h2>Where it's at</h2>
+				<div class="cols">
+					{columns.map((c) => (
+						<div>
+							<h3 class="label">{c.name}</h3>
+							<ul>
+								{c.items.map((i) => (
+									<li>{i}</li>
+								))}
+							</ul>
+						</div>
+					))}
+				</div>
+			</section>
+		)
+	}
+
+	<section class="follow section">
+		<h2>Follow along</h2>
+		<ul class="links">
+			{notes.map((n) => <li><a href={`/blog/${n.id}/`}>{n.data.title} <span aria-hidden="true">&rarr;</span></a></li>)}
+			{repoUrl && <li><a href={repoUrl} rel="noopener">The code on GitHub <span aria-hidden="true">&rarr;</span></a></li>}
+			<li><a href="/rss.xml">Follow via RSS <span aria-hidden="true">&rarr;</span></a></li>
+			<li><a href="/projects/">All projects <span aria-hidden="true">&rarr;</span></a></li>
+		</ul>
+	</section>
+</BaseLayout>
+
+<style>
+	.hero,
+	.body,
+	.status,
+	.follow {
+		padding: 40px var(--pad);
+	}
+	.hero h1 {
+		max-width: 14ch;
+		margin-top: 24px;
+		font-size: clamp(44px, 8vw, 104px);
+		line-height: 0.92;
+	}
+	.hero h1 :global(em) {
+		color: var(--accent-ink);
+		font-style: normal;
+	}
+	.sub {
+		max-width: 56ch;
+		margin: 24px 0 0;
+		font-size: 18px;
+		line-height: 1.6;
+	}
+	.cta {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		margin-top: 28px;
+	}
+	.cover {
+		margin: 0;
+		padding: 32px var(--pad);
+	}
+	.cover :global(img) {
+		display: block;
+		width: 100%;
+		border: 1px solid var(--ink);
+	}
+	.body .prose {
+		max-width: 68ch;
+	}
+	.status h2,
+	.follow h2 {
+		font-size: 28px;
+	}
+	.cols {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 24px;
+		margin-top: 20px;
+	}
+	.cols ul,
+	.links {
+		margin: 8px 0 0;
+		padding-left: 1.1em;
+	}
+	.links {
+		padding: 0;
+		list-style: none;
+	}
+	.links a {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.links a:hover {
+		text-decoration: underline;
+	}
+</style>

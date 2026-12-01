@@ -3,12 +3,13 @@ import { Font } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { HAND_FONTS, INKS, QUADRANTS, QUADRANT_INFO } from '../scripts/planner/types';
 import '../styles/planner.css';
+import shot from '../assets/projects/planner.png';
 ---
 
 <BaseLayout
 	title="Planner · The Mindtrail"
-	description="A priority matrix and day planner. Saved only in your browser."
-	noindex
+	description="Free planner: sort tasks by urgency and importance, then time-block your day. Handwriting fonts, printable, no account."
+	image={shot}
 >
 	<Fragment slot="head">
 		{HAND_FONTS.map((f) => <Font cssVariable={f.cssVar} />)}

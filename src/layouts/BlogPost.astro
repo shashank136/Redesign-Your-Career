@@ -1,5 +1,6 @@
 ---
 import { Image } from 'astro:assets';
+import { getEntry } from 'astro:content';
 import type { MarkdownHeading } from 'astro';
 import type { CollectionEntry } from 'astro:content';
 import { categoryLabel } from '../lib/categories';
@@ -16,7 +17,9 @@ const {
 	category,
 	headings = [],
 	next,
+	project,
 } = Astro.props;
+const part = project ? await getEntry('projects', project) : undefined;
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const fmt = (d: Date) => d.toLocaleDateString('en-us', { year: 'numeric', month: 'short', day: 'numeric' });
 ---
@@ -39,6 +42,13 @@ const fmt = (d: Date) => d.toLocaleDateString('en-us', { year: 'numeric', month:
 	</div>
 	<article>
 		<header class="head section">
+			{
+				part && (
+					<p class="label part">
+						Part of: <a href={`/projects/${part.id}/`}>{part.data.title} <span aria-hidden="true">&rarr;</span></a>
+					</p>
+				)
+			}
 			<p class="label meta">
 				{categoryLabel(category)} · <time datetime={pubDate.toISOString()}>{fmt(pubDate)}</time>
 				{updatedDate && <> · Updated <time datetime={updatedDate.toISOString()}>{fmt(updatedDate)}</time></>}
@@ -144,6 +154,10 @@ const fmt = (d: Date) => d.toLocaleDateString('en-us', { year: 'numeric', month:
 	}
 	.meta {
 		margin-bottom: 24px;
+	}
+	.part {
+		margin-bottom: 12px;
+		font-weight: 600;
 	}
 	h1 {
 		max-width: 16ch;
