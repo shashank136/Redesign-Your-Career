@@ -1,9 +1,11 @@
 ---
 import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
 import NoteCard from '../../components/NoteCard.astro';
 import SectionLabel from '../../components/SectionLabel.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
 import { categoryLabel } from '../../lib/categories';
+import banner from '../../assets/notes-banner.jpg';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 const posts = (await getCollection('blog')).sort(
@@ -16,6 +18,15 @@ const posts = (await getCollection('blog')).sort(
 		<SectionLabel num="Notes" />
 		<h1>Every note<br />on the trail</h1>
 	</section>
+	<div class="banner">
+		<Image
+			src={banner}
+			alt="A lone astronaut walking a narrow ridge trail toward a snow-covered summit above the clouds"
+			width={928}
+			height={1152}
+			loading="lazy"
+		/>
+	</div>
 	<section class="list">
 		<div class="grid">
 			{
@@ -42,6 +53,22 @@ const posts = (await getCollection('blog')).sort(
 		margin-top: 28px;
 		font-size: clamp(56px, 8vw, 110px);
 		line-height: 0.9;
+	}
+	.banner {
+		padding: 32px var(--pad) 0;
+	}
+	.banner :global(img) {
+		display: block;
+		width: 100%;
+		aspect-ratio: 21 / 9;
+		object-fit: cover;
+		object-position: 50% 62%;
+		border: 1px solid var(--ink);
+	}
+	@media (max-width: 720px) {
+		.banner :global(img) {
+			aspect-ratio: 4 / 3;
+		}
 	}
 	.list {
 		padding: 32px var(--pad) 56px;

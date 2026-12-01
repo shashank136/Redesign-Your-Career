@@ -1,5 +1,6 @@
 ---
-import Contours from '../Contours.astro';
+import { Image } from 'astro:assets';
+import aboutPhoto from '../../assets/about-astronaut-office.jpg';
 import SectionLabel from '../SectionLabel.astro';
 import { CATEGORIES } from '../../lib/categories';
 
@@ -17,10 +18,15 @@ const trails = Object.entries(CATEGORIES);
 		<a class="more label" href="/about">Learn more <span aria-hidden="true">&rarr;</span></a>
 	</div>
 
-	<!-- [ABOUT_PHOTO]: replace this block with the B&W image when it exists. -->
 	<div class="panel photo">
-		<div class="photo-box" aria-hidden="true">
-			<Contours />
+		<div class="photo-box">
+			<Image
+				src={aboutPhoto}
+				alt="An astronaut working on a laptop at a desk in an office overlooking city lights at dusk"
+				width={1200}
+				height={896}
+				loading="lazy"
+			/>
 		</div>
 	</div>
 
@@ -82,12 +88,17 @@ const trails = Object.entries(CATEGORIES);
 	.photo-box {
 		position: relative;
 		flex: 1;
-		min-height: 260px;
+		min-height: 300px;
 		background: var(--paper-3);
 		overflow: hidden;
 	}
-	.photo-box :global(.contours) {
-		opacity: 0.35;
+	.photo-box :global(img) {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: 68% 45%;
 	}
 	.trails {
 		flex: 1 1 260px;
