@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /me/
+Disallow: /api/
 
 Sitemap: https://themindtrail.com/sitemap-index.xml

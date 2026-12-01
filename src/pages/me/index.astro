@@ -1,0 +1,82 @@
+---
+import SectionLabel from '../../components/SectionLabel.astro';
+import { SITE_TITLE } from '../../consts';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export const prerender = false;
+
+// src/middleware.ts has already checked the sign-in; refuse here too if it somehow did not run.
+const user = Astro.locals.user;
+if (!user) return new Response('Sign-in required.', { status: 401, headers: { 'cache-control': 'no-store' } });
+Astro.response.headers.set('cache-control', 'private, no-store');
+
+// Built in later phases; shown as plain text until they exist so nothing here is a dead link.
+const areas = [
+	{ title: 'Planner', text: 'Your planner, synced and with every day kept.', when: 'Phase 2' },
+	{ title: 'Expeditions', text: 'Habits tracked from your time blocks, and weekly logs.', when: 'Phase 3' },
+	{ title: 'Export', text: 'Everything as Markdown files and one data file.', when: 'Phase 4' },
+];
+---
+
+<BaseLayout title={`Private area · ${SITE_TITLE}`} description="Signed-in area." noindex>
+	<section class="head section">
+		<SectionLabel num="Private" />
+		<h1>Signed in</h1>
+		<p class="who">
+			{user.email} · <a href="/cdn-cgi/access/logout">Sign out</a>
+		</p>
+	</section>
+	<section class="areas">
+		{
+			areas.map((a) => (
+				<div class="card">
+					<p class="label when">Coming in {a.when}</p>
+					<h2>{a.title}</h2>
+					<p>{a.text}</p>
+				</div>
+			))
+		}
+	</section>
+</BaseLayout>
+
+<style>
+	.head {
+		padding: 40px var(--pad);
+	}
+	.head h1 {
+		margin-top: 24px;
+		font-size: clamp(44px, 8vw, 104px);
+	}
+	.who {
+		margin: 20px 0 0;
+		color: var(--ink);
+	}
+	.who a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		color: var(--accent-ink);
+		font-weight: 600;
+	}
+	.areas {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+		gap: 16px;
+		padding: 32px var(--pad) 56px;
+	}
+	.card {
+		padding: 20px;
+		border: 1px dashed var(--ink);
+	}
+	.when {
+		color: var(--ink-3);
+	}
+	h2 {
+		margin: 8px 0;
+		font-size: 32px;
+	}
+	.card p:last-child {
+		margin: 0;
+		line-height: 1.5;
+	}
+</style>
