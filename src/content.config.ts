@@ -15,6 +15,8 @@ const blog = defineCollection({
 			pubDate: z.coerce.date(),
 			updatedDate: z.coerce.date().optional(),
 			category: z.enum(CATEGORY_KEYS).optional(),
+			// a word in the title shown in amber on the post page, like "trail" on the home page
+			accent: z.string().optional(),
 			heroImage: z.optional(image()),
 			// slug of a project in src/content/projects/ this note is part of
 			project: z.string().optional(),

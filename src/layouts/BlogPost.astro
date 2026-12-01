@@ -15,11 +15,18 @@ const {
 	updatedDate,
 	heroImage,
 	category,
+	accent,
 	headings = [],
 	next,
 	project,
 } = Astro.props;
 const part = project ? await getEntry('projects', project) : undefined;
+// split the title around the accent word so it can be coloured; the plain title stays everywhere else
+const at = accent ? title.toLowerCase().indexOf(accent.toLowerCase()) : -1;
+const parts =
+	accent && at >= 0
+		? [title.slice(0, at), title.slice(at, at + accent.length), title.slice(at + accent.length)]
+		: [title];
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const fmt = (d: Date) => d.toLocaleDateString('en-us', { year: 'numeric', month: 'short', day: 'numeric' });
 ---
@@ -53,7 +60,7 @@ const fmt = (d: Date) => d.toLocaleDateString('en-us', { year: 'numeric', month:
 				{categoryLabel(category)} · <time datetime={pubDate.toISOString()}>{fmt(pubDate)}</time>
 				{updatedDate && <> · Updated <time datetime={updatedDate.toISOString()}>{fmt(updatedDate)}</time></>}
 			</p>
-			<h1>{title}</h1>
+			<h1>{parts.length === 3 ? <>{parts[0]}<span class="hl">{parts[1]}</span>{parts[2]}</> : title}</h1>
 			<p class="desc">{description}</p>
 		</header>
 
@@ -162,8 +169,11 @@ const fmt = (d: Date) => d.toLocaleDateString('en-us', { year: 'numeric', month:
 	h1 {
 		max-width: 16ch;
 		font-size: clamp(40px, 6vw, 80px);
-		line-height: 0.92;
+		line-height: 0.88;
 		text-wrap: balance;
+	}
+	h1 .hl {
+		color: var(--accent-ink);
 	}
 	.desc {
 		max-width: 60ch;
