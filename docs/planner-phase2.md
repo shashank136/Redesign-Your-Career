@@ -30,7 +30,7 @@ else, and nothing changes for them.
 
 ## Turning it on (one-time)
 
-1. **Cloudflare dashboard → Zero Trust**: enable it (choose a team name; the free plan covers up to 50 users).
+1. **Zero Trust** enabled on the account (done).
 2. **Access → Applications → Add → Self-hosted**: domain `themindtrail.com`, path `api/*`. Policy: Allow, Emails =
    the owner's address. Login method: One-time PIN.
 3. Copy the application's **AUD tag** and the **team domain** (`https://<team>.cloudflareaccess.com`) into the `vars` of

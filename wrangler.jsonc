@@ -15,9 +15,9 @@
 		}
 	],
 	// Cloudflare Access (Zero Trust) settings used to verify the login token on /api/*.
-	// Fill both after creating the Access application; while empty, the API answers 401 to everyone.
+	// Not secrets: the team domain and the application's AUD tag. Empty values make the API answer 401 to everyone.
 	"vars": {
-		"ACCESS_TEAM_DOMAIN": "",
-		"ACCESS_AUD": ""
+		"ACCESS_TEAM_DOMAIN": "https://jolly-voice-cb8b.cloudflareaccess.com",
+		"ACCESS_AUD": "18f0a72177e19bce1ab60b6a0da1709f9ec532e3cda60e5747c9a69599c990df"
 	}
 }
