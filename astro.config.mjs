@@ -11,41 +11,24 @@ export default defineConfig({
 	fonts: [
 		{
 			provider: fontProviders.google(),
-			name: 'Instrument Serif',
-			cssVariable: '--font-display',
+			name: 'Anton',
+			cssVariable: '--f-anton',
 			weights: ['400'],
-			styles: ['normal', 'italic'],
-			fallbacks: ['Georgia', 'serif'],
+			fallbacks: ['Impact', 'sans-serif'],
 		},
 		{
 			provider: fontProviders.google(),
-			name: 'Newsreader',
-			cssVariable: '--font-body',
-			weights: ['400', '700'],
-			styles: ['normal', 'italic'],
-			fallbacks: ['Georgia', 'serif'],
+			name: 'Inter',
+			cssVariable: '--f-inter',
+			weights: ['400', '500', '600'],
+			fallbacks: ['system-ui', 'sans-serif'],
 		},
 		{
-			provider: fontProviders.local(),
-			name: 'Atkinson',
-			cssVariable: '--font-atkinson',
-			fallbacks: ['sans-serif'],
-			options: {
-				variants: [
-					{
-						src: ['./src/assets/fonts/atkinson-regular.woff'],
-						weight: 400,
-						style: 'normal',
-						display: 'swap',
-					},
-					{
-						src: ['./src/assets/fonts/atkinson-bold.woff'],
-						weight: 700,
-						style: 'normal',
-						display: 'swap',
-					},
-				],
-			},
+			provider: fontProviders.google(),
+			name: 'Caveat',
+			cssVariable: '--f-caveat',
+			weights: ['600'],
+			fallbacks: ['cursive'],
 		},
 	],
 });

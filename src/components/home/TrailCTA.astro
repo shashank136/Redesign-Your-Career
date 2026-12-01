@@ -1,0 +1,85 @@
+---
+import Contours from '../Contours.astro';
+---
+
+<section class="cta section">
+	<div class="left">
+		<h2>Walk the<br />trail with<br />me</h2>
+		<svg
+			class="arrow"
+			xmlns="http://www.w3.org/2000/svg"
+			viewBox="0 0 260 60"
+			aria-hidden="true"
+		>
+			<path d="M6 40 C 70 18, 150 14, 236 26" fill="none" stroke="#111827" stroke-width="3" stroke-linecap="round"
+			></path>
+			<path d="M212 10 L240 27 L214 44" fill="none" stroke="#111827" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"
+			></path>
+		</svg>
+		<p class="label ask">Want the next note?</p>
+		<p class="label muted">New notes, straight to your reader. No algorithm.</p>
+		<a class="btn btn--ink" href="/rss.xml">Follow via RSS <span aria-hidden="true">&rarr;</span></a>
+	</div>
+	<div class="map">
+		<Contours />
+		<p class="label wp" aria-hidden="true">WP 01<br />Elev. &rarr; Senior</p>
+	</div>
+</section>
+
+<style>
+	.cta {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	.left {
+		position: relative;
+		flex: 1 1 480px;
+		padding: 56px var(--pad) 48px 64px;
+	}
+	h2 {
+		margin-bottom: 28px;
+		font-size: clamp(56px, 6.6vw, 92px);
+	}
+	.arrow {
+		position: absolute;
+		top: 70px;
+		left: 46%;
+		width: 220px;
+		height: 52px;
+	}
+	.ask {
+		margin-bottom: 6px;
+		font-size: 13px;
+		letter-spacing: 0.14em;
+	}
+	.muted {
+		margin-bottom: 20px;
+		color: var(--ink-3);
+		font-size: 11px;
+	}
+	.map {
+		position: relative;
+		flex: 1 1 380px;
+		min-height: 380px;
+		overflow: hidden;
+		background: var(--paper-2);
+	}
+	.wp {
+		position: absolute;
+		right: 24px;
+		bottom: 20px;
+		font-size: 10px;
+		text-align: right;
+	}
+	@media (max-width: 720px) {
+		.left {
+			padding: 40px var(--pad);
+		}
+		.arrow {
+			display: none;
+		}
+		.map {
+			min-height: 260px;
+		}
+	}
+</style>

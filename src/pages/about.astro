@@ -1,0 +1,32 @@
+---
+import SectionLabel from '../components/SectionLabel.astro';
+import { SITE_TITLE } from '../consts';
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title={`About · ${SITE_TITLE}`} description="About The Mindtrail and the engineer behind it.">
+	<section class="head section">
+		<SectionLabel num="02" text="About" />
+		<h1>More than<br />code</h1>
+	</section>
+	<section class="body">
+		<div class="prose">
+			<!-- [ABOUT_COPY]: the owner will provide this text. -->
+			<p>[ABOUT_COPY]</p>
+		</div>
+	</section>
+</BaseLayout>
+
+<style>
+	.head {
+		padding: 40px var(--pad) 48px;
+	}
+	h1 {
+		margin-top: 28px;
+		font-size: clamp(56px, 8vw, 110px);
+		line-height: 0.9;
+	}
+	.body {
+		padding: 40px var(--pad) 72px;
+	}
+</style>

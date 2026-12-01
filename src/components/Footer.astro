@@ -1,40 +1,67 @@
 ---
-import { SITE_TITLE } from '../consts';
+import { GITHUB_URL, LINKEDIN_URL, SITE_TITLE } from '../consts';
 ---
 
 <footer>
-	<div class="inner">
-		<span>&copy; {new Date().getFullYear()} {SITE_TITLE}</span>
-		<a href="/rss.xml">RSS</a>
+	<div class="row">
+		<span class="name">{SITE_TITLE}</span>
+		<nav aria-label="Footer" class="links">
+			<a href="/rss.xml">RSS</a>
+			<a href={GITHUB_URL}>GitHub</a>
+			<a href={LINKEDIN_URL}>LinkedIn</a>
+		</nav>
+		<span class="rule" aria-hidden="true"></span>
+		<p class="label copy">&copy; {new Date().getFullYear()} {SITE_TITLE}. All rights reserved.</p>
 	</div>
 </footer>
 
 <style>
 	footer {
-		border-top: 1px solid var(--border);
-		color: var(--muted);
-		font-family: var(--font-ui);
-		font-size: 0.8rem;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
+		border-top: 1px solid var(--rule);
 	}
-	.inner {
+	.row {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: space-between;
-		gap: 0.5rem 1rem;
-		max-width: var(--page-width);
-		margin: 0 auto;
-		padding: 1.5rem var(--gutter) 2.5rem;
+		align-items: center;
+		gap: 8px 24px;
+		padding: 18px var(--pad);
 	}
-	a {
+	.name {
+		color: var(--ink);
+		font-family: var(--font-display);
+		font-size: 20px;
+		text-transform: uppercase;
+	}
+	.links {
+		display: flex;
+		gap: 8px;
+	}
+	.links a {
 		display: inline-flex;
 		align-items: center;
 		min-height: 44px;
-		color: inherit;
+		padding: 0 8px;
+		color: var(--ink);
+		font-size: 10px;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
 		text-decoration: none;
 	}
-	a:hover {
-		color: var(--accent);
+	.links a:hover {
+		text-decoration: underline;
+	}
+	.rule {
+		width: 60px;
+		height: 1px;
+		margin-left: auto;
+		background: var(--ink);
+	}
+	.copy {
+		font-size: 10px;
+	}
+	@media (max-width: 720px) {
+		.rule {
+			display: none;
+		}
 	}
 </style>

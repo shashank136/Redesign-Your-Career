@@ -1,107 +1,21 @@
 ---
-import PageHeader from '../components/PageHeader.astro';
-import PostList from '../components/PostList.astro';
+import { getCollection } from 'astro:content';
+import About from '../components/home/About.astro';
+import Hero from '../components/home/Hero.astro';
+import LatestNotes from '../components/home/LatestNotes.astro';
+import TrailCTA from '../components/home/TrailCTA.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
-import Base from '../layouts/Base.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const [latest] = (await getCollection('blog')).sort(
+	(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+);
+const latestHref = latest ? `/blog/${latest.id}/` : '/blog/';
 ---
 
-<Base title={SITE_TITLE} description={SITE_DESCRIPTION}>
-	<PageHeader lede="A personal space where I write down what I learn about engineering and share what I'm building, in public.">
-		<Fragment slot="eyebrow">Welcome</Fragment>
-		Follow the <em>trail</em> of how I think and build.
-	</PageHeader>
-
-	<section>
-		<h2>What you'll find here</h2>
-		<div class="columns">
-			<div class="col">
-				<p class="num">01</p>
-				<h3>Engineering notes</h3>
-				<p>
-					What six years of building software, in India and then the US, taught me: how to know a
-					system, work through ambiguity, and be seen doing it.
-				</p>
-				<a href="/blog/">Read the notes &rarr;</a>
-			</div>
-			<div class="col">
-				<p class="num">02</p>
-				<h3>Building in public</h3>
-				<p>
-					The projects I'm working on, shared as I go: the decisions, the dead ends, and what I'd
-					do differently. This site is the first one.
-				</p>
-			</div>
-		</div>
-	</section>
-
-	<section>
-		<h2>Latest</h2>
-		<PostList />
-	</section>
-</Base>
-
-<style>
-	section + section {
-		margin-top: clamp(3rem, 8vw, 5rem);
-	}
-	h2 {
-		margin-bottom: 1.5rem;
-		color: var(--muted);
-		font-family: var(--font-ui);
-		font-size: 0.8rem;
-		font-weight: 400;
-		letter-spacing: 0.1em;
-		line-height: 1.4;
-		text-transform: uppercase;
-	}
-	.columns {
-		display: grid;
-		border-top: 1px solid var(--border);
-	}
-	.col {
-		padding: 1.75rem 0;
-		border-bottom: 1px solid var(--border);
-	}
-	.num {
-		margin: 0 0 1rem;
-		color: var(--accent);
-		font-family: var(--font-ui);
-		font-size: 0.8rem;
-		letter-spacing: 0.1em;
-	}
-	h3 {
-		font-size: clamp(1.9rem, 5vw, 2.6rem);
-	}
-	.col p:not(.num) {
-		max-width: 28rem;
-		margin: 0.8rem 0 0;
-		color: var(--muted);
-	}
-	.col a {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		margin-top: 0.6rem;
-		font-family: var(--font-ui);
-		font-size: 0.8rem;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		text-decoration: none;
-	}
-	.col a:hover {
-		text-decoration: underline;
-		text-underline-offset: 5px;
-	}
-	@media (min-width: 720px) {
-		.columns {
-			grid-template-columns: 1fr 1fr;
-		}
-		.col {
-			padding: 2rem 2rem 2rem 0;
-		}
-		.col + .col {
-			padding-left: 2rem;
-			border-left: 1px solid var(--border);
-		}
-	}
-</style>
+<BaseLayout title={SITE_TITLE} description={SITE_DESCRIPTION}>
+	<Hero latestHref={latestHref} />
+	<About />
+	<LatestNotes />
+	<TrailCTA />
+</BaseLayout>

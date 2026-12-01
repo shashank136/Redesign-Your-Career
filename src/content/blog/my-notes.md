@@ -2,6 +2,7 @@
 title: 'Working as a senior engineer before the title'
 description: 'What I learned over six years of engineering, in India and the US: knowing, working, and being seen'
 pubDate: 'Nov 30 2026'
+category: 'Career'
 ---
 
 > Goal: work as a strong senior engineer *before* the title, not after.

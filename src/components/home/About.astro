@@ -1,0 +1,118 @@
+---
+import Contours from '../Contours.astro';
+import SectionLabel from '../SectionLabel.astro';
+
+const trails = ['Career', 'System Design', 'How I Work', 'Building in Public', "What's on My Mind"];
+---
+
+<section class="about section">
+	<div class="panel intro">
+		<SectionLabel num="02" text="About" />
+		<h2>More than<br />code</h2>
+		<p>
+			I write down what's on my mind as an engineer — what I learn, how I work, what I'm building in
+			public — so others on the same trail can grow faster.
+		</p>
+		<a class="more label" href="/about">Learn more <span aria-hidden="true">&rarr;</span></a>
+	</div>
+
+	<!-- [ABOUT_PHOTO]: replace this block with the B&W image when it exists. -->
+	<div class="panel photo">
+		<div class="photo-box" role="img" aria-label="Placeholder for an About photo">
+			<Contours />
+		</div>
+	</div>
+
+	<div class="panel trails">
+		<h3>Trails</h3>
+		<span class="short" aria-hidden="true"></span>
+		<ul>
+			{trails.map((t) => <li>{t}</li>)}
+		</ul>
+		<a class="more label" href="/blog">View all notes <span aria-hidden="true">&rarr;</span></a>
+	</div>
+</section>
+
+<style>
+	.about {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	.panel {
+		display: flex;
+		flex-direction: column;
+	}
+	.intro {
+		flex: 1 1 340px;
+		padding: 32px var(--pad);
+	}
+	h2 {
+		margin: 24px 0 20px;
+		font-size: clamp(44px, 4.6vw, 62px);
+	}
+	.intro p {
+		max-width: 380px;
+		margin: 0 0 28px;
+		font-size: 14px;
+		line-height: 1.7;
+	}
+	.more {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 44px;
+		margin-top: auto;
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.more:hover {
+		text-decoration: underline;
+	}
+	.photo {
+		flex: 1 1 380px;
+		padding: 32px 0;
+	}
+	.photo-box {
+		position: relative;
+		flex: 1;
+		min-height: 260px;
+		background: var(--paper-3);
+		overflow: hidden;
+	}
+	.photo-box :global(.contours) {
+		opacity: 0.35;
+	}
+	.trails {
+		flex: 1 1 260px;
+		padding: 32px var(--pad);
+		border-left: 1px solid var(--rule);
+	}
+	h3 {
+		font-size: 30px;
+	}
+	.short {
+		display: block;
+		width: 40px;
+		height: 1px;
+		margin: 16px 0 12px;
+		background: var(--ink);
+	}
+	ul {
+		margin: 0 0 24px;
+		padding: 0;
+		list-style: none;
+		font-size: 14px;
+	}
+	li {
+		padding: 7px 0;
+	}
+	@media (max-width: 720px) {
+		.trails {
+			border-left: 0;
+			border-top: 1px solid var(--rule);
+		}
+		.photo {
+			padding: 0;
+		}
+	}
+</style>

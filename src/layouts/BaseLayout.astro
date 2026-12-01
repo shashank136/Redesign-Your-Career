@@ -15,10 +15,12 @@ interface Props {
 		<BaseHead {...Astro.props} />
 	</head>
 	<body>
-		<Header />
-		<main>
-			<slot />
-		</main>
-		<Footer />
+		<div class="frame">
+			<Header />
+			<main>
+				<slot />
+			</main>
+			<Footer />
+		</div>
 	</body>
 </html>

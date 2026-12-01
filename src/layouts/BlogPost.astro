@@ -2,38 +2,50 @@
 import { Image } from 'astro:assets';
 import type { MarkdownHeading } from 'astro';
 import type { CollectionEntry } from 'astro:content';
-import FormattedDate from '../components/FormattedDate.astro';
-import PageHeader from '../components/PageHeader.astro';
-import Base from './Base.astro';
+import BaseLayout from './BaseLayout.astro';
 
-type Props = CollectionEntry<'blog'>['data'] & { headings?: MarkdownHeading[] };
+type Props = CollectionEntry<'blog'>['data'] & { headings?: MarkdownHeading[]; next?: string };
 
-const { title, description, pubDate, updatedDate, heroImage, headings = [] } = Astro.props;
+const {
+	title,
+	description,
+	pubDate,
+	updatedDate,
+	heroImage,
+	category = 'Note',
+	headings = [],
+	next,
+} = Astro.props;
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const fmt = (d: Date) => d.toLocaleDateString('en-us', { year: 'numeric', month: 'short', day: 'numeric' });
 ---
 
-<Base title={title} description={description}>
+<BaseLayout title={title} description={description}>
 	<article>
-		<PageHeader lede={description}>
-			<Fragment slot="eyebrow">
-				<FormattedDate date={pubDate} />
-				{
-					updatedDate && (
-						<>
-							<span aria-hidden="true">·</span> Updated <FormattedDate date={updatedDate} />
-						</>
-					)
-				}
-			</Fragment>
-			{title}
-		</PageHeader>
-		{heroImage && <Image class="hero" width={1020} height={510} src={heroImage} alt="" />}
+		<header class="head section">
+			<p class="label meta">
+				{category} · <time datetime={pubDate.toISOString()}>{fmt(pubDate)}</time>
+				{updatedDate && <> · Updated <time datetime={updatedDate.toISOString()}>{fmt(updatedDate)}</time></>}
+			</p>
+			<h1>{title}</h1>
+			<p class="desc">{description}</p>
+		</header>
+
+		{
+			heroImage && (
+				<figure class="fig">
+					<Image class="photo" src={heroImage} alt="" width={1200} height={600} />
+					<figcaption class="label">Fig. 01</figcaption>
+				</figure>
+			)
+		}
+
 		<div class="body">
 			{
 				toc.length > 1 && (
 					<aside class="toc">
 						<details>
-							<summary>On this page</summary>
+							<summary class="label">On this page</summary>
 							<nav aria-label="Table of contents">
 								<ul>
 									{toc.map((h) => (
@@ -51,80 +63,19 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 				<slot />
 			</div>
 		</div>
-	</article>
-</Base>
 
-<style>
-	.hero {
-		display: block;
-		width: 100%;
-		margin-bottom: 3rem;
-		border-radius: 12px;
-	}
-	.toc {
-		margin-bottom: 2.5rem;
-		padding: 0.25rem 1.2rem;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		font-family: var(--font-ui);
-		font-size: 0.9rem;
-	}
-	summary {
-		display: flex;
-		align-items: center;
-		min-height: 44px;
-		color: var(--muted);
-		font-size: 0.8rem;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		cursor: pointer;
-	}
-	.toc ul {
-		margin: 0 0 0.8rem;
-		padding: 0;
-		list-style: none;
-	}
-	.toc li a {
-		display: block;
-		padding: 0.4rem 0;
-		color: var(--text);
-		line-height: 1.35;
-		text-decoration: none;
-	}
-	.toc li.sub a {
-		padding-left: 1rem;
-		font-size: 0.9em;
-		color: var(--muted);
-	}
-	.toc a:hover {
-		color: var(--accent);
-	}
-	/* Wide screens: contents in a sticky left column, prose in a readable measure. */
-	@media (min-width: 1000px) {
-		.body {
-			display: grid;
-			grid-template-columns: 14rem minmax(0, 42rem);
-			column-gap: 4rem;
-		}
-		.toc {
-			margin: 0;
-			padding: 0;
-			background: none;
-			border: none;
-		}
-		.toc details {
-			position: sticky;
-			top: 2rem;
-			max-height: calc(100vh - 4rem);
-			overflow-y: auto;
-		}
-		summary {
-			cursor: default;
-			pointer-events: none;
-		}
-	}
-</style>
+		<nav class="pager section" aria-label="Notes">
+			<a class="label" href="/blog"><span aria-hidden="true">&larr;</span> Back to notes</a>
+			{
+				next && (
+					<a class="label" href={`/blog/${next}/`}>
+						Next note <span aria-hidden="true">&rarr;</span>
+					</a>
+				)
+			}
+		</nav>
+	</article>
+</BaseLayout>
 
 <script>
 	// Contents list starts collapsed on phones, open on wide screens.
@@ -132,3 +83,113 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 		document.querySelector('.toc details')?.setAttribute('open', '');
 	}
 </script>
+
+<style>
+	.head {
+		padding: 40px var(--pad) 40px;
+	}
+	.meta {
+		margin-bottom: 24px;
+	}
+	h1 {
+		max-width: 16ch;
+		font-size: clamp(40px, 6vw, 80px);
+		line-height: 0.92;
+		text-wrap: balance;
+	}
+	.desc {
+		max-width: 60ch;
+		margin: 24px 0 0;
+		font-size: 18px;
+		line-height: 1.6;
+	}
+	.fig {
+		margin: 0;
+		padding: 32px var(--pad) 0;
+	}
+	.fig :global(.photo) {
+		display: block;
+		width: 100%;
+		border: 1px solid var(--ink);
+		filter: grayscale(1);
+	}
+	.fig figcaption {
+		margin-top: 8px;
+		color: var(--ink-3);
+	}
+	.body {
+		padding: 40px var(--pad) 64px;
+	}
+	.toc {
+		margin-bottom: 32px;
+		padding: 0 16px;
+		border: 1px solid var(--rule);
+		font-size: 14px;
+	}
+	summary {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		cursor: pointer;
+	}
+	.toc ul {
+		margin: 0 0 12px;
+		padding: 0;
+		list-style: none;
+	}
+	.toc li a {
+		display: block;
+		padding: 6px 0;
+		color: var(--ink);
+		line-height: 1.35;
+		text-decoration: none;
+	}
+	.toc li.sub a {
+		padding-left: 14px;
+		color: var(--ink-3);
+	}
+	.toc a:hover {
+		text-decoration: underline;
+	}
+	@media (min-width: 1000px) {
+		.body {
+			display: grid;
+			grid-template-columns: 14rem minmax(0, 68ch);
+			column-gap: 56px;
+		}
+		.toc {
+			margin: 0;
+			padding: 0;
+			border: 0;
+		}
+		.toc details {
+			position: sticky;
+			top: 24px;
+			max-height: calc(100vh - 48px);
+			overflow-y: auto;
+		}
+		summary {
+			cursor: default;
+			pointer-events: none;
+		}
+	}
+	.pager {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 8px 16px;
+		padding: 8px var(--pad);
+		border-top: 1px solid var(--rule);
+	}
+	.pager a {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.pager a:hover {
+		text-decoration: underline;
+	}
+</style>
