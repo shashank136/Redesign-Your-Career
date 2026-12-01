@@ -8,6 +8,9 @@ The look is "Swiss editorial": a hairline grid, giant condensed uppercase type, 
 3. **Square and flat.** No rounded cards, no drop shadows, no gradients, no emoji. The only rounded things are the logo tile and the 30px circular arrow buttons on note cards.
 4. **Photos are black and white.** Images arrive already graded; do not add CSS filters to them. (Post `heroImage` files are the exception: they are rendered grayscale by `NoteCard`/`BlogPost`.)
 
+## Project pages (the exception)
+A project page under `src/pages/projects/` may use its **own bright palette, rounded cards and playful imagery** so it reflects the product (see `projects/focus-worldbuilder.astro`, which takes its colours from the app's art). Keep the shared shell (`BaseLayout`: header, footer, frame), Anton headings, Inter body text, the 720px breakpoint, the accessibility rules and the no-invented-content rule. Scope the page's colours in its own `<style>` block; don't change the global tokens.
+
 ## Type
 - **Display:** Anton, uppercase, very tight (`line-height` 0.88-0.92), sized with `clamp()`. Used for h1-h4 (set globally). Page h1 on inner pages: `clamp(56px, 8vw, 110px)`, `line-height: 0.9`.
 - **Body:** Inter, 16px / 1.6, colour `--ink-2`. Long-form text uses `.prose` (18px / 1.7, max-width 68ch).

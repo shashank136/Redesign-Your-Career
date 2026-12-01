@@ -1,0 +1,527 @@
+---
+import { Image } from 'astro:assets';
+import closeup from '../../assets/focus/town-closeup.png';
+import overview from '../../assets/focus/town-overview.png';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const REPO = 'https://github.com/shashank136/FocusTown';
+
+const steps = [
+	{
+		n: '1',
+		title: 'Pick your time',
+		text: 'Spin the wheel dial from 10 to 120 minutes. It clicks and taps as you turn it.',
+	},
+	{
+		n: '2',
+		title: 'Put the phone down',
+		text: 'Little builders start a hut, a house, a tower or even a castle. The longer you focus, the bigger it gets.',
+	},
+	{
+		n: '3',
+		title: 'Watch it grow',
+		text: 'Finish and your town grows. Leave early and the builders stop, and the site becomes a ruin.',
+	},
+];
+
+const features = [
+	{
+		tone: 'green',
+		title: 'Your own island',
+		text: 'The whole island starts as forest. You choose a plot, only that plot is cleared, and the builders work there. Finish sessions to unlock more plots.',
+	},
+	{
+		tone: 'red',
+		title: 'Builders on the line',
+		text: 'Completed buildings add builders to your town. Fail, and builders are lost. Lose them all and the Last Builder rule lets you recover with short huts.',
+	},
+	{
+		tone: 'sun',
+		title: 'Streaks, XP and levels',
+		text: 'Grow a daily streak, earn XP and raise your town level as you stack up focused time.',
+	},
+	{
+		tone: 'sky',
+		title: 'Fair to real life',
+		text: 'Lock your phone, put it face down, or take a call: none of that counts against you. Switching apps gets a short grace period and a warning first.',
+	},
+	{
+		tone: 'green',
+		title: 'Private by design',
+		text: 'Works fully offline. No accounts, no ads, no analytics.',
+	},
+	{
+		tone: 'sun',
+		title: 'Light on your phone',
+		text: 'The frame rate is capped and drops in Low Power Mode. Nothing is drawn while the app is in the background.',
+	},
+];
+
+const buildings = ['Hut', 'House', 'Workshop', 'Tower', 'Castle'];
+
+const done = [
+	'Focus sessions, with the grace period and warnings',
+	'The isometric island, builders and plots',
+	'Streaks, XP and town levels',
+	'Tested on a real iPhone',
+];
+const next = ['Error handling, release assets and TestFlight'];
+const later = [
+	'Repair a ruin with a short session, and a weekly emergency pause',
+	'More kinds of building and landmarks',
+	'A focus trends screen',
+	'A world that grows, with a rotatable globe',
+	'Android, after the iPhone launch',
+];
+---
+
+<BaseLayout
+	title="Focus Worldbuilder · The Mindtrail"
+	description="Stay off your phone and a block-style town builds itself. An iPhone focus app I'm building in public."
+	image={overview}
+>
+	<article class="fw">
+		<section class="hero">
+			<p class="badge">Building in public · iPhone first</p>
+			<h1>Stay off your phone.<br />Build a <em>town.</em></h1>
+			<p class="lede">
+				Focus Worldbuilder is a mobile app where little blocky workers build a hut, a house, a
+				tower or even a castle while you focus. Leave early and the site becomes a ruin. Finish,
+				and your town grows.
+			</p>
+			<div class="cta">
+				<a class="btn-fw btn-fw--navy" href={REPO} rel="noopener">Follow the build on GitHub <span aria-hidden="true">&rarr;</span></a>
+				<a class="btn-fw btn-fw--sun" href="#how">See how it works</a>
+			</div>
+			<div class="shot">
+				<Image
+					src={overview}
+					alt="An isometric block-style island with a stone castle, red-roofed houses, trees, and small orange-vested builders working on a construction site"
+					width={1600}
+					height={928}
+					widths={[640, 960, 1280, 1600]}
+					sizes="(min-width: 1240px) 1100px, 94vw"
+					loading="eager"
+					fetchpriority="high"
+				/>
+			</div>
+		</section>
+
+		<section class="how" id="how">
+			<h2>How it works</h2>
+			<ol class="steps">
+				{
+					steps.map((s) => (
+						<li>
+							<span class="num" aria-hidden="true">
+								{s.n}
+							</span>
+							<h3>{s.title}</h3>
+							<p>{s.text}</p>
+						</li>
+					))
+				}
+			</ol>
+			<p class="grow-label">The longer you focus, the bigger the building:</p>
+			<ul class="chips">
+				{buildings.map((b, i) => <li class:list={['chip', `c${i}`]}>{b}</li>)}
+			</ul>
+		</section>
+
+		<section class="split">
+			<div class="copy">
+				<h2>Tiny builders, real stakes</h2>
+				<p>
+					On your island the workers hammer away on the site, walk the roads and celebrate when a
+					building is done. You can pan, pinch and double-tap to explore, and the camera glides to
+					the site when you start.
+				</p>
+				<p>
+					Switch to another app and the builders get a short grace period before they stop: 10
+					seconds, plus one free 60-second pass per session. A notification warns you before it
+					happens.
+				</p>
+			</div>
+			<div class="shot shot--tilt">
+				<Image
+					src={closeup}
+					alt="A close-up of the block-style town: orange-vested builders around a wooden construction frame beside red-roofed houses and green trees"
+					width={1280}
+					height={742}
+					widths={[480, 800, 1280]}
+					sizes="(min-width: 900px) 560px, 94vw"
+					loading="lazy"
+				/>
+			</div>
+		</section>
+
+		<section class="features">
+			<h2>What you get</h2>
+			<ul class="grid">
+				{
+					features.map((f) => (
+						<li class:list={['card', f.tone]}>
+							<h3>{f.title}</h3>
+							<p>{f.text}</p>
+						</li>
+					))
+				}
+			</ul>
+		</section>
+
+		<section class="status">
+			<h2>Where it's at</h2>
+			<p class="intro">
+				I'm building this in the open. The code is public on GitHub, and this is the honest state of
+				it. The first release is iPhone only, built with Flutter.
+			</p>
+			<div class="cols">
+				<div>
+					<h3>Done</h3>
+					<ul>{done.map((d) => <li>{d}</li>)}</ul>
+				</div>
+				<div>
+					<h3>In progress</h3>
+					<ul>{next.map((d) => <li>{d}</li>)}</ul>
+				</div>
+				<div>
+					<h3>Coming after launch</h3>
+					<ul>{later.map((d) => <li>{d}</li>)}</ul>
+				</div>
+			</div>
+		</section>
+
+		<section class="follow">
+			<h2>Follow along</h2>
+			<p>Watch the code, star the repo, or get the next update in your reader.</p>
+			<div class="cta">
+				<a class="btn-fw btn-fw--navy" href={REPO} rel="noopener">View on GitHub <span aria-hidden="true">&rarr;</span></a>
+				<a class="btn-fw btn-fw--white" href="/rss.xml">Follow via RSS</a>
+			</div>
+		</section>
+	</article>
+</BaseLayout>
+
+<style>
+	.fw {
+		--sky: #8cc9ea;
+		--sky-light: #e4f3fb;
+		--navy: #10324f;
+		--grass: #5e9e4b;
+		--grass-dark: #356b2b;
+		--roof: #b0443a;
+		--sun: #ffc93c;
+		--cream: #fff9e8;
+		color: var(--navy);
+	}
+	.fw :global(h1),
+	.fw :global(h2),
+	.fw :global(h3) {
+		color: var(--navy);
+	}
+	.fw section {
+		padding: clamp(40px, 7vw, 72px) var(--pad);
+		border-bottom: 1px solid var(--rule);
+	}
+	.fw h2 {
+		margin-bottom: 28px;
+		font-size: clamp(36px, 5vw, 56px);
+	}
+
+	/* ---------- Hero ---------- */
+	.hero {
+		background: linear-gradient(180deg, var(--sky) 0%, var(--sky-light) 100%);
+		text-align: center;
+	}
+	.badge {
+		display: inline-block;
+		margin: 0 0 20px;
+		padding: 7px 14px;
+		border-radius: 999px;
+		background: #fff;
+		font-size: 12px;
+		font-weight: 600;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+	}
+	.hero h1 {
+		font-size: clamp(54px, 9vw, 120px);
+		line-height: 0.95;
+	}
+	.hero h1 em {
+		color: var(--roof);
+		font-style: normal;
+	}
+	.lede {
+		max-width: 620px;
+		margin: 24px auto 0;
+		font-size: clamp(17px, 2.2vw, 20px);
+		line-height: 1.55;
+		color: var(--navy);
+	}
+	.cta {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 12px;
+		margin-top: 28px;
+	}
+	.btn-fw {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 48px;
+		padding: 14px 24px;
+		border-radius: 999px;
+		font-size: 13px;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		text-decoration: none;
+		transition: transform 0.15s;
+	}
+	.btn-fw:hover {
+		transform: translateY(-2px);
+	}
+	.btn-fw--navy {
+		background: var(--navy);
+		color: #fff;
+	}
+	.btn-fw--sun {
+		background: var(--sun);
+		color: var(--navy);
+	}
+	.btn-fw--white {
+		background: #fff;
+		color: var(--navy);
+	}
+	.shot {
+		margin-top: 40px;
+	}
+	.shot :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+		border-radius: 22px;
+		box-shadow: 0 24px 50px rgba(16, 50, 79, 0.28);
+	}
+	.hero .shot {
+		max-width: 1000px;
+		margin-left: auto;
+		margin-right: auto;
+		animation: float 7s ease-in-out infinite;
+	}
+	@keyframes float {
+		50% {
+			transform: translateY(-8px);
+		}
+	}
+
+	/* ---------- How it works ---------- */
+	.how {
+		background: var(--cream);
+	}
+	.steps {
+		display: grid;
+		gap: 16px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.steps li {
+		padding: 24px;
+		border-radius: 18px;
+		background: #fff;
+		box-shadow: 0 6px 18px rgba(16, 50, 79, 0.08);
+	}
+	.num {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 44px;
+		height: 44px;
+		margin-bottom: 14px;
+		border-radius: 12px;
+		background: var(--sun);
+		font-family: var(--font-display);
+		font-size: 26px;
+	}
+	.steps li:nth-child(2) .num {
+		background: var(--grass);
+		color: #fff;
+	}
+	.steps li:nth-child(3) .num {
+		background: var(--roof);
+		color: #fff;
+	}
+	.steps h3 {
+		font-size: 28px;
+	}
+	.steps p {
+		margin: 10px 0 0;
+	}
+	.grow-label {
+		margin: 32px 0 12px;
+		font-weight: 600;
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.chip {
+		padding: 8px 18px;
+		border-radius: 999px;
+		background: var(--sky);
+		font-family: var(--font-display);
+		font-size: 20px;
+		letter-spacing: 0.03em;
+		text-transform: uppercase;
+	}
+	.chip.c1 {
+		background: #b9dd9a;
+	}
+	.chip.c2 {
+		background: #f3c9a1;
+	}
+	.chip.c3 {
+		background: #f0a79f;
+	}
+	.chip.c4 {
+		background: var(--sun);
+	}
+
+	/* ---------- Split ---------- */
+	.split {
+		display: grid;
+		gap: 32px;
+		align-items: center;
+		background: var(--sky-light);
+	}
+	.split .copy p {
+		max-width: 52ch;
+		margin: 0 0 16px;
+		font-size: 17px;
+		line-height: 1.65;
+	}
+	.split .shot {
+		margin-top: 0;
+	}
+	.shot--tilt :global(img) {
+		transform: rotate(1.2deg);
+	}
+
+	/* ---------- Features ---------- */
+	.features {
+		background: #fff;
+	}
+	.grid {
+		display: grid;
+		gap: 16px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.card {
+		padding: 24px;
+		border-top: 6px solid var(--sky);
+		border-radius: 14px;
+		background: var(--cream);
+	}
+	.card.green {
+		border-top-color: var(--grass);
+	}
+	.card.red {
+		border-top-color: var(--roof);
+	}
+	.card.sun {
+		border-top-color: var(--sun);
+	}
+	.card h3 {
+		font-size: 26px;
+	}
+	.card p {
+		margin: 10px 0 0;
+		line-height: 1.6;
+	}
+
+	/* ---------- Status ---------- */
+	.status {
+		background: var(--grass-dark);
+		color: #fff;
+	}
+	.status :global(h2),
+	.status :global(h3) {
+		color: #fff;
+	}
+	.status .intro {
+		max-width: 62ch;
+		margin: 0 0 28px;
+		font-size: 17px;
+		line-height: 1.6;
+	}
+	.cols {
+		display: grid;
+		gap: 24px;
+	}
+	.cols h3 {
+		margin-bottom: 10px;
+		font-size: 26px;
+		color: var(--sun);
+	}
+	.status .cols :global(h3) {
+		color: var(--sun);
+	}
+	.cols ul {
+		margin: 0;
+		padding-left: 1.1em;
+	}
+	.cols li {
+		margin: 6px 0;
+		line-height: 1.5;
+	}
+
+	/* ---------- Follow ---------- */
+	.follow {
+		border-bottom: 0;
+		background: var(--sun);
+		text-align: center;
+	}
+	.follow p {
+		max-width: 46ch;
+		margin: 0 auto;
+		font-size: 18px;
+	}
+	.follow .btn-fw--navy {
+		background: var(--navy);
+	}
+
+	@media (min-width: 720px) {
+		.steps {
+			grid-template-columns: repeat(3, 1fr);
+		}
+		.grid {
+			grid-template-columns: repeat(2, 1fr);
+		}
+		.cols {
+			grid-template-columns: repeat(3, 1fr);
+		}
+	}
+	@media (min-width: 900px) {
+		.split {
+			grid-template-columns: 1fr 1fr;
+			gap: 56px;
+		}
+		.grid {
+			grid-template-columns: repeat(3, 1fr);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.hero .shot {
+			animation: none;
+		}
+	}
+</style>
