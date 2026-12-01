@@ -14,12 +14,15 @@ const { latestHref } = Astro.props;
 	<div class="text">
 		<SectionLabel num="01 / 04" />
 		<h1>
-			<span>Think</span>
-			<span>senior.</span>
-			<span class="hl">Before</span>
-			<span>the title.</span>
+			<span>Follow the</span>
+			<span class="hl">trail</span>
+			<span>of how I</span>
+			<span>think and</span>
+			<span>build.</span>
 		</h1>
-		<p class="label sub">Notes on career, systems and the craft of work — written on the way.</p>
+		<p class="label sub">
+			Notes on career, systems and the craft of work, and what I'm building in public.
+		</p>
 		<span class="short" aria-hidden="true"></span>
 		<a class="btn" href={latestHref}>Read the latest note <span aria-hidden="true">&rarr;</span></a>
 	</div>
@@ -58,7 +61,7 @@ const { latestHref } = Astro.props;
 	}
 	h1 {
 		margin: 32px 0 28px;
-		font-size: clamp(72px, 10.5vw, 150px);
+		font-size: clamp(64px, 8.5vw, 120px);
 		line-height: 0.88;
 	}
 	h1 span {
