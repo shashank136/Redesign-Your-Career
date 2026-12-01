@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://themindtrail.com/sitemap-index.xml

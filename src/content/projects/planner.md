@@ -17,10 +17,10 @@ done:
   - Print
   - Export and import
   - Sync between tabs
-inProgress:
-  - Done checkbox
+  - Done checkbox and block check-off
   - Live time line
-  - Phone layout fixes
+  - Phone layout
+inProgress: []
 next:
   - "Sync across devices (Cloudflare D1 + Access, see docs/planner-phase2.md)"
 ---
