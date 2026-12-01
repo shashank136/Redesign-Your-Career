@@ -1,5 +1,5 @@
 ---
-import { GITHUB_URL, LINKEDIN_URL, SITE_TITLE } from '../consts';
+import { SITE_TITLE } from '../consts';
 ---
 
 <footer>
@@ -7,8 +7,7 @@ import { GITHUB_URL, LINKEDIN_URL, SITE_TITLE } from '../consts';
 		<span class="name">{SITE_TITLE}</span>
 		<nav aria-label="Footer" class="links">
 			<a href="/rss.xml">RSS</a>
-			<a href={GITHUB_URL}>GitHub</a>
-			<a href={LINKEDIN_URL}>LinkedIn</a>
+			<!-- TODO: add GitHub and LinkedIn links once the URLs are supplied. -->
 		</nav>
 		<span class="rule" aria-hidden="true"></span>
 		<p class="label copy">&copy; {new Date().getFullYear()} {SITE_TITLE}. All rights reserved.</p>

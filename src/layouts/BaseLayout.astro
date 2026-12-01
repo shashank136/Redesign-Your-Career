@@ -6,6 +6,9 @@ import Header from '../components/Header.astro';
 interface Props {
 	title: string;
 	description: string;
+	type?: 'website' | 'article';
+	publishedTime?: string;
+	noindex?: boolean;
 }
 ---
 

@@ -1,8 +1,9 @@
 ---
 import Contours from '../Contours.astro';
 import SectionLabel from '../SectionLabel.astro';
+import { CATEGORIES } from '../../lib/categories';
 
-const trails = ['Career', 'System Design', 'How I Work', 'Building in Public', "What's on My Mind"];
+const trails = Object.entries(CATEGORIES);
 ---
 
 <section class="about section">
@@ -18,7 +19,7 @@ const trails = ['Career', 'System Design', 'How I Work', 'Building in Public', "
 
 	<!-- [ABOUT_PHOTO]: replace this block with the B&W image when it exists. -->
 	<div class="panel photo">
-		<div class="photo-box" role="img" aria-label="Placeholder for an About photo">
+		<div class="photo-box" aria-hidden="true">
 			<Contours />
 		</div>
 	</div>
@@ -27,7 +28,13 @@ const trails = ['Career', 'System Design', 'How I Work', 'Building in Public', "
 		<h3>Trails</h3>
 		<span class="short" aria-hidden="true"></span>
 		<ul>
-			{trails.map((t) => <li>{t}</li>)}
+			{
+				trails.map(([key, label]) => (
+					<li>
+						<a href={`/blog/category/${key}/`}>{label}</a>
+					</li>
+				))
+			}
 		</ul>
 		<a class="more label" href="/blog">View all notes <span aria-hidden="true">&rarr;</span></a>
 	</div>
@@ -103,8 +110,14 @@ const trails = ['Career', 'System Design', 'How I Work', 'Building in Public', "
 		list-style: none;
 		font-size: 14px;
 	}
-	li {
+	li a {
+		display: inline-block;
 		padding: 7px 0;
+		text-decoration: none;
+	}
+	li a:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 	@media (max-width: 720px) {
 		.trails {

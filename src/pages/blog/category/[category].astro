@@ -1,0 +1,81 @@
+---
+import { getCollection } from 'astro:content';
+import NoteCard from '../../../components/NoteCard.astro';
+import SectionLabel from '../../../components/SectionLabel.astro';
+import { SITE_TITLE } from '../../../consts';
+import { CATEGORIES, CATEGORY_KEYS, type CategoryKey } from '../../../lib/categories';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+export function getStaticPaths() {
+	return CATEGORY_KEYS.map((category) => ({ params: { category } }));
+}
+
+const key = Astro.params.category as CategoryKey;
+const label = CATEGORIES[key];
+const posts = (await getCollection('blog', (p) => p.data.category === key)).sort(
+	(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+);
+---
+
+<BaseLayout title={`${label} · ${SITE_TITLE}`} description={`Notes on ${label.toLowerCase()}.`}>
+	<section class="head section">
+		<SectionLabel num="Notes" text={label} />
+		<h1>{label}</h1>
+	</section>
+	<section class="list">
+		{
+			posts.length > 0 ? (
+				<div class="grid">
+					{posts.map((post, i) => (
+						<NoteCard
+							num={String(posts.length - i).padStart(3, '0')}
+							title={post.data.title}
+							href={`/blog/${post.id}/`}
+							category={label}
+							date={post.data.pubDate}
+							image={post.data.heroImage}
+						/>
+					))}
+				</div>
+			) : (
+				<p class="empty">Nothing on this trail yet — first note coming soon.</p>
+			)
+		}
+		<a class="back label" href="/blog/"><span aria-hidden="true">&larr;</span> All notes</a>
+	</section>
+</BaseLayout>
+
+<style>
+	.head {
+		padding: 40px var(--pad) 48px;
+	}
+	h1 {
+		margin-top: 28px;
+		font-size: clamp(56px, 8vw, 110px);
+		line-height: 0.9;
+	}
+	.list {
+		padding: 32px var(--pad) 56px;
+	}
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+		gap: 16px;
+	}
+	.empty {
+		margin: 0 0 24px;
+		font-size: 16px;
+	}
+	.back {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		margin-top: 16px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.back:hover {
+		text-decoration: underline;
+	}
+</style>

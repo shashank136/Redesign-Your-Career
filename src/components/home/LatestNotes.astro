@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import NoteCard from '../NoteCard.astro';
 import SectionLabel from '../SectionLabel.astro';
+import { categoryLabel } from '../../lib/categories';
 
 const posts = (await getCollection('blog'))
 	.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
@@ -33,7 +34,7 @@ const slots = Array.from({ length: 3 }, (_, i) => ({
 						num={num}
 						title={post.data.title}
 						href={`/blog/${post.id}/`}
-						category={post.data.category}
+						category={categoryLabel(post.data.category)}
 						date={post.data.pubDate}
 						image={post.data.heroImage}
 					/>

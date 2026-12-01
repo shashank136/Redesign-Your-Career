@@ -1,0 +1,61 @@
+---
+import SectionLabel from '../components/SectionLabel.astro';
+import { SITE_TITLE } from '../consts';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+// TODO: fill these in, then link the page from the nav in Header.astro.
+const blocks = [
+	{ title: 'Building', text: '[OWNER: one line]' },
+	{ title: 'Learning', text: '[OWNER: one line]' },
+	{ title: 'Reading', text: '[OWNER: one line]' },
+];
+const updated = 'Nov 30, 2026';
+---
+
+<BaseLayout title={`Now · ${SITE_TITLE}`} description="What I'm working on right now." noindex>
+	<section class="head section">
+		<SectionLabel num="Now" />
+		<h1>What I'm on<br />right now</h1>
+	</section>
+	<section class="body">
+		{
+			blocks.map((b) => (
+				<div class="block">
+					<h2>{b.title}</h2>
+					<p>{b.text}</p>
+				</div>
+			))
+		}
+		<p class="label updated">Last updated: {updated}</p>
+	</section>
+</BaseLayout>
+
+<style>
+	.head {
+		padding: 40px var(--pad) 48px;
+	}
+	h1 {
+		margin-top: 28px;
+		font-size: clamp(56px, 8vw, 110px);
+		line-height: 0.9;
+	}
+	.body {
+		padding: 16px var(--pad) 64px;
+	}
+	.block {
+		padding: 24px 0;
+		border-bottom: 1px solid var(--rule);
+	}
+	h2 {
+		font-size: 30px;
+	}
+	.block p {
+		max-width: 60ch;
+		margin: 12px 0 0;
+		font-size: 18px;
+	}
+	.updated {
+		margin-top: 24px;
+		color: var(--ink-3);
+	}
+</style>

@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import type { MarkdownHeading } from 'astro';
 import type { CollectionEntry } from 'astro:content';
+import { categoryLabel } from '../lib/categories';
 import BaseLayout from './BaseLayout.astro';
 
 type Props = CollectionEntry<'blog'>['data'] & { headings?: MarkdownHeading[]; next?: string };
@@ -12,7 +13,7 @@ const {
 	pubDate,
 	updatedDate,
 	heroImage,
-	category = 'Note',
+	category,
 	headings = [],
 	next,
 } = Astro.props;
@@ -20,11 +21,16 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const fmt = (d: Date) => d.toLocaleDateString('en-us', { year: 'numeric', month: 'short', day: 'numeric' });
 ---
 
-<BaseLayout title={title} description={description}>
+<BaseLayout
+	title={title}
+	description={description}
+	type="article"
+	publishedTime={pubDate.toISOString()}
+>
 	<article>
 		<header class="head section">
 			<p class="label meta">
-				{category} · <time datetime={pubDate.toISOString()}>{fmt(pubDate)}</time>
+				{categoryLabel(category)} · <time datetime={pubDate.toISOString()}>{fmt(pubDate)}</time>
 				{updatedDate && <> · Updated <time datetime={updatedDate.toISOString()}>{fmt(updatedDate)}</time></>}
 			</p>
 			<h1>{title}</h1>

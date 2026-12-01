@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import NoteCard from '../../components/NoteCard.astro';
 import SectionLabel from '../../components/SectionLabel.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
+import { categoryLabel } from '../../lib/categories';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 const posts = (await getCollection('blog')).sort(
@@ -23,7 +24,7 @@ const posts = (await getCollection('blog')).sort(
 						num={String(posts.length - i).padStart(3, '0')}
 						title={post.data.title}
 						href={`/blog/${post.id}/`}
-						category={post.data.category}
+						category={categoryLabel(post.data.category)}
 						date={post.data.pubDate}
 						image={post.data.heroImage}
 					/>
