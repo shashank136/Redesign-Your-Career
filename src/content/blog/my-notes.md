@@ -152,7 +152,7 @@ Prioritize by **urgency and importance**. Protect time for important-but-not-urg
 
   
 
-![[Pasted image 20261119202151.png]]
+![Urgent vs. important matrix: do now, plan it, hand off, drop it](/images/priority-matrix.png)
 
   
 
