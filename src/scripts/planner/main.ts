@@ -4,6 +4,7 @@ import { localDay } from './time';
 import { initMatrix } from './matrix';
 import { initDay } from './day';
 import { initPrint } from './print';
+import { initSync } from './sync';
 import { initRouter } from './router';
 import { $, initToast, toast } from './ui';
 
@@ -13,6 +14,7 @@ initToast();
 initMatrix(store);
 const day = initDay(store);
 initPrint();
+initSync(store);
 
 // ----- preferences: handwriting font and ink colour
 const fontSel = $<HTMLSelectElement>('#pl-font');

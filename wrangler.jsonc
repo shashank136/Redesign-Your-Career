@@ -5,5 +5,19 @@
 	"assets": {
 		"directory": "./dist",
 		"not_found_handling": "404-page"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "mindtrail-planner",
+			"database_id": "e7cb484b-a544-4e3e-a022-3a5d0a16e685",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Cloudflare Access (Zero Trust) settings used to verify the login token on /api/*.
+	// Fill both after creating the Access application; while empty, the API answers 401 to everyone.
+	"vars": {
+		"ACCESS_TEAM_DOMAIN": "",
+		"ACCESS_AUD": ""
 	}
 }
