@@ -4,7 +4,6 @@ headline: Sort what matters. *Block* the day.
 tagline: "A planner that writes like a notebook: an Eisenhower matrix and a day planner, in your handwriting, saved in your browser."
 kind: Web tool
 status: live
-statusNote: Phase 1
 started: 2026-11-30
 order: 20
 cover: ../../assets/projects/planner.png
@@ -20,9 +19,9 @@ done:
   - Done checkbox and block check-off
   - Live time line
   - Phone layout
+  - Sync across your own devices (Cloudflare D1 + Access, owner only)
 inProgress: []
-next:
-  - "Sync across devices (Cloudflare D1 + Access, see docs/planner-phase2.md)"
+next: []
 ---
 
 ## How it works

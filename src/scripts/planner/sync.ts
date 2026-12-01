@@ -3,8 +3,8 @@ import type { Store } from './store';
 import type { PlannerState } from './types';
 import { $ } from './ui';
 
-// Sync is opt-in and only for the site owner: open /planner/?sync once to switch it on in this browser.
-// Everyone else never sees it and the planner stays local.
+// Sync is opt-in and only for the site owner: choose "Sync devices" in the ⋯ menu (or open /planner/?sync) once to
+// switch it on in this browser. Until then the planner stays purely local.
 const FLAG = 'mindtrail.planner.sync';
 const API = '/api/planner';
 const PUSH_DELAY_MS = 1500;
@@ -16,16 +16,28 @@ interface Remote {
 }
 
 export function initSync(store: Store): void {
+	const turnOn = $('#pl-sync-on');
 	try {
 		if (new URLSearchParams(location.search).has('sync')) {
 			localStorage.setItem(FLAG, '1');
 			history.replaceState(null, '', location.pathname + location.hash);
 		}
-		if (localStorage.getItem(FLAG) !== '1') return;
+		if (localStorage.getItem(FLAG) === '1') return start(store, turnOn);
 	} catch {
-		return;
+		/* storage blocked: sync cannot be switched on either */
 	}
+	turnOn.addEventListener('click', () => {
+		try {
+			localStorage.setItem(FLAG, '1');
+		} catch {
+			return;
+		}
+		start(store, turnOn);
+	});
+}
 
+function start(store: Store, turnOn: HTMLElement): void {
+	turnOn.hidden = true;
 	const el = $('#pl-sync');
 	el.hidden = false;
 	let prev: PlannerState = store.get();

@@ -36,7 +36,7 @@ else, and nothing changes for them.
 3. Copy the application's **AUD tag** and the **team domain** (`https://<team>.cloudflareaccess.com`) into the `vars` of
    `wrangler.jsonc` (`ACCESS_AUD`, `ACCESS_TEAM_DOMAIN`), commit and push.
 4. The D1 database `mindtrail-planner` and its table already exist (`migrations/0001_planner.sql`).
-5. On each device open `https://themindtrail.com/planner/?sync` once. It switches sync on for that browser and shows
+5. On each device open the ⋯ menu on the planner and choose **Sync devices** (or open `/planner/?sync`). It switches sync on for that browser and shows
    "Sign in to sync"; enter the emailed code. After that the status shows "Synced".
 
 ## Notes
