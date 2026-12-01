@@ -541,6 +541,29 @@
 	border-color: var(--accent-ink);
 	background: var(--accent);
 }
+.pl-grip {
+	display: none;
+}
+@media (pointer: coarse) {
+	.pl-grip {
+		display: grid;
+		flex: none;
+		place-items: center;
+		align-self: stretch;
+		width: 32px;
+		margin-left: -4px;
+		color: var(--ink-2);
+		font-size: 22px;
+		touch-action: none;
+		user-select: none;
+		-webkit-user-select: none;
+	}
+}
+.pl-blk.lift {
+	z-index: 4;
+	box-shadow: 0 6px 16px rgb(17 24 39 / 0.3);
+	opacity: 0.92;
+}
 .pl-tm {
 	padding-top: 4px;
 	color: var(--ink-2);

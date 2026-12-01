@@ -58,7 +58,7 @@ export function initDay(store: Store): { refreshNow: () => void } {
 		return `<div class="pl-blk${done ? ' done' : ''}" draggable="true" tabindex="0" role="group" data-bid="${b.id}" data-fk="blk:${b.id}"
  aria-label="${text}, ${fmt(b.startMin)} to ${fmt(b.startMin + b.durMin)}. Arrow up and down move it, Shift plus arrow resizes."
  style="top:calc(${top(b.startMin)} + 1px);height:calc(var(--slot) * ${b.durMin / SLOT} - 2px);left:calc(6px + ${w} * ${lane.col});width:calc(${w} - 2px)">
- <span class="pl-hand">${text}</span><span class="pl-tm">${fmt(b.startMin)}–${fmt(b.startMin + b.durMin)}</span>
+ <span class="pl-grip" aria-hidden="true">≡</span><span class="pl-hand">${text}</span><span class="pl-tm">${fmt(b.startMin)}–${fmt(b.startMin + b.durMin)}</span>
  <span class="pl-ctl"><button type="button" data-ok="${b.id}" data-fk="blk:${b.id}:ok" aria-pressed="${done}" aria-label="${done ? 'Mark not done' : 'Mark done'}: ${text}">✓</button><button type="button" data-sh="${b.id}" data-fk="blk:${b.id}:sh" aria-label="Shorter by 30 minutes: ${text}">−</button><button type="button" data-lo="${b.id}" data-fk="blk:${b.id}:lo" aria-label="Longer by 30 minutes: ${text}">+</button><button type="button" data-rm="${b.id}" aria-label="Remove block: ${text}">×</button></span></div>`;
 	};
 
@@ -243,6 +243,40 @@ export function initDay(store: Store): { refreshNow: () => void } {
 		next.setAttribute('tabindex', '0');
 		rover = Number(next.dataset.m);
 		next.focus();
+	});
+
+	// ----- touch: drag a block by its grip (iOS has no HTML5 drag and drop for touch)
+	// shortcut: the page cannot auto-scroll while dragging, so a block moves at most one screen per drag; drag again for more.
+	grid.addEventListener('pointerdown', (e) => {
+		const grip = (e.target as HTMLElement).closest<HTMLElement>('.pl-grip');
+		const blk = grip?.closest<HTMLElement>('.pl-blk');
+		const b = store.get().blocks.find((x) => x.id === blk?.dataset.bid);
+		const slot = grid.querySelector('.pl-slot');
+		if (!grip || !blk || !b || !slot) return;
+		e.preventDefault();
+		const slotH = slot.getBoundingClientRect().height;
+		const y0 = e.clientY;
+		let steps = 0;
+		grip.setPointerCapture(e.pointerId);
+		blk.draggable = false; // otherwise the browser starts its own drag and cancels this one
+		blk.classList.add('lift');
+		const onMove = (ev: PointerEvent) => {
+			const want = Math.min(Math.max(b.startMin + Math.round((ev.clientY - y0) / slotH) * SLOT, DAY_START), DAY_END - b.durMin);
+			steps = (want - b.startMin) / SLOT;
+			blk.style.transform = `translateY(${steps * slotH}px)`;
+		};
+		const onEnd = (ev: PointerEvent) => {
+			grip.removeEventListener('pointermove', onMove);
+			grip.removeEventListener('pointerup', onEnd);
+			grip.removeEventListener('pointercancel', onEnd);
+			blk.classList.remove('lift');
+			blk.draggable = true;
+			blk.style.transform = '';
+			if (ev.type === 'pointerup' && steps) moveTo(b.id, b.startMin + steps * SLOT, true);
+		};
+		grip.addEventListener('pointermove', onMove);
+		grip.addEventListener('pointerup', onEnd);
+		grip.addEventListener('pointercancel', onEnd);
 	});
 
 	// ----- drag a task or a block onto the day
