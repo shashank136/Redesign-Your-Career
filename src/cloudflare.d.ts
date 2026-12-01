@@ -10,5 +10,14 @@ declare module 'cloudflare:workers' {
 		DB: { prepare(sql: string): D1Statement };
 		ACCESS_TEAM_DOMAIN: string;
 		ACCESS_AUD: string;
+		ME_ACCESS_AUD: string;
+		DEV_USER_EMAIL?: string;
 	};
+}
+
+declare namespace App {
+	interface Locals {
+		/** Set by src/middleware.ts on /me and /api/me requests. */
+		user?: { id: string; email: string };
+	}
 }
