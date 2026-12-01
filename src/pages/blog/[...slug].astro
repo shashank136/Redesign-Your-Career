@@ -1,11 +1,10 @@
 ---
-import { type CollectionEntry, getCollection, render } from 'astro:content';
+import { type CollectionEntry, render } from 'astro:content';
+import { getNotes } from '../../lib/notes';
 import BlogPost from '../../layouts/BlogPost.astro';
 
 export async function getStaticPaths() {
-	const posts = (await getCollection('blog')).sort(
-		(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
-	);
+	const posts = await getNotes();
 	return posts.map((post, i) => ({
 		params: { slug: post.id },
 		// posts are newest-first, so the newer neighbour is the previous index

@@ -1,15 +1,14 @@
 ---
-import { getCollection } from 'astro:content';
 import About from '../components/home/About.astro';
 import Hero from '../components/home/Hero.astro';
 import LatestNotes from '../components/home/LatestNotes.astro';
+import Projects from '../components/home/Projects.astro';
 import TrailCTA from '../components/home/TrailCTA.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { getNotes } from '../lib/notes';
 
-const [latest] = (await getCollection('blog')).sort(
-	(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
-);
+const [latest] = await getNotes();
 const latestHref = latest ? `/blog/${latest.id}/` : '/blog/';
 ---
 
@@ -17,5 +16,6 @@ const latestHref = latest ? `/blog/${latest.id}/` : '/blog/';
 	<Hero latestHref={latestHref} />
 	<About />
 	<LatestNotes />
+	<Projects />
 	<TrailCTA />
 </BaseLayout>

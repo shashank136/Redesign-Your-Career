@@ -1,5 +1,6 @@
 ---
 import { Image } from 'astro:assets';
+import { getEntry } from 'astro:content';
 import type { MarkdownHeading } from 'astro';
 import type { CollectionEntry } from 'astro:content';
 import { categoryLabel } from '../lib/categories';
@@ -16,7 +17,9 @@ const {
 	category,
 	headings = [],
 	next,
+	project,
 } = Astro.props;
+const part = project ? await getEntry('projects', project) : undefined;
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const fmt = (d: Date) => d.toLocaleDateString('en-us', { year: 'numeric', month: 'short', day: 'numeric' });
 ---
@@ -27,8 +30,25 @@ const fmt = (d: Date) => d.toLocaleDateString('en-us', { year: 'numeric', month:
 	type="article"
 	publishedTime={pubDate.toISOString()}
 >
+	<div
+		class="read-progress"
+		id="read-progress"
+		role="progressbar"
+		aria-label="Reading progress"
+		aria-valuemin="0"
+		aria-valuemax="100"
+		aria-valuenow="0"
+	>
+	</div>
 	<article>
 		<header class="head section">
+			{
+				part && (
+					<p class="label part">
+						Part of: <a href={`/projects/${part.id}/`}>{part.data.title} <span aria-hidden="true">&rarr;</span></a>
+					</p>
+				)
+			}
 			<p class="label meta">
 				{categoryLabel(category)} · <time datetime={pubDate.toISOString()}>{fmt(pubDate)}</time>
 				{updatedDate && <> · Updated <time datetime={updatedDate.toISOString()}>{fmt(updatedDate)}</time></>}
@@ -84,6 +104,31 @@ const fmt = (d: Date) => d.toLocaleDateString('en-us', { year: 'numeric', month:
 </BaseLayout>
 
 <script>
+	// Reading progress: 0% when the text starts at the top of the screen, 100% when its end reaches the bottom.
+	const bar = document.getElementById('read-progress');
+	const text = document.querySelector('.prose');
+	if (bar && text) {
+		let queued = false;
+		const update = () => {
+			queued = false;
+			const top = text.getBoundingClientRect().top + scrollY;
+			const span = Math.max(1, text.scrollHeight - innerHeight);
+			const p = Math.min(1, Math.max(0, (scrollY - top) / span));
+			bar.style.setProperty('--p', String(p));
+			bar.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+		};
+		const queue = () => {
+			if (!queued) {
+				queued = true;
+				requestAnimationFrame(update);
+			}
+		};
+		addEventListener('scroll', queue, { passive: true });
+		addEventListener('resize', queue, { passive: true });
+		addEventListener('load', queue);
+		update();
+	}
+
 	// Contents list starts collapsed on phones, open on wide screens.
 	if (matchMedia('(min-width: 1000px)').matches) {
 		document.querySelector('.toc details')?.setAttribute('open', '');
@@ -91,11 +136,28 @@ const fmt = (d: Date) => d.toLocaleDateString('en-us', { year: 'numeric', month:
 </script>
 
 <style>
+	.read-progress {
+		--p: 0;
+		position: fixed;
+		top: env(safe-area-inset-top);
+		left: 0;
+		right: 0;
+		z-index: 20;
+		height: 2px;
+		background: var(--accent);
+		transform: scaleX(var(--p));
+		transform-origin: left;
+		pointer-events: none;
+	}
 	.head {
 		padding: 40px var(--pad) 40px;
 	}
 	.meta {
 		margin-bottom: 24px;
+	}
+	.part {
+		margin-bottom: 12px;
+		font-weight: 600;
 	}
 	h1 {
 		max-width: 16ch;

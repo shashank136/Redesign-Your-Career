@@ -1,16 +1,14 @@
 ---
-import { getCollection } from 'astro:content';
 import { Image } from 'astro:assets';
 import NoteCard from '../../components/NoteCard.astro';
 import SectionLabel from '../../components/SectionLabel.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
 import { categoryLabel } from '../../lib/categories';
+import { getNotes } from '../../lib/notes';
 import banner from '../../assets/notes-banner.jpg';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
-const posts = (await getCollection('blog')).sort(
-	(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
-);
+const posts = await getNotes();
 ---
 
 <BaseLayout title={`Notes · ${SITE_TITLE}`} description={SITE_DESCRIPTION}>

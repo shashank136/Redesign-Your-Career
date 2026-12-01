@@ -31,8 +31,11 @@ export function initDay(store: Store): { refreshNow: () => void } {
 		scaffold += `<button type="button" class="pl-slot" data-m="${m}" data-fk="slot:${m}" tabindex="${m === rover ? 0 : -1}" aria-label="${fmt(m)}"></button>`;
 		if (m % 60 === 0) scaffold += `<span class="pl-hr" style="top:calc(var(--slot) * ${i})" aria-hidden="true">${fmt(m)}</span>`;
 	}
-	grid.innerHTML = scaffold + '<div class="pl-now" aria-hidden="true"></div>';
+	grid.innerHTML =
+		scaffold + '<div class="pl-past" aria-hidden="true"></div><div class="pl-now" aria-hidden="true"><span></span></div>';
 	const nowLine = $('.pl-now', grid);
+	const past = $('.pl-past', grid);
+	const nowMsg = $('#pl-nowmsg');
 
 	const top = (m: number) => `calc(var(--slot) * ${(m - DAY_START) / SLOT})`;
 
@@ -40,17 +43,23 @@ export function initDay(store: Store): { refreshNow: () => void } {
 		const nm = minutesNow(new Date());
 		nowLine.hidden = nm < DAY_START || nm >= DAY_END;
 		nowLine.style.top = top(nm);
+		$('span', nowLine).textContent = `NOW ${fmt(nm)}`;
+		// everything above the time line is already past
+		past.style.height = nm <= DAY_START ? '0' : top(Math.min(nm, DAY_END));
+		nowMsg.textContent =
+			nm < DAY_START ? `The day starts at ${fmt(DAY_START)}.` : nm >= DAY_END ? `It's past ${fmt(DAY_END)}. This day is over.` : '';
 	};
 
 	const blockHtml = (s: PlannerState, b: Block, lane: { col: number; cols: number }): string => {
 		const task = b.taskId ? s.tasks.find((t) => t.id === b.taskId) : undefined;
 		const text = esc(task?.text ?? b.text);
+		const done = task ? task.done : !!b.done;
 		const w = `(100% - 12px) / ${lane.cols}`;
-		return `<div class="pl-blk" draggable="true" tabindex="0" role="group" data-bid="${b.id}" data-fk="blk:${b.id}"
+		return `<div class="pl-blk${done ? ' done' : ''}" draggable="true" tabindex="0" role="group" data-bid="${b.id}" data-fk="blk:${b.id}"
  aria-label="${text}, ${fmt(b.startMin)} to ${fmt(b.startMin + b.durMin)}. Arrow up and down move it, Shift plus arrow resizes."
  style="top:calc(${top(b.startMin)} + 1px);height:calc(var(--slot) * ${b.durMin / SLOT} - 2px);left:calc(6px + ${w} * ${lane.col});width:calc(${w} - 2px)">
  <span class="pl-hand">${text}</span><span class="pl-tm">${fmt(b.startMin)}–${fmt(b.startMin + b.durMin)}</span>
- <span class="pl-ctl"><button type="button" data-sh="${b.id}" data-fk="blk:${b.id}:sh" aria-label="Shorter by 30 minutes: ${text}">−</button><button type="button" data-lo="${b.id}" data-fk="blk:${b.id}:lo" aria-label="Longer by 30 minutes: ${text}">+</button><button type="button" data-rm="${b.id}" aria-label="Remove block: ${text}">×</button></span></div>`;
+ <span class="pl-ctl"><button type="button" data-ok="${b.id}" data-fk="blk:${b.id}:ok" aria-pressed="${done}" aria-label="${done ? 'Mark not done' : 'Mark done'}: ${text}">✓</button><button type="button" data-sh="${b.id}" data-fk="blk:${b.id}:sh" aria-label="Shorter by 30 minutes: ${text}">−</button><button type="button" data-lo="${b.id}" data-fk="blk:${b.id}:lo" aria-label="Longer by 30 minutes: ${text}">+</button><button type="button" data-rm="${b.id}" aria-label="Remove block: ${text}">×</button></span></div>`;
 	};
 
 	const render = (s: PlannerState) =>
@@ -114,6 +123,16 @@ export function initDay(store: Store): { refreshNow: () => void } {
 			b.durMin = Math.min(DAY_END - b.startMin, Math.max(SLOT, b.durMin + delta));
 		});
 
+	// ✓ on a block also completes (or reopens) the task it came from
+	const toggleDone = (id: string) =>
+		edit(id, (b, d) => {
+			const task = b.taskId ? d.tasks.find((t) => t.id === b.taskId) : undefined;
+			if (task) {
+				task.done = !task.done;
+				task.updatedAt = Date.now();
+			} else b.done = !b.done;
+		});
+
 	const remove = (id: string) => {
 		const s = store.get();
 		const index = s.blocks.findIndex((b) => b.id === id);
@@ -167,10 +186,11 @@ export function initDay(store: Store): { refreshNow: () => void } {
 			if (selected) toast('Now click a time on the day');
 			return;
 		}
-		const btn = t.closest<HTMLElement>('[data-sh],[data-lo],[data-rm]');
+		const btn = t.closest<HTMLElement>('[data-ok],[data-sh],[data-lo],[data-rm]');
 		if (btn) {
-			const { sh, lo, rm } = btn.dataset;
-			if (sh) resize(sh, -SLOT);
+			const { ok, sh, lo, rm } = btn.dataset;
+			if (ok) toggleDone(ok);
+			else if (sh) resize(sh, -SLOT);
 			else if (lo) resize(lo, SLOT);
 			else if (rm) remove(rm);
 			return;
