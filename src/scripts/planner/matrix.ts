@@ -25,11 +25,12 @@ export function initMatrix(store: Store): void {
 			.join('');
 		return `<div class="pl-t${t.done ? ' done' : ''}" draggable="true" data-id="${t.id}">
  <button type="button" class="pl-ic${t.star ? ' on' : ''}" data-act="star" data-id="${t.id}" data-fk="star:${t.id}" aria-pressed="${t.star}" aria-label="${t.star ? 'Unpin from' : 'Pin to'} today's top 3: ${label}">${t.star ? '★' : '☆'}</button>
- <button type="button" class="pl-hand" data-act="done" data-id="${t.id}" data-fk="txt:${t.id}" aria-pressed="${t.done}" title="Click to mark done, double-click to edit">${label}</button>
- <span class="pl-est">${estLabel(t.estMin)}</span>
+ <input type="checkbox" class="pl-chk" data-act="done" data-id="${t.id}" data-fk="chk:${t.id}"${t.done ? ' checked' : ''} aria-label="Done: ${label}">
+ <button type="button" class="pl-hand" data-act="edit" data-id="${t.id}" data-fk="txt:${t.id}" title="Click to edit">${label}</button>
+ <span class="pl-ctl2"><span class="pl-est">${estLabel(t.estMin)}</span>
  <button type="button" class="pl-ic" data-act="edit" data-id="${t.id}" data-fk="ed:${t.id}" aria-label="Edit: ${label}">✎</button>
  <span class="pl-mv">${moves}</span>
- <button type="button" class="pl-ic" data-act="del" data-id="${t.id}" data-fk="del:${t.id}" aria-label="Delete: ${label}">×</button></div>`;
+ <button type="button" class="pl-ic" data-act="del" data-id="${t.id}" data-fk="del:${t.id}" aria-label="Delete: ${label}">×</button></span></div>`;
 	};
 
 	const render = (s: PlannerState) =>
@@ -149,12 +150,6 @@ export function initMatrix(store: Store): void {
 				}),
 			);
 		}
-	});
-	root.addEventListener('dblclick', (e) => {
-		const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act="done"]');
-		if (!b?.dataset.id) return;
-		// the two clicks of the double-click already toggled done twice, so it is back where it was
-		startEdit(b.dataset.id);
 	});
 	root.addEventListener('keydown', (e) => {
 		if (e.key === 'Escape' && editing && (e.target as HTMLElement).closest('.pl-edit')) {

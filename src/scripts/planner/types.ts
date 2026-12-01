@@ -28,6 +28,8 @@ export interface Block {
 	text: string;
 	startMin: number; // minutes from midnight, multiple of 30, 420..1290
 	durMin: number; // multiple of 30, >= 30, startMin + durMin <= 1320
+	/** Free-text blocks only; a block linked to a task follows the task's `done`. */
+	done?: boolean;
 	updatedAt: number;
 }
 

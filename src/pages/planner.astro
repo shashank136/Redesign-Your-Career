@@ -23,6 +23,8 @@ import '../styles/planner.css';
 			</nav>
 		</div>
 
+		<p class="pl-how"><a href="/projects/planner/">How I built this <span aria-hidden="true">→</span></a></p>
+
 		<div class="pl-tools">
 			<label>Handwriting
 				<select id="pl-font">
@@ -98,7 +100,7 @@ import '../styles/planner.css';
 			<div class="pl-intro">
 				<h1>Block the day</h1>
 				<p>
-					Pick a task on the left, then click a time. Or drag it onto the day. Click an empty slot to write
+					Pick a task <span class="pl-wide">on the left</span><span class="pl-narrow">above</span>, then click a time. Or drag it onto the day. Click an empty slot to write
 					a quick block like <i>Lunch</i>.
 				</p>
 			</div>
@@ -115,6 +117,7 @@ import '../styles/planner.css';
 					<div class="pl-dayh">
 						<h2 id="pl-dayTitle">Today</h2>
 						<span>7:00 – 22:00 · 30-min slots</span>
+						<span class="pl-nowmsg" id="pl-nowmsg" role="status"></span>
 					</div>
 					<div class="pl-grid" id="pl-grid" role="group" aria-label="Day schedule"></div>
 				</div>
