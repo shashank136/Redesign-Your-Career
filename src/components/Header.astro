@@ -6,7 +6,7 @@ import HeaderLink from './HeaderLink.astro';
 <header>
 	<nav>
 		<a class="brand" href="/">
-			<span class="dot" aria-hidden="true"></span>
+			<img class="logo" src="/favicon.svg" alt="" width="28" height="28" />
 			{SITE_TITLE}
 		</a>
 		<HeaderLink href="/blog">Notes</HeaderLink>
@@ -44,10 +44,9 @@ import HeaderLink from './HeaderLink.astro';
 		font-size: 1.1rem;
 		font-weight: 700;
 	}
-	.dot {
-		width: 0.65rem;
-		height: 0.65rem;
-		background: var(--accent);
-		border-radius: 50%;
+	.logo {
+		width: 1.75rem;
+		height: 1.75rem;
+		border-radius: 7px;
 	}
 </style>
