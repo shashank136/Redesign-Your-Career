@@ -1,17 +1,14 @@
 ---
+import PageHeader from '../../components/PageHeader.astro';
 import PostList from '../../components/PostList.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
 import Base from '../../layouts/Base.astro';
 ---
 
 <Base title={`Engineering · ${SITE_TITLE}`} description={SITE_DESCRIPTION}>
-	<h1>Engineering</h1>
+	<PageHeader lede="Lessons on knowing a system, working through ambiguity, and being seen doing it.">
+		<Fragment slot="eyebrow">{SITE_TITLE}</Fragment>
+		Engineering
+	</PageHeader>
 	<PostList />
 </Base>
-
-<style>
-	h1 {
-		margin-bottom: 2rem;
-		font-size: 2.4rem;
-	}
-</style>

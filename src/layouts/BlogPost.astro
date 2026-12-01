@@ -3,6 +3,7 @@ import { Image } from 'astro:assets';
 import type { MarkdownHeading } from 'astro';
 import type { CollectionEntry } from 'astro:content';
 import FormattedDate from '../components/FormattedDate.astro';
+import PageHeader from '../components/PageHeader.astro';
 import Base from './Base.astro';
 
 type Props = CollectionEntry<'blog'>['data'] & { headings?: MarkdownHeading[] };
@@ -13,8 +14,8 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 
 <Base title={title} description={description}>
 	<article>
-		<header>
-			<p class="meta">
+		<PageHeader lede={description}>
+			<Fragment slot="eyebrow">
 				<FormattedDate date={pubDate} />
 				{
 					updatedDate && (
@@ -23,110 +24,90 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 						</>
 					)
 				}
-			</p>
-			<h1>{title}</h1>
-			<p class="lede">{description}</p>
-		</header>
+			</Fragment>
+			{title}
+		</PageHeader>
 		{heroImage && <Image class="hero" width={1020} height={510} src={heroImage} alt="" />}
-		{
-			toc.length > 1 && (
-				<aside class="toc">
-					<details open>
-						<summary>On this page</summary>
-						<nav aria-label="Table of contents">
-							<ul>
-								{toc.map((h) => (
-									<li class:list={{ sub: h.depth === 3 }}>
-										<a href={`#${h.slug}`}>{h.text}</a>
-									</li>
-								))}
-							</ul>
-						</nav>
-					</details>
-				</aside>
-			)
-		}
-		<div class="prose">
-			<slot />
+		<div class="body">
+			{
+				toc.length > 1 && (
+					<aside class="toc">
+						<details>
+							<summary>On this page</summary>
+							<nav aria-label="Table of contents">
+								<ul>
+									{toc.map((h) => (
+										<li class:list={{ sub: h.depth === 3 }}>
+											<a href={`#${h.slug}`}>{h.text}</a>
+										</li>
+									))}
+								</ul>
+							</nav>
+						</details>
+					</aside>
+				)
+			}
+			<div class="prose">
+				<slot />
+			</div>
 		</div>
 	</article>
 </Base>
 
 <style>
-	header {
-		margin-bottom: 3rem;
-		padding-bottom: 2.5rem;
-		border-bottom: 1px solid var(--border);
-	}
-	.meta {
-		margin: 0 0 1rem;
-		color: var(--muted);
-		font-size: 0.85rem;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-	}
-	h1 {
-		font-size: clamp(2rem, 6vw, 2.9rem);
-	}
-	.lede {
-		margin: 1rem 0 0;
-		color: var(--muted);
-		font-family: var(--font-serif);
-		font-size: 1.25rem;
-		line-height: 1.5;
-	}
 	.hero {
 		display: block;
 		width: 100%;
 		margin-bottom: 3rem;
 		border-radius: 12px;
 	}
-	article {
-		position: relative;
-	}
 	.toc {
 		margin-bottom: 2.5rem;
-		padding: 1rem 1.3rem;
+		padding: 0.25rem 1.2rem;
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: 10px;
+		font-family: var(--font-ui);
 		font-size: 0.9rem;
 	}
 	summary {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
 		color: var(--muted);
 		font-size: 0.8rem;
-		letter-spacing: 0.08em;
+		letter-spacing: 0.1em;
 		text-transform: uppercase;
 		cursor: pointer;
 	}
 	.toc ul {
-		margin: 0.8rem 0 0;
+		margin: 0 0 0.8rem;
 		padding: 0;
 		list-style: none;
 	}
-	.toc li {
-		margin: 0.35rem 0;
-		line-height: 1.4;
-	}
-	.toc li.sub {
-		padding-left: 1rem;
-		font-size: 0.85em;
-	}
-	.toc a {
+	.toc li a {
+		display: block;
+		padding: 0.4rem 0;
 		color: var(--text);
+		line-height: 1.35;
 		text-decoration: none;
+	}
+	.toc li.sub a {
+		padding-left: 1rem;
+		font-size: 0.9em;
+		color: var(--muted);
 	}
 	.toc a:hover {
 		color: var(--accent);
 	}
-	/* Wide screens: lift the contents into the left margin and keep it in view while scrolling. */
-	@media (min-width: 1300px) {
+	/* Wide screens: contents in a sticky left column, prose in a readable measure. */
+	@media (min-width: 1000px) {
+		.body {
+			display: grid;
+			grid-template-columns: 14rem minmax(0, 42rem);
+			column-gap: 4rem;
+		}
 		.toc {
-			position: absolute;
-			top: 0;
-			right: calc(100% + 2.5rem);
-			width: 15rem;
-			height: 100%;
 			margin: 0;
 			padding: 0;
 			background: none;
@@ -138,5 +119,16 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 			max-height: calc(100vh - 4rem);
 			overflow-y: auto;
 		}
+		summary {
+			cursor: default;
+			pointer-events: none;
+		}
 	}
 </style>
+
+<script>
+	// Contents list starts collapsed on phones, open on wide screens.
+	if (matchMedia('(min-width: 1000px)').matches) {
+		document.querySelector('.toc details')?.setAttribute('open', '');
+	}
+</script>

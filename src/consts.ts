@@ -3,4 +3,4 @@
 
 export const SITE_TITLE = 'The Mind Trail';
 export const SITE_DESCRIPTION =
-	'Notes on engineering and thinking well, from six years of building software in India and the US.';
+	'Engineering notes from six years of building software in India and the US, and what I am building, in public.';

@@ -4,10 +4,10 @@ import HeaderLink from './HeaderLink.astro';
 ---
 
 <header>
-	<nav>
+	<nav aria-label="Main">
 		<a class="brand" href="/">
-			<img class="logo" src="/favicon.svg" alt="" width="28" height="28" />
-			{SITE_TITLE}
+			<img class="logo" src="/favicon.svg" alt="" width="32" height="32" />
+			<span>{SITE_TITLE}</span>
 		</a>
 		<HeaderLink href="/blog">Engineering</HeaderLink>
 	</nav>
@@ -21,32 +21,43 @@ import HeaderLink from './HeaderLink.astro';
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		max-width: 50rem;
+		gap: 1rem;
+		max-width: var(--page-width);
 		margin: 0 auto;
-		padding: 1.1rem 1.25rem;
+		padding: 0.5rem var(--gutter);
 	}
 	nav a {
-		color: var(--muted);
-		font-size: 0.95rem;
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		color: var(--text);
 		text-decoration: none;
 		transition: color 0.15s;
 	}
-	nav a:hover,
-	nav a.active {
-		color: var(--heading);
+	nav a:hover {
+		color: var(--accent);
+	}
+	/* HeaderLink renders the page links */
+	nav :global(a:not(.brand)) {
+		font-family: var(--font-ui);
+		font-size: 0.8rem;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+	}
+	nav :global(a.active) {
+		color: var(--accent);
+		text-decoration: underline;
+		text-underline-offset: 6px;
 	}
 	.brand {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-		color: var(--heading);
-		font-family: var(--font-serif);
-		font-size: 1.1rem;
-		font-weight: 700;
+		gap: 0.7rem;
+		font-family: var(--font-display);
+		font-size: 1.6rem;
+		line-height: 1;
 	}
 	.logo {
-		width: 1.75rem;
-		height: 1.75rem;
-		border-radius: 7px;
+		width: 1.9rem;
+		height: 1.9rem;
+		border-radius: 8px;
 	}
 </style>

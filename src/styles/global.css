@@ -1,30 +1,34 @@
 :root {
 	color-scheme: light dark;
 
-	--bg: #faf8f4;
-	--surface: #f2eee6;
-	--text: #26231f;
-	--heading: #14110d;
-	--muted: #6f695f;
-	--border: #e6e0d4;
-	--accent: #b4532a;
-	--accent-soft: rgba(180, 83, 42, 0.1);
+	/* Paper palette */
+	--bg: #d9d3ca;
+	--surface: #cdc6be;
+	--text: #1d1d1b;
+	--heading: #1d1d1b;
+	--muted: #4f4a43;
+	--border: rgba(29, 29, 27, 0.28);
+	--accent: #a8350f;
+	--accent-soft: rgba(168, 53, 15, 0.12);
 
 	--font-ui: var(--font-atkinson), system-ui, sans-serif;
-	--font-serif: 'Iowan Old Style', 'Charter', 'Palatino Linotype', Georgia, serif;
+	--font-serif: var(--font-body);
 	--font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+	--page-width: 62rem;
+	--gutter: clamp(1.1rem, 4vw, 2rem);
 }
 
 @media (prefers-color-scheme: dark) {
 	:root {
-		--bg: #16140f;
-		--surface: #1f1c16;
-		--text: #d9d3c7;
-		--heading: #f3eee3;
-		--muted: #9a9385;
-		--border: #2e2a22;
-		--accent: #e39466;
-		--accent-soft: rgba(227, 148, 102, 0.12);
+		--bg: #1d1d1b;
+		--surface: #262624;
+		--text: #cdc6be;
+		--heading: #ece7de;
+		--muted: #9a948a;
+		--border: rgba(205, 198, 190, 0.24);
+		--accent: #e0693c;
+		--accent-soft: rgba(224, 105, 60, 0.14);
 	}
 }
 
@@ -45,9 +49,10 @@ body {
 	margin: 0;
 	background: var(--bg);
 	color: var(--text);
-	font-family: var(--font-ui);
+	font-family: var(--font-serif);
 	font-size: 18px;
 	line-height: 1.6;
+	-webkit-text-size-adjust: 100%;
 	overflow-wrap: break-word;
 	-webkit-font-smoothing: antialiased;
 }
@@ -55,9 +60,9 @@ body {
 main {
 	flex: 1;
 	width: 100%;
-	max-width: 50rem;
+	max-width: var(--page-width);
 	margin: 0 auto;
-	padding: 3rem 1.25rem 5rem;
+	padding: clamp(2rem, 6vw, 4rem) var(--gutter) 5rem;
 }
 
 ::selection {
@@ -85,10 +90,10 @@ h3,
 h4 {
 	margin: 0;
 	color: var(--heading);
-	font-family: var(--font-serif);
-	font-weight: 700;
-	line-height: 1.2;
-	letter-spacing: -0.01em;
+	font-family: var(--font-display);
+	font-weight: 400;
+	line-height: 1.05;
+	letter-spacing: -0.015em;
 }
 
 /* ---------- Long-form reading (markdown content) ---------- */
@@ -97,6 +102,11 @@ h4 {
 	font-family: var(--font-serif);
 	font-size: 1.2rem;
 	line-height: 1.75;
+}
+
+.prose h2,
+.prose h3 {
+	scroll-margin-top: 1.5rem;
 }
 
 .prose > :first-child {
@@ -108,13 +118,13 @@ h4 {
 }
 
 .prose h2 {
-	margin: 2.4em 0 0.7em;
-	font-size: 1.75rem;
+	margin: 2.4em 0 0.6em;
+	font-size: 2.3rem;
 }
 
 .prose h3 {
 	margin: 2em 0 0.5em;
-	font-size: 1.3rem;
+	font-size: 1.7rem;
 }
 
 .prose strong {
@@ -235,14 +245,26 @@ h4 {
 	body {
 		font-size: 17px;
 	}
-	main {
-		padding: 2rem 1.25rem 4rem;
-	}
 	.prose {
-		font-size: 1.07rem;
+		font-size: 1.08rem;
 	}
 	.prose h2 {
-		font-size: 1.5rem;
+		font-size: 1.9rem;
+	}
+	.prose h3 {
+		font-size: 1.45rem;
+	}
+	.prose pre {
+		font-size: 0.8rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+	* {
+		transition: none !important;
 	}
 }
 
