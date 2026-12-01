@@ -57,8 +57,6 @@ export interface PlannerState {
 	prefs: Prefs;
 	/** True while the example tasks are untouched; drives the "Example tasks" line. */
 	showSeedNote?: boolean;
-	/** Ids deleted on some device, with the time, so a synced copy elsewhere is deleted too (see merge.ts). */
-	tombstones?: Record<string, number>;
 }
 
 export const INKS: Record<Ink, { label: string; color: string }> = {

@@ -9,7 +9,9 @@ import {
 	findFreeStart,
 	fmt,
 	layoutBlocks,
+	localDay,
 	minutesNow,
+	parseDay,
 } from './time';
 import type { Store } from './store';
 import { uid } from './store';
@@ -39,15 +41,22 @@ export function initDay(store: Store): { refreshNow: () => void } {
 
 	const top = (m: number) => `calc(var(--slot) * ${(m - DAY_START) / SLOT})`;
 
+	// The time line, past shading and "before 7:00 / after 22:00" notes only mean something on today's page.
 	const refreshNow = () => {
+		const live = store.get().day === localDay(new Date());
 		const nm = minutesNow(new Date());
-		nowLine.hidden = nm < DAY_START || nm >= DAY_END;
+		nowLine.hidden = !live || nm < DAY_START || nm >= DAY_END;
 		nowLine.style.top = top(nm);
 		$('span', nowLine).textContent = `NOW ${fmt(nm)}`;
 		// everything above the time line is already past
-		past.style.height = nm <= DAY_START ? '0' : top(Math.min(nm, DAY_END));
-		nowMsg.textContent =
-			nm < DAY_START ? `The day starts at ${fmt(DAY_START)}.` : nm >= DAY_END ? `It's past ${fmt(DAY_END)}. This day is over.` : '';
+		past.style.height = !live || nm <= DAY_START ? '0' : top(Math.min(nm, DAY_END));
+		nowMsg.textContent = !live
+			? ''
+			: nm < DAY_START
+				? `The day starts at ${fmt(DAY_START)}.`
+				: nm >= DAY_END
+					? `It's past ${fmt(DAY_END)}. This day is over.`
+					: '';
 	};
 
 	const blockHtml = (s: PlannerState, b: Block, lane: { col: number; cols: number }): string => {
@@ -87,6 +96,7 @@ export function initDay(store: Store): { refreshNow: () => void } {
 			const planned = s.blocks.reduce((a, b) => a + b.durMin, 0);
 			$('#pl-sum').textContent = `Planned ${estLabel(planned) || '0m'} of ${DAY_MINUTES / 60}h · ${estLabel(Math.max(0, DAY_MINUTES - planned)) || '0m'} still open`;
 			$<HTMLInputElement>('#pl-buffer').checked = s.prefs.buffer;
+			$('#pl-dayTitle').textContent = parseDay(s.day).toLocaleDateString(undefined, { weekday: 'long' });
 			refreshNow();
 		});
 
@@ -316,7 +326,6 @@ export function initDay(store: Store): { refreshNow: () => void } {
 		else if (kind === 'b') moveTo(id, m, true);
 	});
 
-	$('#pl-dayTitle').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long' });
 	store.subscribe(render);
 	render(store.get());
 	return { refreshNow };

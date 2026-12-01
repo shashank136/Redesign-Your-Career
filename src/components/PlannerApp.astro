@@ -1,0 +1,212 @@
+---
+import { HAND_FONTS, INKS, QUADRANTS, QUADRANT_INFO } from '../scripts/planner/types';
+
+interface Props {
+	/** visitor: saved in this browser (the public planner). me: saved on the server, one page per day. */
+	mode: 'visitor' | 'me';
+}
+const { mode } = Astro.props;
+---
+
+<div class="planner" id="planner">
+	<div class="pl-bar">
+		<p class="pl-title">Planner <span id="pl-date"></span></p>
+		{
+			mode === 'me' && (
+				<div class="pl-daynav">
+					<button type="button" class="pl-ic" id="pl-day-prev" aria-label="Previous day">‹</button>
+					<input type="date" id="pl-day-input" aria-label="Choose a day" />
+					<button type="button" class="pl-ic" id="pl-day-next" aria-label="Next day">›</button>
+					<button type="button" class="pl-btn pl-ghost" id="pl-day-today">Today</button>
+				</div>
+			)
+		}
+		<nav class="pl-tabs" aria-label="Planner views">
+			<a href="#prioritize">Prioritize</a>
+			<a href="#timeblock">Time-block</a>
+		</nav>
+	</div>
+
+	{mode === 'visitor' && <p class="pl-how"><a href="/projects/planner/">How I built this <span aria-hidden="true">→</span></a></p>}
+
+	<div class="pl-tools">
+		<label>Handwriting
+			<select id="pl-font">
+				{HAND_FONTS.map((f) => <option>{f.name}</option>)}
+			</select>
+		</label>
+		<span class="pl-ink">Ink
+			{
+				Object.entries(INKS).map(([key, ink]) => (
+					<button type="button" class="pl-sw" data-ink={key} style={`background:${ink.color}`} aria-label={`${ink.label} ink`} aria-pressed="false"></button>
+				))
+			}
+		</span>
+		{mode === 'visitor' && <button type="button" class="pl-btn pl-ghost" id="pl-newday">New day</button>}
+		<button type="button" class="pl-btn" id="pl-print">Print</button>
+		{
+			mode === 'visitor' && (
+				<>
+					<details class="pl-menu" id="pl-menu">
+						<summary aria-label="More actions" title="More actions">⋯</summary>
+						<div class="pl-menu-list">
+							<button type="button" id="pl-export">Export plan</button>
+							<button type="button" id="pl-import">Import plan</button>
+						</div>
+					</details>
+					<input type="file" id="pl-file" accept="application/json,.json" hidden />
+					<span class="pl-note">Saved only in this browser</span>
+				</>
+			)
+		}
+		{mode === 'me' && <span class="pl-note" id="pl-sync" role="status">Loading…</span>}
+	</div>
+
+	{
+		mode === 'visitor' && (
+			<>
+				<p class="pl-notice" id="pl-storage-notice" hidden>
+					Can't save in this browser — your plan will reset when you close the tab.
+				</p>
+				<div class="pl-notice" id="pl-newday-banner" hidden>
+					<span>It's a new day. Clear yesterday's plan?</span>
+					<button type="button" class="pl-btn pl-amber" id="pl-banner-fresh">Start fresh</button>
+					<button type="button" class="pl-btn pl-ghost" id="pl-banner-keep">Keep</button>
+				</div>
+			</>
+		)
+	}
+	{
+		mode === 'me' && (
+			<>
+				<div class="pl-notice" id="pl-carry-banner" hidden>
+					<span id="pl-carry-text"></span>
+					<button type="button" class="pl-btn pl-amber" id="pl-carry-yes">Carry over</button>
+					<button type="button" class="pl-btn pl-ghost" id="pl-carry-no">Not now</button>
+				</div>
+				<div class="pl-notice" id="pl-import-banner" hidden>
+					<span>Nothing saved here yet. Bring over an earlier plan?</span>
+					<button type="button" class="pl-btn pl-amber" id="pl-import-local" hidden>What's saved in this browser</button>
+					<button type="button" class="pl-btn pl-amber" id="pl-import-legacy" hidden>My earlier synced copy</button>
+					<button type="button" class="pl-btn pl-ghost" id="pl-import-no">No thanks</button>
+				</div>
+			</>
+		)
+	}
+
+	<section class="pl-view" id="v-prioritize" aria-label="Prioritize">
+		<div class="pl-intro">
+			<h1>What matters today</h1>
+			<p>
+				Type a task in a box and press Enter. Add an estimate like <b>~45m</b> or <b>~1h</b>. Star up to
+				three for today; drag tasks between boxes, or use the move buttons.
+			</p>
+		</div>
+		<div class="pl-top3" id="pl-top3"></div>
+		<div class="pl-mx">
+			<div></div>
+			<div class="pl-ax pl-axtop">Urgent</div>
+			<div class="pl-ax pl-axtop">Not urgent</div>
+			<div class="pl-ax pl-ay">Important</div>
+			{
+				QUADRANTS.map((q, i) => (
+					<>
+						{i === 2 && <div class="pl-ax pl-ay">Not important</div>}
+						<section class="pl-q" data-q={q} aria-labelledby={`pl-h-${q}`}>
+							<div class="pl-qh">
+								<h2 id={`pl-h-${q}`}>{QUADRANT_INFO[q].label}</h2>
+								<span>{QUADRANT_INFO[q].hint}</span>
+							</div>
+							<div class="pl-paper" data-list={q}></div>
+							<form class="pl-add" data-q={q}>
+								<input aria-label={`Add a task to ${QUADRANT_INFO[q].label}`} placeholder="Write a task… (~30m)" autocomplete="off" maxlength="160" />
+							</form>
+						</section>
+					</>
+				))
+			}
+		</div>
+		<p class="pl-seednote" id="pl-seednote" hidden>Example tasks — delete them and add your own.</p>
+		<p class="pl-pfoot">The Mindtrail · themindtrail.com — Star up to three. Do now, plan it, hand off, drop it.</p>
+	</section>
+
+	<section class="pl-view" id="v-timeblock" aria-label="Time-block" hidden>
+		<div class="pl-intro">
+			<h1>Block the day</h1>
+			<p>
+				Pick a task <span class="pl-wide">on the left</span><span class="pl-narrow">above</span>, then click a time. Or drag it onto the day. Click an empty slot to write
+				a quick block like <i>Lunch</i>.
+			</p>
+		</div>
+		<div class="pl-tb">
+			<aside class="pl-side">
+				<h2>To schedule</h2>
+				<div class="pl-paper" id="pl-queue"></div>
+				<div class="pl-opts">
+					<label><input type="checkbox" id="pl-buffer" /> Add 1.5× buffer to estimates</label>
+				</div>
+				<div class="pl-sum" id="pl-sum"></div>
+			</aside>
+			<div class="pl-day">
+				<div class="pl-dayh">
+					<h2 id="pl-dayTitle">Today</h2>
+					<span>7:00 – 22:00 · 30-min slots</span>
+					<span class="pl-nowmsg" id="pl-nowmsg" role="status"></span>
+				</div>
+				<div class="pl-grid" id="pl-grid" role="group" aria-label="Day schedule"></div>
+			</div>
+		</div>
+		<p class="pl-pfoot">The Mindtrail · themindtrail.com — Plan with a 1.5× buffer. Leave room for interruptions.</p>
+	</section>
+</div>
+
+{
+	mode === 'visitor' && (
+		<dialog id="pl-dlg-newday" class="pl-dlg" aria-labelledby="pl-t-newday">
+	<h2 id="pl-t-newday">Start a new day?</h2>
+	<p>Finished tasks are cleared and the day plan is emptied. Unfinished tasks stay in their boxes.</p>
+	<div class="pl-actions">
+		<button type="button" class="pl-btn pl-ghost" id="pl-newday-cancel">Cancel</button>
+		<button type="button" class="pl-btn pl-amber" id="pl-newday-yes">New day</button>
+	</div>
+</dialog>
+	)
+}
+
+<dialog id="pl-dlg-print" class="pl-dlg" aria-labelledby="pl-t-print">
+	<h2 id="pl-t-print">Print</h2>
+	<fieldset>
+		<legend>What</legend>
+		<label><input type="radio" name="pl-pw" checked /> My plan, as written</label>
+		<label><input type="radio" name="pl-pw" id="pl-print-blank" /> Blank sheets to fill in by hand</label>
+	</fieldset>
+	<fieldset>
+		<legend>Pages</legend>
+		<label><input type="checkbox" id="pl-pm" checked /> Priority matrix</label>
+		<label><input type="checkbox" id="pl-pd" checked /> Day planner</label>
+	</fieldset>
+	<p class="pl-small">Each sheet prints on its own Letter/A4 page.</p>
+	<p class="pl-error" id="pl-print-err" role="alert" hidden>Pick at least one page.</p>
+	<div class="pl-actions">
+		<button type="button" class="pl-btn pl-ghost" id="pl-print-cancel">Cancel</button>
+		<button type="button" class="pl-btn pl-amber" id="pl-print-go">Print</button>
+	</div>
+</dialog>
+
+{
+	mode === 'visitor' && (
+		<dialog id="pl-dlg-import" class="pl-dlg" aria-labelledby="pl-t-import">
+	<h2 id="pl-t-import">Replace your plan?</h2>
+	<p id="pl-import-summary"></p>
+	<div class="pl-actions">
+		<button type="button" class="pl-btn pl-ghost" id="pl-import-cancel">Cancel</button>
+		<button type="button" class="pl-btn pl-amber" id="pl-import-yes">Replace</button>
+	</div>
+</dialog>
+	)
+}
+
+<div class="pl-toast" id="pl-toast" role="status" aria-live="polite">
+	<span class="pl-toast-msg"></span>
+	<button type="button" class="pl-toast-undo" hidden>Undo</button>
+</div>

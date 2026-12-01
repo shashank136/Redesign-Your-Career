@@ -16,11 +16,10 @@
 			"migrations_dir": "migrations"
 		}
 	],
-	// Cloudflare Access (Zero Trust) settings used to verify the login token on /api/*.
+	// Cloudflare Access (Zero Trust) settings used to verify the login token on /me/* and /api/me/*.
 	// Not secrets: the team domain and the application's AUD tag. Empty values make the API answer 401 to everyone.
 	"vars": {
 		"ACCESS_TEAM_DOMAIN": "https://jolly-voice-cb8b.cloudflareaccess.com",
-		"ACCESS_AUD": "18f0a72177e19bce1ab60b6a0da1709f9ec532e3cda60e5747c9a69599c990df",
 		// The Access application for /me/* and /api/me/* (Google sign-in, owner only).
 		"ME_ACCESS_AUD": "a2512877fba8615a480db4099fc599ee46da8a0ace38590be475d5087f1ed6a7"
 	}

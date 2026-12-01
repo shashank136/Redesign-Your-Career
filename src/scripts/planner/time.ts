@@ -90,3 +90,16 @@ export function localDay(d: Date): string {
 export function minutesNow(d: Date): number {
 	return d.getHours() * 60 + d.getMinutes();
 }
+
+/** 'YYYY-MM-DD' -> a Date at local midnight. */
+export function parseDay(day: string): Date {
+	const [y = 0, m = 1, d = 1] = day.split('-').map(Number);
+	return new Date(y, m - 1, d);
+}
+
+/** The calendar day n days after (or before, if negative) `day`. */
+export function addDays(day: string, n: number): string {
+	const d = parseDay(day);
+	d.setDate(d.getDate() + n);
+	return localDay(d);
+}

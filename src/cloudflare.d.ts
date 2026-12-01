@@ -4,12 +4,12 @@ declare module 'cloudflare:workers' {
 	interface D1Statement {
 		bind(...values: unknown[]): D1Statement;
 		first<T>(): Promise<T | null>;
+		all<T>(): Promise<{ results: T[] }>;
 		run(): Promise<{ meta: { changes: number } }>;
 	}
 	export const env: {
-		DB: { prepare(sql: string): D1Statement };
+		DB: { prepare(sql: string): D1Statement; batch(statements: D1Statement[]): Promise<unknown[]> };
 		ACCESS_TEAM_DOMAIN: string;
-		ACCESS_AUD: string;
 		ME_ACCESS_AUD: string;
 		DEV_USER_EMAIL?: string;
 	};
