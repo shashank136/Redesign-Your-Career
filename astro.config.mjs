@@ -7,7 +7,7 @@ import { defineConfig, fontProviders } from 'astro/config';
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://themindtrail.com',
-	integrations: [mdx(), sitemap({ filter: (page) => !page.endsWith('/now/') && !page.endsWith('/planner/') })],
+	integrations: [mdx(), sitemap({ filter: (page) => !page.endsWith('/now/') })],
 	fonts: [
 		{
 			provider: fontProviders.google(),
