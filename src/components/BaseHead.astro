@@ -14,6 +14,8 @@ interface Props {
 	type?: 'website' | 'article';
 	publishedTime?: string;
 	noindex?: boolean;
+	/** Path under /public of a 1200x630 share image. */
+	ogImage?: string;
 }
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
@@ -25,8 +27,9 @@ const {
 	type = 'website',
 	publishedTime,
 	noindex = false,
+	ogImage,
 } = Astro.props;
-const imageURL = new URL(image.src, Astro.url);
+const imageURL = ogImage ? new URL(ogImage, Astro.site) : new URL(image.src, Astro.url);
 ---
 
 <!-- Global Metadata -->
@@ -63,6 +66,8 @@ const imageURL = new URL(image.src, Astro.url);
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
 <meta property="og:image" content={imageURL} />
+{ogImage && <meta property="og:image:width" content="1200" />}
+{ogImage && <meta property="og:image:height" content="630" />}
 
 <!-- Twitter -->
 <meta name="twitter:card" content="summary_large_image" />

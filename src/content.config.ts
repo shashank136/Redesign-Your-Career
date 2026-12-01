@@ -18,6 +18,11 @@ const blog = defineCollection({
 			// a word in the title shown in amber on the post page, like "trail" on the home page
 			accent: z.string().optional(),
 			heroImage: z.optional(image()),
+			// magazine covers: 16:9 for the article, 4:3 for cards (falls back to cover), 1200x630 file under /public for sharing
+			cover: image().optional(),
+			coverCard: image().optional(),
+			coverAlt: z.string().optional(),
+			ogImage: z.string().optional(),
 			// slug of a project in src/content/projects/ this note is part of
 			project: z.string().optional(),
 			// drafts are left out of every page, the feed and the sitemap

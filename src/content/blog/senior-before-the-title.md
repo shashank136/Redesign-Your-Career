@@ -4,6 +4,10 @@ description: 'What I learned over six years of engineering, in India and the US:
 pubDate: 'Nov 30 2026'
 category: 'career'
 accent: 'before'
+cover: ../../assets/covers/senior-before-the-title-cover.webp
+coverCard: ../../assets/covers/senior-before-the-title-card.webp
+coverAlt: "Four astronauts roped together cross a glacier; the one in front, gold visor, points out the route while the others follow in his footsteps."
+ogImage: /og/senior-before-the-title.jpg
 ---
 
 > Goal: work as a strong senior engineer *before* the title, not after.
