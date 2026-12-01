@@ -1,5 +1,6 @@
 // @ts-check
 
+import cloudflare from '@astrojs/cloudflare';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import { defineConfig, fontProviders } from 'astro/config';
@@ -7,6 +8,9 @@ import { defineConfig, fontProviders } from 'astro/config';
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://themindtrail.com',
+	// Pages stay prerendered; only src/pages/api/* runs on the Worker (prerender = false).
+	adapter: cloudflare(),
+	session: false, // no sessions: keeps the adapter from adding a KV binding
 	integrations: [mdx(), sitemap({ filter: (page) => !page.endsWith('/now/') })],
 	fonts: [
 		{

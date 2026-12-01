@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-const built = 'dist/planner/index.html';
+const built = 'dist/client/planner/index.html';
 const hasBuild = existsSync(built);
 
 describe.skipIf(!hasBuild)('planner UI wiring', () => {
