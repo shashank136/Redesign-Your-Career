@@ -156,13 +156,15 @@ h4 {
 .prose h2 {
 	margin: 2em 0 0.5em;
 	font-size: 36px;
-	scroll-margin-top: 1.5rem;
+	/* the header is sticky, so jumped-to headings stay clear of it */
+	scroll-margin-top: calc(var(--header-h, 69px) + 16px);
 }
 
 .prose h3 {
 	margin: 1.8em 0 0.5em;
 	font-size: 26px;
-	scroll-margin-top: 1.5rem;
+	/* the header is sticky, so jumped-to headings stay clear of it */
+	scroll-margin-top: calc(var(--header-h, 69px) + 16px);
 }
 
 .prose strong {

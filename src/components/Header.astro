@@ -75,6 +75,11 @@ const links = [
 	// Growing past the breakpoint while open would leave an invisible overlay.
 	matchMedia('(min-width: 768px)').addEventListener('change', (e) => e.matches && menu.close());
 
+	// Anchor links keep headings clear of the header: --header-h is its real height (it includes the safe area).
+	const setHeight = () => root.style.setProperty('--header-h', `${header.offsetHeight}px`);
+	setHeight();
+	addEventListener('resize', setHeight, { passive: true });
+
 	// The header hides on scroll down and slides back after scrolling up more than 10px.
 	let lastY = scrollY;
 	let up = 0;
