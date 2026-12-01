@@ -18,6 +18,7 @@ interface Props {
 <html lang="en">
 	<head>
 		<BaseHead {...Astro.props} />
+		<slot name="head" />
 	</head>
 	<body>
 		<div class="frame">

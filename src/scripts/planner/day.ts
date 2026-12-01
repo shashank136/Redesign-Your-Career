@@ -1,0 +1,269 @@
+import type { Block, PlannerState } from './types';
+import {
+	DAY_END,
+	DAY_MINUTES,
+	DAY_START,
+	SLOT,
+	blockDuration,
+	estLabel,
+	findFreeStart,
+	fmt,
+	layoutBlocks,
+	minutesNow,
+} from './time';
+import type { Store } from './store';
+import { uid } from './store';
+import { $, esc, keepFocus, toast } from './ui';
+
+const SLOTS = DAY_MINUTES / SLOT; // 30
+
+export function initDay(store: Store): { refreshNow: () => void } {
+	const root = $('#v-timeblock');
+	const grid = $('#pl-grid');
+	const queue = $('#pl-queue');
+	let selected: string | null = null;
+	let rover = DAY_START; // the one slot in the tab order
+
+	// Static scaffold: 30 slot buttons and the hour labels. Only blocks are re-rendered.
+	let scaffold = '';
+	for (let i = 0; i < SLOTS; i++) {
+		const m = DAY_START + i * SLOT;
+		scaffold += `<button type="button" class="pl-slot" data-m="${m}" data-fk="slot:${m}" tabindex="${m === rover ? 0 : -1}" aria-label="${fmt(m)}"></button>`;
+		if (m % 60 === 0) scaffold += `<span class="pl-hr" style="top:calc(var(--slot) * ${i})" aria-hidden="true">${fmt(m)}</span>`;
+	}
+	grid.innerHTML = scaffold + '<div class="pl-now" aria-hidden="true"></div>';
+	const nowLine = $('.pl-now', grid);
+
+	const top = (m: number) => `calc(var(--slot) * ${(m - DAY_START) / SLOT})`;
+
+	const refreshNow = () => {
+		const nm = minutesNow(new Date());
+		nowLine.hidden = nm < DAY_START || nm >= DAY_END;
+		nowLine.style.top = top(nm);
+	};
+
+	const blockHtml = (s: PlannerState, b: Block, lane: { col: number; cols: number }): string => {
+		const task = b.taskId ? s.tasks.find((t) => t.id === b.taskId) : undefined;
+		const text = esc(task?.text ?? b.text);
+		const w = `(100% - 12px) / ${lane.cols}`;
+		return `<div class="pl-blk" draggable="true" tabindex="0" role="group" data-bid="${b.id}" data-fk="blk:${b.id}"
+ aria-label="${text}, ${fmt(b.startMin)} to ${fmt(b.startMin + b.durMin)}. Arrow up and down move it, Shift plus arrow resizes."
+ style="top:calc(${top(b.startMin)} + 1px);height:calc(var(--slot) * ${b.durMin / SLOT} - 2px);left:calc(6px + ${w} * ${lane.col});width:calc(${w} - 2px)">
+ <span class="pl-hand">${text}</span><span class="pl-tm">${fmt(b.startMin)}–${fmt(b.startMin + b.durMin)}</span>
+ <span class="pl-ctl"><button type="button" data-sh="${b.id}" data-fk="blk:${b.id}:sh" aria-label="Shorter by 30 minutes: ${text}">−</button><button type="button" data-lo="${b.id}" data-fk="blk:${b.id}:lo" aria-label="Longer by 30 minutes: ${text}">+</button><button type="button" data-rm="${b.id}" aria-label="Remove block: ${text}">×</button></span></div>`;
+	};
+
+	const render = (s: PlannerState) =>
+		keepFocus(() => {
+			const scheduled = new Set(s.blocks.map((b) => b.taskId));
+			const todo = s.tasks
+				.filter((t) => (t.q === 'do' || t.q === 'plan') && !t.done && !scheduled.has(t.id))
+				.sort((a, b) => Number(b.star) - Number(a.star));
+			if (selected && !todo.some((t) => t.id === selected)) selected = null;
+			queue.innerHTML =
+				todo
+					.map(
+						(t) => `<div class="pl-t pl-pick${selected === t.id ? ' sel' : ''}" draggable="true" data-id="${t.id}">
+ <span class="pl-ic${t.star ? ' on' : ''}" aria-hidden="true">${t.star ? '★' : '·'}</span>
+ <button type="button" class="pl-hand" data-pick="${t.id}" data-fk="pick:${t.id}" aria-pressed="${selected === t.id}">${esc(t.text)}</button>
+ <span class="pl-est">${estLabel(blockDuration(t, s.prefs.buffer))}</span></div>`,
+					)
+					.join('') || '<p class="pl-empty">Everything important is scheduled.</p>';
+			grid.querySelectorAll('.pl-blk').forEach((n) => n.remove());
+			const lanes = layoutBlocks(s.blocks);
+			grid.insertAdjacentHTML(
+				'beforeend',
+				s.blocks.map((b) => blockHtml(s, b, lanes.get(b.id) ?? { col: 0, cols: 1 })).join(''),
+			);
+			const planned = s.blocks.reduce((a, b) => a + b.durMin, 0);
+			$('#pl-sum').textContent = `Planned ${estLabel(planned) || '0m'} of ${DAY_MINUTES / 60}h · ${estLabel(Math.max(0, DAY_MINUTES - planned)) || '0m'} still open`;
+			$<HTMLInputElement>('#pl-buffer').checked = s.prefs.buffer;
+			refreshNow();
+		});
+
+	const place = (taskId: string, want: number) => {
+		const s = store.get();
+		const task = s.tasks.find((t) => t.id === taskId);
+		if (!task) return;
+		const dur = blockDuration(task, s.prefs.buffer);
+		const startMin = findFreeStart(s.blocks, want, dur);
+		if (startMin !== want) toast('Moved to the next free time');
+		selected = null;
+		store.update((d) => {
+			d.blocks.push({ id: uid(), taskId, text: task.text, startMin, durMin: dur, updatedAt: Date.now() });
+		});
+	};
+
+	const edit = (id: string, fn: (b: Block, d: PlannerState) => void) =>
+		store.update((d) => {
+			const b = d.blocks.find((x) => x.id === id);
+			if (!b) return;
+			fn(b, d);
+			b.updatedAt = Date.now();
+		});
+
+	const moveTo = (id: string, want: number, avoid: boolean) =>
+		edit(id, (b, d) => {
+			const hi = DAY_END - b.durMin;
+			const clamped = Math.min(Math.max(want, DAY_START), hi);
+			b.startMin = avoid ? findFreeStart(d.blocks.filter((x) => x !== b), clamped, b.durMin) : clamped;
+		});
+
+	const resize = (id: string, delta: number) =>
+		edit(id, (b) => {
+			b.durMin = Math.min(DAY_END - b.startMin, Math.max(SLOT, b.durMin + delta));
+		});
+
+	const remove = (id: string) => {
+		const s = store.get();
+		const index = s.blocks.findIndex((b) => b.id === id);
+		const block = s.blocks[index];
+		if (!block) return;
+		store.update((d) => {
+			d.blocks = d.blocks.filter((b) => b.id !== id);
+		});
+		toast('Block removed', () =>
+			store.update((d) => {
+				if (!d.blocks.some((b) => b.id === id)) d.blocks.splice(Math.min(index, d.blocks.length), 0, block);
+			}),
+		);
+	};
+
+	const quick = (m: number) => {
+		grid.querySelector('.pl-quick')?.remove();
+		const form = document.createElement('form');
+		form.className = 'pl-quick';
+		form.style.top = top(m);
+		form.innerHTML = '<input aria-label="Quick block text" placeholder="Write a block, Enter to add" maxlength="140" autocomplete="off">';
+		grid.appendChild(form);
+		const input = $<HTMLInputElement>('input', form);
+		input.focus();
+		const close = () => {
+			form.remove();
+			$(`[data-fk="slot:${m}"]`, grid).focus();
+		};
+		form.addEventListener('submit', (e) => {
+			e.preventDefault();
+			const text = input.value.trim();
+			form.remove();
+			if (text)
+				store.update((d) => {
+					const startMin = findFreeStart(d.blocks, m, SLOT);
+					d.blocks.push({ id: uid(), text, startMin, durMin: SLOT, updatedAt: Date.now() });
+				});
+			$(`[data-fk="slot:${m}"]`, grid).focus();
+		});
+		input.addEventListener('keydown', (e) => e.key === 'Escape' && close());
+		input.addEventListener('blur', () => setTimeout(() => form.isConnected && form.remove(), 150));
+	};
+
+	// ----- clicks
+	root.addEventListener('click', (e) => {
+		const t = e.target as HTMLElement;
+		const pick = t.closest<HTMLElement>('[data-pick]');
+		if (pick?.dataset.pick) {
+			selected = selected === pick.dataset.pick ? null : pick.dataset.pick;
+			render(store.get());
+			if (selected) toast('Now click a time on the day');
+			return;
+		}
+		const btn = t.closest<HTMLElement>('[data-sh],[data-lo],[data-rm]');
+		if (btn) {
+			const { sh, lo, rm } = btn.dataset;
+			if (sh) resize(sh, -SLOT);
+			else if (lo) resize(lo, SLOT);
+			else if (rm) remove(rm);
+			return;
+		}
+		const slot = t.closest<HTMLElement>('.pl-slot');
+		if (!slot) return;
+		const m = Number(slot.dataset.m);
+		if (selected) place(selected, m);
+		else quick(m);
+	});
+	$('#pl-buffer').addEventListener('change', (e) =>
+		store.update((d) => {
+			d.prefs.buffer = (e.target as HTMLInputElement).checked;
+		}),
+	);
+	document.addEventListener('keydown', (e) => {
+		if (e.key === 'Escape' && selected && !(e.target instanceof HTMLInputElement)) {
+			selected = null;
+			render(store.get());
+		}
+	});
+
+	// ----- keyboard: roving slots, arrows on blocks
+	grid.addEventListener('keydown', (e) => {
+		const t = e.target as HTMLElement;
+		const up = e.key === 'ArrowUp';
+		const down = e.key === 'ArrowDown';
+		const blk = t.closest<HTMLElement>('.pl-blk');
+		if (blk && t === blk && (up || down)) {
+			e.preventDefault();
+			const id = blk.dataset.bid ?? '';
+			const b = store.get().blocks.find((x) => x.id === id);
+			if (!b) return;
+			if (e.shiftKey) resize(id, down ? SLOT : -SLOT);
+			else moveTo(id, b.startMin + (down ? SLOT : -SLOT), false);
+			return;
+		}
+		if (!t.classList.contains('pl-slot')) return;
+		const steps: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, PageUp: -4, PageDown: 4 };
+		let i = (Number(t.dataset.m) - DAY_START) / SLOT;
+		if (e.key in steps) i += steps[e.key] as number;
+		else if (e.key === 'Home') i = 0;
+		else if (e.key === 'End') i = SLOTS - 1;
+		else return;
+		e.preventDefault();
+		i = Math.min(SLOTS - 1, Math.max(0, i));
+		const next = grid.querySelectorAll<HTMLElement>('.pl-slot')[i];
+		if (!next) return;
+		grid.querySelectorAll('.pl-slot').forEach((s) => s.setAttribute('tabindex', '-1'));
+		next.setAttribute('tabindex', '0');
+		rover = Number(next.dataset.m);
+		next.focus();
+	});
+
+	// ----- drag a task or a block onto the day
+	const slotAt = (e: DragEvent): HTMLElement | null => {
+		const slots = grid.querySelectorAll<HTMLElement>('.pl-slot');
+		const first = slots[0];
+		if (!first) return null;
+		const rect = grid.getBoundingClientRect();
+		const i = Math.floor((e.clientY - rect.top) / first.getBoundingClientRect().height);
+		return slots[Math.min(SLOTS - 1, Math.max(0, i))] ?? null;
+	};
+	const clearOver = () => grid.querySelectorAll('.over').forEach((n) => n.classList.remove('over'));
+	root.addEventListener('dragstart', (e) => {
+		const t = e.target as HTMLElement;
+		const id = t.closest<HTMLElement>('[data-bid]')?.dataset.bid ?? t.closest<HTMLElement>('.pl-pick')?.dataset.id;
+		const kind = t.closest('[data-bid]') ? 'b' : 't';
+		if (!id || !e.dataTransfer) return;
+		e.dataTransfer.setData('text/plain', `${kind}:${id}`);
+		e.dataTransfer.effectAllowed = 'move';
+	});
+	grid.addEventListener('dragover', (e) => {
+		e.preventDefault();
+		clearOver();
+		slotAt(e)?.classList.add('over');
+	});
+	grid.addEventListener('dragleave', (e) => {
+		if (!grid.contains(e.relatedTarget as Node | null)) clearOver();
+	});
+	grid.addEventListener('drop', (e) => {
+		e.preventDefault();
+		clearOver();
+		const slot = slotAt(e);
+		const [kind, id] = (e.dataTransfer?.getData('text/plain') ?? '').split(':');
+		if (!slot || !id) return;
+		const m = Number(slot.dataset.m);
+		if (kind === 't') place(id, m);
+		else if (kind === 'b') moveTo(id, m, true);
+	});
+
+	$('#pl-dayTitle').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long' });
+	store.subscribe(render);
+	render(store.get());
+	return { refreshNow };
+}

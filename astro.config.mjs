@@ -7,7 +7,7 @@ import { defineConfig, fontProviders } from 'astro/config';
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://themindtrail.com',
-	integrations: [mdx(), sitemap({ filter: (page) => !page.endsWith('/now/') })],
+	integrations: [mdx(), sitemap({ filter: (page) => !page.endsWith('/now/') && !page.endsWith('/planner/') })],
 	fonts: [
 		{
 			provider: fontProviders.google(),
@@ -28,6 +28,49 @@ export default defineConfig({
 			name: 'Caveat',
 			cssVariable: '--f-caveat',
 			weights: ['600'],
+			fallbacks: ['cursive'],
+		},
+		// Planner handwriting fonts; cssVar names must match HAND_FONTS in src/scripts/planner/types.ts.
+		{
+			provider: fontProviders.google(),
+			name: 'Caveat',
+			cssVariable: '--f-hand-caveat',
+			weights: ['500', '700'],
+			fallbacks: ['cursive'],
+		},
+		{
+			provider: fontProviders.google(),
+			name: 'Kalam',
+			cssVariable: '--f-hand-kalam',
+			weights: ['400'],
+			fallbacks: ['cursive'],
+		},
+		{
+			provider: fontProviders.google(),
+			name: 'Patrick Hand',
+			cssVariable: '--f-hand-patrick',
+			weights: ['400'],
+			fallbacks: ['cursive'],
+		},
+		{
+			provider: fontProviders.google(),
+			name: 'Gochi Hand',
+			cssVariable: '--f-hand-gochi',
+			weights: ['400'],
+			fallbacks: ['cursive'],
+		},
+		{
+			provider: fontProviders.google(),
+			name: 'Shadows Into Light Two',
+			cssVariable: '--f-hand-shadows',
+			weights: ['400'],
+			fallbacks: ['cursive'],
+		},
+		{
+			provider: fontProviders.google(),
+			name: 'Homemade Apple',
+			cssVariable: '--f-hand-apple',
+			weights: ['400'],
 			fallbacks: ['cursive'],
 		},
 	],
