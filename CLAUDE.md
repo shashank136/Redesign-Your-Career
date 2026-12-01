@@ -12,6 +12,10 @@ Astro 7 blog starter (Node >=22.23.4). No test or lint tooling is configured.
 
 Astro docs: https://docs.astro.build (AGENTS.md links guides for routing, components, content collections, styling, i18n).
 
+## Design rules
+
+Before adding or changing any page or component, read `DESIGN.md` (palette, type, grid, image and accessibility rules, new-page checklist) and follow it.
+
 ## Architecture
 
 - **Content collection** (`src/content.config.ts`): `blog` collection loaded via `glob` from `src/content/blog/**/*.{md,mdx}`. Frontmatter requires `title`, `description`, `pubDate`; optional `updatedDate`, `category` (shown on cards and post headers, default "Note"), `heroImage` (local image under `src/assets/`, rendered grayscale). Posts failing the schema break the build.
