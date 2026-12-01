@@ -18,6 +18,34 @@ planner, Expeditions and export on top of this.
   the 404 page and the Worker never runs); `ME_ACCESS_AUD` is the AUD tag of the Access application below.
 - The public site is unchanged and stays prerendered. `robots.txt` disallows `/me/` and `/api/`.
 
+## Phase 2: the signed-in planner (`/me/planner/`)
+
+The same planner screen as `/planner/`, with the plan stored on the server instead of in the browser. Visitors still use
+`/planner/` exactly as before (saved in their own browser, no account).
+
+- **Tables** (`migrations/0003_planner_days.sql`): `tasks` and `blocks`, one row per item, with `user_id` and the local
+  calendar `day` (`YYYY-MM-DD`, worked out in the browser, never UTC midnight). Every day is kept. Deviations from the
+  spec's schema: a `deleted` column (a deletion is a row marker, so other devices drop the item too), `star_at` on tasks,
+  `sort` holds the task's creation time, and `updated_at` is an ISO timestamp.
+- **API** (all behind the sign-in check; every query is scoped by `user_id`):
+  `GET /api/me/planner/day?day=` (the day's rows, whether the account has any task yet, and the unfinished tasks of the
+  latest earlier day when this one is empty), `POST /api/me/planner/sync` (changed items for one day; per item the newest
+  `updated_at` wins; bodies are validated and capped), `GET /api/me/planner/legacy` (the earlier synced copy, read only).
+- **Browser** (`src/scripts/planner/remote.ts`, `remote-merge.ts`, `me.ts`): edits are kept in a pending list (also in
+  `localStorage`, so offline edits are not lost) and sent about a second later, when the tab becomes visible and when the
+  browser goes online. Loading a day merges the server's copy with whatever is still pending. The status next to the
+  tools shows "Synced · time", "Offline · will sync" or "Sign in again to sync". Handwriting font and ink stay per device.
+- **Day history**: ‹ › buttons, a date picker and Today. "New day" no longer exists here: moving to a new day never
+  deletes anything. An empty today offers "Carry over N unfinished tasks from <date>" (copies; the earlier day is
+  untouched). The time line and past shading only show on today.
+- **One-time import** (fresh account only): "What's saved in this browser" (`mindtrail.planner.v1`, if it holds a real
+  plan) and "My earlier synced copy" (`planner_docs`). The plan goes onto the day it was made for; carry-over then offers
+  its unfinished tasks for today.
+- **Local data for development and screenshots**: `node scripts/seed-local.mjs` (refuses anything but localhost).
+  Apply the new tables locally with `npx wrangler d1 migrations apply mindtrail-planner --local`.
+- **Production**: apply `0003` only after the owner confirms (`npx wrangler d1 migrations apply mindtrail-planner --remote`,
+  or run the file's SQL in the D1 console). It only adds tables.
+
 ## Dashboard setup (one time; already done for themindtrail.com)
 
 Team domain: `https://jolly-voice-cb8b.cloudflareaccess.com`.
@@ -53,13 +81,12 @@ Zero Trust → **Access → Applications → Add an application → Self-hosted*
 The private-area application's AUD tag is in `wrangler.jsonc` (`ME_ACCESS_AUD`); the team domain is `ACCESS_TEAM_DOMAIN`.
 Neither value is a secret.
 
-### 4. Before Phase 3: narrow the old planner-sync application
+### 4. Delete the old planner-sync application (before Phase 3)
 
-The older application **Mindtrail planner sync** covers `themindtrail.com/api/*` (one-time PIN login) for the current
-`/api/planner` sync. Phase 3 adds public endpoints under `/api/public/*`, which must not sit behind a login. Before then,
-change that application's destinations to `themindtrail.com/api/planner*` and `themindtrail.com/api/session` (or retire it
-once Phase 2 moves the planner to `/me/planner/`). Access picks the most specific matching application, so
-`/api/me/*` already goes to the private-area app.
+The older application **Mindtrail planner sync** covers `themindtrail.com/api/*` (one-time PIN login). Phase 2 removed the
+`/api/planner` and `/api/session` routes it protected, so it protects nothing now, and it would block the public
+`/api/public/*` endpoints that Phase 3 adds. Delete it in Zero Trust, Access, Applications once `/me/planner/` is live.
+Access picks the most specific matching application, so `/api/me/*` already goes to the private-area app.
 
 ## Local development
 

@@ -206,6 +206,36 @@
 	display: none;
 }
 
+/* ---------- signed-in planner: day navigation ---------- */
+.pl-daynav {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+.pl-daynav .pl-btn,
+.pl-daynav .pl-ic {
+	flex: none;
+	white-space: nowrap;
+}
+.pl-daynav .pl-ic {
+	width: 44px;
+	height: 44px;
+	border: 1px solid var(--ink);
+	font-size: 24px;
+	line-height: 1;
+}
+.pl-daynav input[type='date'] {
+	min-height: 44px;
+	padding: 6px 10px;
+	border: 1px solid var(--rule);
+	background: var(--panel);
+	font-size: 16px;
+}
+.pl-daynav .pl-btn[hidden] {
+	display: none;
+}
+
 /* ---------- views ---------- */
 .pl-view {
 	padding: 24px var(--pad) 40px;
@@ -867,6 +897,8 @@
 	.pl-past,
 	.pl-nowmsg,
 	.pl-how,
+	.pl-daynav,
+	.pl-notice,
 	.pl-slot:hover {
 		display: none !important;
 	}

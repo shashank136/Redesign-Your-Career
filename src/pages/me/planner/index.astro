@@ -1,0 +1,27 @@
+---
+import { Font } from 'astro:assets';
+import PlannerApp from '../../../components/PlannerApp.astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { HAND_FONTS } from '../../../scripts/planner/types';
+import '../../../styles/planner.css';
+
+export const prerender = false;
+
+// src/middleware.ts has already checked the sign-in; refuse here too if it somehow did not run.
+const user = Astro.locals.user;
+if (!user) return new Response('Sign-in required.', { status: 401, headers: { 'cache-control': 'no-store' } });
+Astro.response.headers.set('cache-control', 'private, no-store');
+---
+
+<BaseLayout title="Planner · Private" description="Signed-in planner." noindex>
+	<Fragment slot="head">
+		{HAND_FONTS.map((f) => <Font cssVariable={f.cssVar} />)}
+	</Fragment>
+
+	<span id="pl-user" data-id={user.id} hidden></span>
+	<PlannerApp mode="me" />
+
+	<script>
+		import '../../../scripts/planner/me';
+	</script>
+</BaseLayout>
