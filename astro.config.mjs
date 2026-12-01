@@ -6,7 +6,7 @@ import { defineConfig, fontProviders } from 'astro/config';
 
 // https://astro.build/config
 export default defineConfig({
-	site: 'https://redesign-your-career.shashank136-sk.workers.dev',
+	site: 'https://themindtrail.com',
 	integrations: [mdx(), sitemap()],
 	fonts: [
 		{
