@@ -26,6 +26,7 @@ const projects = (await getProjects()).slice(0, 3);
 						href={`/projects/${p.id}/`}
 						category={`${p.data.kind} · ${statusLabel(p)}`}
 						image={p.data.cover}
+						color
 					/>
 				))}
 			</div>

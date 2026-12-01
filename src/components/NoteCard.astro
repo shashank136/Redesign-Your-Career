@@ -12,9 +12,11 @@ interface Props {
 	image?: ImageMetadata;
 	/** Greyed "next on the trail" tile. */
 	placeholder?: boolean;
+	/** Keep the image in colour (project screenshots); note photos are rendered grayscale. */
+	color?: boolean;
 }
 
-const { num, title, href, category = 'Note', date, image, placeholder = false } = Astro.props;
+const { num, title, href, category = 'Note', date, image, placeholder = false, color = false } = Astro.props;
 const dateText = date?.toLocaleDateString('en-us', { month: 'short', day: 'numeric' });
 const meta = placeholder ? 'Next on the trail' : [category, dateText].filter(Boolean).join(' · ');
 const Tag = placeholder ? 'div' : 'a';
@@ -28,7 +30,7 @@ const Tag = placeholder ? 'div' : 'a';
 					{num}
 				</span>
 			) : image ? (
-				<Image src={image} alt="" width={640} height={400} class="photo" />
+				<Image src={image} alt="" width={640} height={400} class:list={['photo', { color }]} />
 			) : (
 				<Logo size={120} />
 			)
@@ -72,6 +74,10 @@ const Tag = placeholder ? 'div' : 'a';
 		height: 100%;
 		object-fit: cover;
 		filter: grayscale(1);
+	}
+	.tile :global(.photo.color) {
+		object-position: top;
+		filter: none;
 	}
 	.info {
 		display: flex;
