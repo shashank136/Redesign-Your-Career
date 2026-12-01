@@ -27,6 +27,7 @@ const projects = (await getProjects()).slice(0, 3);
 						category={`${p.data.kind} · ${statusLabel(p)}`}
 						image={p.data.cover}
 						color
+						focus="top"
 					/>
 				))}
 			</div>

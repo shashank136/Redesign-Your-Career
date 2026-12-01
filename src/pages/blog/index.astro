@@ -4,7 +4,7 @@ import NoteCard from '../../components/NoteCard.astro';
 import SectionLabel from '../../components/SectionLabel.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
 import { categoryLabel } from '../../lib/categories';
-import { getNotes } from '../../lib/notes';
+import { cardImage, getNotes } from '../../lib/notes';
 import banner from '../../assets/notes-banner.jpg';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
@@ -35,7 +35,7 @@ const posts = await getNotes();
 						href={`/blog/${post.id}/`}
 						category={categoryLabel(post.data.category)}
 						date={post.data.pubDate}
-						image={post.data.heroImage}
+						{...cardImage(post)}
 					/>
 				))
 			}

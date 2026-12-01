@@ -1,20 +1,14 @@
 ---
+import FeaturedNote from '../FeaturedNote.astro';
 import NoteCard from '../NoteCard.astro';
 import SectionLabel from '../SectionLabel.astro';
 import { categoryLabel } from '../../lib/categories';
-import { getNotes } from '../../lib/notes';
+import { cardImage, getNotes, readingMinutes } from '../../lib/notes';
 
 const posts = (await getNotes()).slice(0, 3);
-
-// Shown in empty slots until real notes exist.
-const upcoming = ['System Design', 'How I Work'];
 const pad = (n: number) => String(n).padStart(3, '0');
-const slots = Array.from({ length: 3 }, (_, i) => ({
-	num: pad(i + 1),
-	post: posts[i],
-	next: upcoming[i - posts.length] ?? 'Coming soon',
-}));
 ---
+
 
 <section class="latest section">
 	<div class="head">
@@ -24,24 +18,33 @@ const slots = Array.from({ length: 3 }, (_, i) => ({
 		</div>
 		<a class="label all" href="/blog">View all notes <span aria-hidden="true">&rarr;</span></a>
 	</div>
-	<div class="grid">
-		{
-			slots.map(({ num, post, next }) =>
-				post ? (
+	{
+		posts.length === 1 ? (
+			<FeaturedNote
+				label="001"
+				title={posts[0]!.data.title}
+				description={posts[0]!.data.description}
+				href={`/blog/${posts[0]!.id}/`}
+				category={categoryLabel(posts[0]!.data.category)}
+				date={posts[0]!.data.pubDate}
+				minutes={readingMinutes(posts[0]!.body)}
+				{...cardImage(posts[0]!)}
+			/>
+		) : (
+			<div class="grid">
+				{posts.map((post, i) => (
 					<NoteCard
-						num={num}
+						num={pad(i + 1)}
 						title={post.data.title}
 						href={`/blog/${post.id}/`}
 						category={categoryLabel(post.data.category)}
 						date={post.data.pubDate}
-						image={post.data.heroImage}
+						{...cardImage(post)}
 					/>
-				) : (
-					<NoteCard num={num} title={next} placeholder />
-				),
-			)
-		}
-	</div>
+				))}
+			</div>
+		)
+	}
 </section>
 
 <style>

@@ -14,9 +14,11 @@ interface Props {
 	placeholder?: boolean;
 	/** Keep the image in colour (project screenshots); note photos are rendered grayscale. */
 	color?: boolean;
+	/** Which part of a cropped image stays in view: screenshots want the top, photos the middle. */
+	focus?: 'top' | 'center';
 }
 
-const { num, title, href, category = 'Note', date, image, placeholder = false, color = false } = Astro.props;
+const { num, title, href, category = 'Note', date, image, placeholder = false, color = false, focus = 'center' } = Astro.props;
 const dateText = date?.toLocaleDateString('en-us', { month: 'short', day: 'numeric' });
 const meta = placeholder ? 'Next on the trail' : [category, dateText].filter(Boolean).join(' · ');
 const Tag = placeholder ? 'div' : 'a';
@@ -30,7 +32,7 @@ const Tag = placeholder ? 'div' : 'a';
 					{num}
 				</span>
 			) : image ? (
-				<Image src={image} alt="" width={640} height={400} class:list={['photo', { color }]} />
+				<Image src={image} alt="" width={640} height={400} class:list={['photo', { color }]} style={`object-position:${focus}`} />
 			) : (
 				<Logo size={120} />
 			)
@@ -76,7 +78,6 @@ const Tag = placeholder ? 'div' : 'a';
 		filter: grayscale(1);
 	}
 	.tile :global(.photo.color) {
-		object-position: top;
 		filter: none;
 	}
 	.info {
