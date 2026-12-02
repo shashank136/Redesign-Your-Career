@@ -1,10 +1,10 @@
 // Page data for the owner's Expeditions pages: everything one page needs, from a few queries.
 import {
-	addDays, addMonths, currentWeek, mondayOf, plural, sessionDays, totalWeeks, weekOf, weekStart, weekSummary,
+	addDays, addMonths, currentWeek, plural, sessionDays, totalWeeks, weekStart, weekSummary,
 	type WeekSummary,
 } from './expedition-logic';
 import {
-	getExpedition, getLog, listExpeditions, listLogs, sessionBlocks, thisWeek, type Expedition, type WeeklyLog,
+	getExpedition, getLog, listExpeditions, listLogs, sessionBlocks, type Expedition, type WeeklyLog,
 } from './expeditions';
 import type { Db } from './planner-api';
 
@@ -75,4 +75,3 @@ export async function loadWeek(db: Db, userId: string, slug: string, n: number, 
 	};
 }
 
-export { mondayOf, weekOf, thisWeek };

@@ -41,7 +41,7 @@ const TEXT = [
 	['Followed the routine and reviewed what happened.', 'Got distracted on the weekend.', 'A fixed time of day.', 'A short session beats a skipped one.'],
 ];
 
-for (const [i, spec] of SPECS.entries()) {
+for (const spec of SPECS) {
 	const res = await send('/api/me/expeditions', 'POST', {
 		title: spec.title, track: spec.track, goal: spec.goal, why: spec.why ?? '', startDate: spec.start, months: spec.months,
 		routine: spec.routine ?? [], metric: spec.metric ?? null,
@@ -62,7 +62,7 @@ for (const [i, spec] of SPECS.entries()) {
 	for (let m = monday(spec.start); addDays(m, 6) < today; m = addDays(m, 7)) weeks.push(m);
 	const endDay = (() => { const d = new Date(`${spec.start}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + spec.months); return addDays(d.toISOString().slice(0, 10), -1); })();
 	const total = Math.round((new Date(`${monday(endDay)}T00:00:00Z`) - new Date(`${monday(spec.start)}T00:00:00Z`)) / 604_800_000) + 1;
-	for (const [k, m] of weeks.entries()) {
+	for (const k of weeks.keys()) {
 		if (k + 1 > total || (spec.title === 'Guitar basics' && k > 2) || rnd() < 0.15) continue;
 		const t = TEXT[k % 2];
 		const metricValue = spec.metric ? Math.round((spec.from + ((spec.to - spec.from) * k) / Math.max(1, weeks.length - 1)) * 10) / 10 : null;

@@ -24,3 +24,7 @@ pnpm-debug.log*
 .idea/
 .wrangler/
 .dev.vars
+
+# loose handoff files and screenshots dropped in the project root
+/*.zip
+/*.png

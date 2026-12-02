@@ -6,32 +6,25 @@ import Logo from './Logo.astro';
 interface Props {
 	num: string;
 	title: string;
-	href?: string;
+	href: string;
 	category?: string;
 	date?: Date;
 	image?: ImageMetadata;
-	/** Greyed "next on the trail" tile. */
-	placeholder?: boolean;
 	/** Keep the image in colour (project screenshots); note photos are rendered grayscale. */
 	color?: boolean;
 	/** Which part of a cropped image stays in view: screenshots want the top, photos the middle. */
 	focus?: 'top' | 'center';
 }
 
-const { num, title, href, category = 'Note', date, image, placeholder = false, color = false, focus = 'center' } = Astro.props;
+const { num, title, href, category = 'Note', date, image, color = false, focus = 'center' } = Astro.props;
 const dateText = date?.toLocaleDateString('en-us', { month: 'short', day: 'numeric' });
-const meta = placeholder ? 'Next on the trail' : [category, dateText].filter(Boolean).join(' · ');
-const Tag = placeholder ? 'div' : 'a';
+const meta = [category, dateText].filter(Boolean).join(' · ');
 ---
 
-<Tag class:list={['card', { placeholder }]} href={placeholder ? undefined : href}>
+<a class="card" href={href}>
 	<div class="tile">
 		{
-			placeholder ? (
-				<span class="big" aria-hidden="true">
-					{num}
-				</span>
-			) : image ? (
+			image ? (
 				<Image src={image} alt="" width={640} height={400} class:list={['photo', { color }]} style={`object-position:${focus}`} />
 			) : (
 				<Logo size={120} />
@@ -44,9 +37,9 @@ const Tag = placeholder ? 'div' : 'a';
 			<h3>{title}</h3>
 			<p class="label meta">{meta}</p>
 		</div>
-		{!placeholder && <span class="arrow" aria-hidden="true">&rarr;</span>}
+		<span class="arrow" aria-hidden="true">&rarr;</span>
 	</div>
-</Tag>
+</a>
 
 <style>
 	.card {
@@ -61,15 +54,6 @@ const Tag = placeholder ? 'div' : 'a';
 		height: 200px;
 		overflow: hidden;
 		background: var(--ink);
-	}
-	.placeholder .tile {
-		background: var(--paper-3);
-	}
-	.big {
-		color: #b9b4aa;
-		font-family: var(--font-display);
-		font-size: 72px;
-		line-height: 1;
 	}
 	.tile :global(.photo) {
 		width: 100%;
@@ -101,9 +85,6 @@ const Tag = placeholder ? 'div' : 'a';
 	.meta {
 		color: var(--ink-3);
 		font-size: 10px;
-	}
-	.placeholder {
-		opacity: 0.7;
 	}
 	.arrow {
 		display: inline-flex;

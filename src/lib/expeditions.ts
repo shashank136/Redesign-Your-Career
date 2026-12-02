@@ -6,11 +6,9 @@ import {
 	canPublish,
 	canStartAnother,
 	combinedCounts,
-	currentWeek,
 	effectiveStatus,
 	endDate,
 	isDay,
-	mondayOf,
 	sessionDays,
 	slugify,
 	totalWeeks,
@@ -265,8 +263,6 @@ export async function setWeekHidden(db: Db, exp: Expedition, week: number, hidde
 	return (r.meta?.changes ?? 0) > 0;
 }
 
-export const thisWeek = (exp: Expedition, today: string) => currentWeek(exp.startDate, exp.endDate, today);
-
 // ---------- activity and the public side ----------
 
 /** Per day, how many different expeditions had a done session. Any expedition counts: running, ended, private or public. */
@@ -348,7 +344,6 @@ export async function publicStory(db: Db, slug: string, today: string): Promise<
 	};
 }
 
-export { mondayOf };
 
 /** For the RSS feed: published, finished expeditions with the public goal line. Nothing private. */
 export async function publishedFeedItems(db: Db, today: string): Promise<Array<{ slug: string; title: string; goal: string; publishedAt: string }>> {
