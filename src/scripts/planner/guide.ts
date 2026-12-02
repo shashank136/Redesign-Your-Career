@@ -15,27 +15,44 @@ const overlaps = (a: Box, b: Box): number =>
 	Math.max(0, Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left)) *
 	Math.max(0, Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top));
 
+type Side = 'below' | 'right' | 'above';
+const MIN_WIDTH = 280;
+
 /**
- * Where the card goes. It never covers `avoid` (the highlighted part and the row it sits in): below it if that fits,
- * else to its right, else above it. `arrow` is how far along the card's edge the arrow points at `anchor`: from the left
- * edge for below/above, from the top edge for right. If nothing fits, the position that covers `avoid` least is used.
+ * Where the card goes. It never covers `avoid`: it tries each side in `order` (default below, right, above) and takes
+ * the first with room. On the right the card narrows (down to 280px) rather than leave the screen. `belowOf` is the area
+ * "below" is measured from when that should be bigger than `avoid` (e.g. the whole matrix). `arrow` is how far along the
+ * card's edge the arrow points at `anchor`: from the left edge for below/above, from the top edge for right.
+ * If nothing fits, the position that covers `avoid` least is used, kept on screen.
  */
-export function placeCard(anchor: Box, avoid: Box, card: { w: number; h: number }, vp: { w: number; h: number }, gap = 18, margin = 16) {
+export function placeCard(
+	anchor: Box,
+	avoid: Box,
+	card: { w: number; h: number },
+	vp: { w: number; h: number },
+	opts: { order?: Side[]; belowOf?: Box; gap?: number; margin?: number } = {},
+) {
+	const { order = ['below', 'right', 'above'], belowOf = avoid, gap = 18, margin = 16 } = opts;
 	const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 	const cx = anchor.left + anchor.width / 2;
 	const cy = anchor.top + anchor.height / 2;
 	const x = clamp(cx - card.w / 2, margin, Math.max(margin, vp.w - margin - card.w));
 	const y = clamp(cy - card.h / 2, margin, Math.max(margin, vp.h - margin - card.h));
-	const options = [
-		{ side: 'below' as const, x, y: avoid.top + avoid.height + gap, fits: avoid.top + avoid.height + gap + card.h <= vp.h - margin, arrow: clamp(cx - x, 24, card.w - 24) },
-		{ side: 'right' as const, x: avoid.left + avoid.width + gap, y, fits: avoid.left + avoid.width + gap + card.w <= vp.w - margin, arrow: clamp(cy - y, 24, card.h - 24) },
-		{ side: 'above' as const, x, y: avoid.top - gap - card.h, fits: avoid.top - gap - card.h >= margin, arrow: clamp(cx - x, 24, card.w - 24) },
-	];
+	const rightX = avoid.left + avoid.width + gap;
+	const rightW = Math.min(card.w, vp.w - margin - rightX);
+	const build = (side: Side) => {
+		if (side === 'below') {
+			const top = belowOf.top + belowOf.height + gap;
+			return { side, x, y: top, w: card.w, fits: top + card.h <= vp.h - margin, arrow: clamp(cx - x, 24, card.w - 24) };
+		}
+		if (side === 'right') return { side, x: rightX, y, w: rightW, fits: rightW >= MIN_WIDTH, arrow: clamp(cy - y, 24, card.h - 24) };
+		const top = avoid.top - gap - card.h;
+		return { side, x, y: top, w: card.w, fits: top >= margin, arrow: clamp(cx - x, 24, card.w - 24) };
+	};
+	const tried = [...order, ...(['below', 'right', 'above'] as const).filter((sd) => !order.includes(sd))].map(build);
 	const onScreen = <T extends { y: number }>(o: T): T => ({ ...o, y: clamp(o.y, margin, Math.max(margin, vp.h - margin - card.h)) });
-	return (
-		options.find((o) => o.fits) ??
-		options.map(onScreen).reduce((best, o) => (overlaps({ left: o.x, top: o.y, width: card.w, height: card.h }, avoid) < overlaps({ left: best.x, top: best.y, width: card.w, height: card.h }, avoid) ? o : best))
-	);
+	const area = (o: { x: number; y: number; w: number }) => overlaps({ left: o.x, top: o.y, width: o.w, height: card.h }, avoid);
+	return order.map(build).find((o) => o.fits) ?? tried.map(onScreen).reduce((best, o) => (area(o) < area(best) ? o : best));
 }
 
 interface Step {
@@ -43,6 +60,12 @@ interface Step {
 	text: string;
 	/** The part of the page to light up. */
 	anchor: () => HTMLElement | null;
+	/** The part the card must keep clear of (default: the task row the lit part is in, or the lit part itself). */
+	keepClear?: () => HTMLElement | null;
+	/** Which sides to try, in order (default below, right, above). */
+	order?: Side[];
+	/** What "below" is measured from, when that should be bigger than the part kept clear. */
+	belowOf?: () => HTMLElement | null;
 }
 
 const STEPS: Step[] = [
@@ -55,6 +78,10 @@ const STEPS: Step[] = [
 		title: 'Pick three',
 		text: 'Star the three that matter today. They appear at the top.',
 		anchor: () => document.querySelector<HTMLElement>('.pl-t [data-act="star"]') ?? document.querySelector<HTMLElement>('#pl-top3'),
+		// the star sits in the Do now list: keep that whole box clear, so every task in it stays readable
+		keepClear: () => document.querySelector<HTMLElement>('.pl-q[data-q="do"]'),
+		order: ['right', 'below'],
+		belowOf: () => document.querySelector<HTMLElement>('.pl-mx'),
 	},
 	{
 		title: 'Block the day',
@@ -96,18 +123,29 @@ export function initGuide(): void {
 		queued = false;
 		const target = lifted;
 		if (step < 0 || !target) return;
-		const r = target.getBoundingClientRect();
 		const phone = matchMedia('(max-width: 767px)').matches;
 		guide.classList.toggle('dock', phone);
 		if (phone) {
-			guide.style.removeProperty('left');
-			guide.style.removeProperty('top');
+			['left', 'top', 'width'].forEach((p) => guide.style.removeProperty(p));
 			return;
 		}
-		// keep clear of the whole task row when the lit part is something inside it (the star)
-		const row = target.closest<HTMLElement>('.pl-t')?.getBoundingClientRect() ?? r;
-		const box = (b: DOMRect): Box => ({ left: b.left, top: b.top, width: b.width, height: b.height });
-		const g = placeCard(box(r), box(row), { w: guide.offsetWidth, h: guide.offsetHeight }, { w: innerWidth, h: innerHeight });
+		const def = STEPS[step]!;
+		const box = (el: Element | null | undefined): Box | undefined => {
+			const b = el?.getBoundingClientRect();
+			return b && { left: b.left, top: b.top, width: b.width, height: b.height };
+		};
+		const anchor = box(target)!;
+		const avoid = box(def.keepClear?.() ?? target.closest('.pl-t')) ?? anchor;
+		const belowOf = box(def.belowOf?.());
+		const compute = () =>
+			placeCard(anchor, avoid, { w: guide.offsetWidth, h: guide.offsetHeight }, { w: innerWidth, h: innerHeight }, { order: def.order, belowOf });
+		guide.style.removeProperty('width');
+		let g = compute();
+		if (g.w !== guide.offsetWidth) {
+			// narrower than usual so it fits between the lit box and the edge of the screen; its height changes with it
+			guide.style.width = `${g.w}px`;
+			g = compute();
+		}
 		guide.style.left = `${g.x}px`;
 		guide.style.top = `${g.y}px`;
 		guide.dataset.side = g.side;

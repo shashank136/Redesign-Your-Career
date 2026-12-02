@@ -66,6 +66,38 @@ beforeEach(() => {
 	(globalThis as any).requestAnimationFrame = (cb: () => void) => cb();
 });
 
+describe('placeCard for "Pick three": keep the whole Do now box clear', () => {
+	const star: Box = { left: 70, top: 410, width: 36, height: 36 };
+	const matrix = (w: number): Box => ({ left: 56, top: 360, width: w, height: 640 });
+	const doNow = (w: number): Box => ({ left: 56, top: 360, width: w, height: 340 });
+	const opts = (w: number) => ({ order: ['right', 'below'] as ('right' | 'below')[], belowOf: matrix(w) });
+
+	it('goes to the right of the Do now box when it fits (1024px wide)', () => {
+		const p = placeCard(star, doNow(466), card, { w: 1024, h: 900 }, opts(936));
+		expect(p.side).toBe('right');
+		expect(p.x).toBe(540);
+		expect(p.w).toBe(340);
+		expect(touches(p, doNow(466))).toBe(false);
+	});
+	it('narrows the card to fit beside the box rather than cover it (768px wide)', () => {
+		const p = placeCard(star, doNow(340), card, { w: 768, h: 900 }, opts(660));
+		expect(p.side).toBe('right');
+		expect(p.x).toBe(414);
+		expect(p.w).toBe(338);
+		expect(p.x + p.w).toBeLessThanOrEqual(768 - 16);
+	});
+	it('goes below the whole matrix when there is no room beside the box', () => {
+		const p = placeCard(star, doNow(400), card, { w: 600, h: 1400 }, opts(500));
+		expect(p.side).toBe('below');
+		expect(p.y).toBe(360 + 640 + 18);
+	});
+	it('still stays on screen when neither fits', () => {
+		const p = placeCard(star, doNow(400), card, { w: 600, h: 900 }, opts(500));
+		expect(p.y).toBeGreaterThanOrEqual(16);
+		expect(p.y + card.h).toBeLessThanOrEqual(900 - 16);
+	});
+});
+
 describe('first-visit guide', () => {
 	it('shows by itself on the first visit, labelled with the step, and lights up the "Do now" input', () => {
 		initGuide();
