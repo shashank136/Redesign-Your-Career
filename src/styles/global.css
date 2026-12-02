@@ -1,27 +1,40 @@
+/* The Mindtrail "9b" design tokens: a pop magazine. Square corners, hard rules, one palette. */
 :root {
-	--paper: #e9e6e0; /* page background */
-	--paper-2: #dedad2; /* secondary panel */
-	--paper-3: #d6d2ca; /* placeholder tiles */
-	--ink: #111827; /* text, lines, dark blocks */
-	--ink-2: #3a3a3a; /* body copy */
-	--ink-3: #5a5a5a; /* muted labels */
-	--rule: #c8c3b9; /* hairline grid lines */
-	--accent: #f59e0b; /* the only accent colour */
-	--accent-2: #fcd34d; /* logo dot only */
-	--accent-ink: #b45309; /* amber dark enough for text on paper (AA) */
+	--ink: #121212; /* text, rules, dark sections */
+	--paper: #ffffff; /* page background */
+	--cobalt: #2d3dff; /* cover, links, folio numbers, primary buttons, focus ring */
+	--sun: #ffd43b; /* "Free" tags, highlighted contents row, stickers, back cover */
+	--pink: #ffb8d2; /* cover circle, secondary tiles */
+	--mint: #d4f5e2; /* tertiary tiles */
+	--grey: #555555; /* captions, meta */
+	--grey-soon: #6b6b6b; /* "soon" chips */
+	--line: #ededed; /* empty habit squares, ruled lines */
 
-	--font-display: var(--f-anton), 'Impact', sans-serif;
-	--font-body: var(--f-inter), system-ui, sans-serif;
-	--font-hand: var(--f-caveat), cursive;
+	--font-display: var(--f-bricolage), system-ui, sans-serif;
+	--font-body: var(--f-bricolage), system-ui, sans-serif;
+	--font-serif: var(--f-serif), Georgia, serif;
+	--font-sign: var(--f-caveat), cursive;
+	--font-hand: var(--f-caveat), cursive; /* expeditions weekly log */
 
-	--frame: 1240px;
+	--frame: 1440px;
 	--pad: 32px;
-	--label: 11px;
+	--hard: 10px 10px 0 var(--ink); /* the only shadow: a hard offset */
+
+	/* Old-theme names, kept only until each page is restyled in the redesign (removed in the last phase). */
+	--paper-2: var(--line);
+	--paper-3: var(--line);
+	--ink-2: var(--ink);
+	--ink-3: var(--grey);
+	--rule: var(--ink);
+	--accent: var(--sun);
+	--accent-2: var(--sun);
+	--accent-ink: var(--cobalt);
+	--label: 13px;
 }
 
 @media (max-width: 720px) {
 	:root {
-		--pad: 24px;
+		--pad: 16px;
 	}
 }
 
@@ -39,27 +52,30 @@ html {
 body {
 	margin: 0;
 	background: var(--paper);
-	color: var(--ink-2);
+	color: var(--ink);
 	font-family: var(--font-body);
-	font-size: 16px;
+	font-size: 17px;
 	line-height: 1.6;
 	overflow-wrap: break-word;
 	-webkit-font-smoothing: antialiased;
 }
 
-/* Centred frame with hairline side rules */
+/* Page column. Full-width blocks (cover, promise bar, back cover) sit outside .wrap and fill the screen. */
 .frame {
 	display: flex;
 	flex-direction: column;
 	min-height: 100vh;
-	max-width: var(--frame);
-	margin: 0 auto;
-	border-left: 1px solid var(--rule);
-	border-right: 1px solid var(--rule);
 }
 
 main {
 	flex: 1;
+}
+
+.wrap {
+	width: 100%;
+	max-width: var(--frame);
+	margin: 0 auto;
+	padding-inline: var(--pad);
 }
 
 img {
@@ -72,12 +88,12 @@ a {
 }
 
 :focus-visible {
-	outline: 2px solid var(--accent);
+	outline: 3px solid var(--cobalt);
 	outline-offset: 2px;
 }
 
 ::selection {
-	background: var(--accent);
+	background: var(--sun);
 	color: var(--ink);
 }
 
@@ -88,59 +104,150 @@ h4 {
 	margin: 0;
 	color: var(--ink);
 	font-family: var(--font-display);
-	font-weight: 400;
-	text-transform: uppercase;
-	line-height: 0.92;
+	font-weight: 800;
+	line-height: 0.95;
+	letter-spacing: -0.02em;
 }
 
-/* Tiny tracked uppercase labels */
-.label {
+/* Small uppercase label (kickers, folios, meta) */
+.label,
+.kicker {
 	margin: 0;
 	color: var(--ink);
 	font-size: var(--label);
-	letter-spacing: 0.14em;
+	font-weight: 600;
+	letter-spacing: 2px;
 	text-transform: uppercase;
 	line-height: 1.5;
 }
 
-/* Section panels separated by hairlines */
-.section {
-	border-bottom: 1px solid var(--rule);
+/* Italic serif intro line under a headline */
+.deck {
+	margin: 0;
+	font-family: var(--font-serif);
+	font-style: italic;
+	font-weight: 400;
+	font-size: clamp(20px, 2.2vw, 28px);
+	line-height: 1.25;
+	letter-spacing: 0;
 }
 
-/* Buttons: square corners */
+/* Section blocks separated by a 3px ink rule */
+.section {
+	border-bottom: 3px solid var(--ink);
+}
+
+/* Buttons: square corners, no shadow */
 .btn {
 	display: inline-flex;
 	align-items: center;
 	gap: 10px;
 	min-height: 44px;
-	padding: 14px 22px;
+	padding: 15px 26px;
 	border: 0;
-	background: var(--accent);
-	color: var(--ink);
+	background: var(--cobalt);
+	color: #fff;
 	font-family: var(--font-body);
-	font-size: var(--label);
-	font-weight: 600;
-	letter-spacing: 0.14em;
-	text-transform: uppercase;
+	font-size: 18px;
+	font-weight: 800;
 	text-decoration: none;
 	cursor: pointer;
 }
 
 .btn--ink {
 	background: var(--ink);
-	color: var(--paper);
+	color: #fff;
 }
 
 .btn:hover {
-	filter: brightness(1.08);
+	background: var(--ink);
+}
+
+.btn--ink:hover {
+	background: var(--cobalt);
+}
+
+/* Stickers: slightly turned, 3px ink border. */
+.sticker {
+	display: inline-block;
+	padding: 8px 14px;
+	border: 3px solid var(--ink);
+	background: var(--sun);
+	color: var(--ink);
+	font-weight: 800;
+	line-height: 1;
+	transform: rotate(6deg);
+}
+
+/* Free tag */
+.tag {
+	display: inline-block;
+	padding: 2px 8px;
+	background: var(--sun);
+	color: var(--ink);
+	font-weight: 600;
+}
+
+/* Coloured block link */
+.tile {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 24px;
+	background: var(--sun);
+	color: var(--ink);
+	text-decoration: none;
+}
+
+.tile--sun {
+	background: var(--sun);
+}
+.tile--pink {
+	background: var(--pink);
+}
+.tile--mint {
+	background: var(--mint);
+}
+.tile--cobalt {
+	background: var(--cobalt);
+	color: #fff;
+}
+.tile--ink {
+	background: var(--ink);
+	color: #fff;
+}
+
+/* Drop cap: first letter of the first paragraph (articles, editor's letter) */
+.dropcap::first-letter {
+	float: left;
+	margin: 0.06em 0.1em 0 0;
+	color: var(--cobalt);
+	font-family: var(--font-display);
+	font-weight: 800;
+	font-size: 3.7em;
+	line-height: 0.78;
+}
+
+/* Pull quote: 3px rules above and below */
+.pullquote {
+	margin: 1.4em 0;
+	padding: 0.5em 0;
+	border: solid var(--ink);
+	border-width: 3px 0;
+	color: var(--ink);
+	font-family: var(--font-display);
+	font-weight: 800;
+	font-size: clamp(26px, 3vw, 38px);
+	line-height: 1.1;
+	letter-spacing: -0.01em;
 }
 
 /* ---------- Long-form reading (markdown content) ---------- */
 
 .prose {
 	max-width: 68ch;
-	color: var(--ink-2);
+	color: var(--ink);
 	font-size: 18px;
 	line-height: 1.7;
 }
@@ -155,6 +262,8 @@ h4 {
 
 .prose h2 {
 	margin: 2em 0 0.5em;
+	padding-top: 0.4em;
+	border-top: 3px solid var(--ink);
 	font-size: 36px;
 	/* the header is sticky, so jumped-to headings stay clear of it */
 	scroll-margin-top: calc(var(--header-h, 69px) + 16px);
@@ -173,7 +282,7 @@ h4 {
 }
 
 .prose a {
-	color: var(--accent-ink);
+	color: var(--cobalt);
 	text-decoration: underline;
 	text-underline-offset: 3px;
 }
@@ -197,7 +306,7 @@ h4 {
 }
 
 .prose li::marker {
-	color: var(--accent-ink);
+	color: var(--cobalt);
 }
 
 .prose .contains-task-list {
@@ -207,13 +316,13 @@ h4 {
 
 .prose .task-list-item input {
 	margin: 0 0.6em 0 0;
-	accent-color: var(--accent-ink);
+	accent-color: var(--cobalt);
 }
 
 .prose blockquote {
 	margin: 1.6em 0;
 	padding: 0.2em 0 0.2em 1.2em;
-	border-left: 3px solid var(--accent);
+	border-left: 3px solid var(--cobalt);
 	color: var(--ink);
 }
 
@@ -224,12 +333,12 @@ h4 {
 .prose hr {
 	margin: 2.5em 0;
 	border: 0;
-	border-top: 1px solid var(--rule);
+	border-top: 3px solid var(--ink);
 }
 
 .prose code {
 	padding: 0.15em 0.4em;
-	background: var(--paper-2);
+	background: var(--line);
 	font-size: 0.88em;
 }
 
@@ -266,7 +375,7 @@ h4 {
 .prose th,
 .prose td {
 	padding: 0.5em 0.8em;
-	border-bottom: 1px solid var(--rule);
+	border-bottom: 1px solid var(--ink);
 	text-align: left;
 }
 

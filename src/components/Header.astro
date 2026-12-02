@@ -1,68 +1,100 @@
 ---
-import { SITE_TITLE } from '../consts';
-import HeaderLink from './HeaderLink.astro';
+import { DEPARTMENTS, departmentFor } from '../lib/departments';
+import { ISSUE_NUMBER, SITE_TITLE, issueDate } from '../consts';
+import ContentsList from './ContentsList.astro';
 import Logo from './Logo.astro';
 
 // Under /me the menu stays in the private area: every link below keeps you signed in and under /me.
 const path = Astro.url.pathname;
 const inMe = /^\/me(\/|$)/.test(path);
+const isHome = path === '/';
 
-// TODO: add Now here once the Now page is filled in.
-const links = inMe
-	? [
-			{ href: '/me/', label: 'Home' },
-			{ href: '/me/planner/', label: 'Planner' },
-			{ href: '/me/expeditions/', label: 'Expeditions' },
-			{ href: '/', label: 'Public site' },
-			{ href: '/cdn-cgi/access/logout', label: 'Sign out' },
-		]
-	: [
-			{ href: '/blog', label: 'Notes' },
-			{ href: '/blog/category/systems/', label: 'Systems' },
-			{ href: '/blog/category/craft/', label: 'Craft' },
-			{ href: '/planner', label: 'Planner' },
-			{ href: '/projects', label: 'Projects' },
-			{ href: '/expeditions', label: 'Expeditions' },
-			{ href: '/about', label: 'About' },
-		];
+const ownerLinks = [
+	{ href: '/me/', label: 'Home' },
+	{ href: '/me/planner/', label: 'Planner' },
+	{ href: '/me/expeditions/', label: 'Expeditions' },
+	{ href: '/', label: 'Public site' },
+	{ href: '/cdn-cgi/access/logout', label: 'Sign out' },
+];
 const home = inMe ? '/me/' : '/';
 // the page you are on (any depth below it), for the private menu
 const here = (href: string) => (href === '/me/' ? /^\/me\/?$/.test(path) : href.startsWith('/me/') && path.startsWith(href.replace(/\/$/, '')));
+const activeDept = inMe ? undefined : departmentFor(path);
+const issue = `No. ${ISSUE_NUMBER} \u00b7 ${issueDate()}`;
+
+// Phone and tablet contents list: the same numbers as the folios.
+const overlayItems = DEPARTMENTS.map((d) => ({
+	num: d.page,
+	kicker: d.key === 'toolkit' ? `${d.dept} \u00b7 Free` : d.dept,
+	title: d.name,
+	href: d.href,
+	highlight: d.key === 'toolkit',
+}));
 ---
 
-<header class="section site">
-	<div class="bar">
+<header class:list={['section', 'site', { home: isHome }]}>
+	<div class="wrap bar">
 		<a class="brand" href={home}>
-			<Logo size={24} />
+			<Logo size={32} />
 			<span class="name">{SITE_TITLE}</span>
 		</a>
-		<p class="label tagline">
-			{inMe ? 'Private area' : "An engineer's notebook"}<br />
-			{inMe ? 'Signed in · only you see this' : 'Career · Systems · Builds'}
+		<p class="issue">
+			{inMe ? 'Private area' : issue}
+			{!inMe && <span class="tag">Free</span>}
 		</p>
 		<nav class="desktop" aria-label="Main">
-			{links.map((l) => (inMe ? <a href={l.href} class:list={{ active: here(l.href) }}>{l.label}</a> : <HeaderLink href={l.href}>{l.label}</HeaderLink>))}
+			{
+				inMe
+					? ownerLinks.map((l) => (
+							<a href={l.href} aria-current={here(l.href) ? 'page' : undefined}>
+								{l.label}
+							</a>
+						))
+					: DEPARTMENTS.map((d) => (
+							<a href={d.href} aria-current={d.key === activeDept ? 'page' : undefined}>
+								{d.dept} <span class="n">&middot; {d.name}</span>
+							</a>
+						))
+			}
 		</nav>
 		<button class="btn-menu" id="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">
-			Menu
+			{inMe ? 'Menu' : 'Contents'}
 		</button>
 	</div>
 </header>
 
-<dialog id="site-menu" class="menu" aria-label="Menu">
-	<div class="bar">
+<dialog id="site-menu" class="menu" aria-label={inMe ? 'Menu' : 'Contents'}>
+	<div class="wrap bar">
 		<a class="brand" href={home}>
-			<Logo size={24} />
+			<Logo size={32} />
 			<span class="name">{SITE_TITLE}</span>
 		</a>
 		<button class="btn-menu" id="menu-close" type="button">Close</button>
 	</div>
-	<nav class="big" aria-label="Main">
-		{links.map((l) => (inMe ? <a href={l.href} class:list={{ active: here(l.href) }}>{l.label}</a> : <HeaderLink href={l.href}>{l.label}</HeaderLink>))}
-	</nav>
-	<nav class="small label" aria-label="More">
-		<a href="/rss.xml">RSS</a>
-	</nav>
+	<div class="wrap list">
+		{
+			inMe ? (
+				<nav class="owner" aria-label="Main">
+					{ownerLinks.map((l) => (
+						<a href={l.href} aria-current={here(l.href) ? 'page' : undefined}>
+							{l.label}
+						</a>
+					))}
+				</nav>
+			) : (
+				<>
+					<p class="kicker">{issue}</p>
+					<h2>Contents</h2>
+					<nav aria-label="Main">
+						<ContentsList items={overlayItems} compact />
+					</nav>
+					<p class="more kicker">
+						<a href="/rss.xml">RSS</a>
+					</p>
+				</>
+			)
+		}
+	</div>
 </dialog>
 
 <script>
@@ -89,7 +121,7 @@ const here = (href: string) => (href === '/me/' ? /^\/me\/?$/.test(path) : href.
 		if ((e.target as Element).closest('a')) menu.close();
 	});
 	// Growing past the breakpoint while open would leave an invisible overlay.
-	matchMedia('(min-width: 900px)').addEventListener('change', (e) => e.matches && menu.close());
+	matchMedia('(min-width: 1100px)').addEventListener('change', (e) => e.matches && menu.close());
 
 	// Anchor links keep headings clear of the header: --header-h is its real height (it includes the safe area).
 	const setHeight = () => root.style.setProperty('--header-h', `${header.offsetHeight}px`);
@@ -147,8 +179,9 @@ const here = (href: string) => (href === '/me/' ? /^\/me\/?$/.test(path) : href.
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px 20px;
-		padding: calc(12px + env(safe-area-inset-top)) var(--pad) 12px;
+		gap: 12px 24px;
+		padding-top: calc(10px + env(safe-area-inset-top));
+		padding-bottom: 10px;
 	}
 	.brand {
 		display: inline-flex;
@@ -162,72 +195,95 @@ const here = (href: string) => (href === '/me/' ? /^\/me\/?$/.test(path) : href.
 	}
 	.name {
 		color: var(--ink);
-		font-family: var(--font-display);
 		font-size: 22px;
+		font-weight: 800;
+		letter-spacing: -0.02em;
 		line-height: 1;
-		text-transform: uppercase;
 		white-space: nowrap;
 	}
-	.tagline {
+	.issue {
 		display: none;
-		padding-left: 20px;
-		border-left: 1px solid var(--ink);
-		font-size: 10px;
-		letter-spacing: 0.14em;
+		margin: 0;
+		font-size: 14px;
+		font-weight: 600;
 		white-space: nowrap;
+	}
+	.issue .tag {
+		margin-left: 4px;
 	}
 	.btn-menu {
 		min-height: 44px;
-		padding: 0 14px;
-		border: 1px solid var(--ink);
-		background: transparent;
+		padding: 0 16px;
+		border: 3px solid var(--ink);
+		background: var(--paper);
 		color: var(--ink);
 		font: inherit;
-		font-size: var(--label);
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
+		font-size: 14px;
+		font-weight: 800;
 		cursor: pointer;
+	}
+	.btn-menu:hover {
+		background: var(--sun);
 	}
 	.desktop {
 		display: none;
 	}
-	.desktop :global(a) {
+	.desktop a {
 		display: inline-flex;
 		align-items: center;
+		gap: 0.3em;
 		min-height: 44px;
-		padding: 0 14px;
-		border-left: 1px solid var(--ink);
-		border-bottom: 2px solid transparent;
+		border-bottom: 3px solid transparent;
 		color: var(--ink);
-		font-size: var(--label);
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
+		font-size: 14px;
+		font-weight: 600;
 		text-decoration: none;
 		white-space: nowrap;
 	}
-	.desktop :global(a:last-child) {
-		border-right: 1px solid var(--ink);
+	.desktop .n {
+		color: var(--cobalt);
 	}
-	.desktop :global(a:hover),
-	.desktop :global(a.active) {
-		border-bottom-color: var(--accent-ink);
+	.desktop a:hover,
+	.desktop a[aria-current='page'] {
+		border-bottom-color: var(--cobalt);
 	}
-	@media (min-width: 900px) {
+	@media (min-width: 1100px) {
 		.desktop {
 			display: flex;
-			margin-left: auto;
+			gap: 20px;
 		}
 		.btn-menu {
 			display: none;
 		}
-	}
-	@media (min-width: 1100px) {
-		.tagline {
+		/* Home: only a thin issue strip; the cover masthead is the brand. */
+		.home .brand {
+			display: none;
+		}
+		.home .bar {
+			padding-block: 6px;
+		}
+		.home .issue {
 			display: block;
+			order: -1;
+		}
+		.desktop {
+			margin-inline: auto;
+		}
+		.home .desktop {
+			margin-right: 0;
+		}
+	}
+	@media (min-width: 1280px) {
+		.issue {
+			display: block;
+			order: 2;
+		}
+		.home .issue {
+			order: -1;
 		}
 	}
 
-	/* Full-screen menu (phones) */
+	/* Full-screen contents (phones and tablets) */
 	.menu {
 		position: fixed;
 		inset: 0;
@@ -243,38 +299,41 @@ const here = (href: string) => (href === '/me/' ? /^\/me\/?$/.test(path) : href.
 		color: var(--ink);
 	}
 	.menu[open] {
-		display: flex;
-		flex-direction: column;
-	}
-	.big {
-		flex: 1;
-		border-top: 1px solid var(--ink);
-	}
-	.big :global(a) {
 		display: block;
-		padding: 18px var(--pad);
-		border-bottom: 1px solid var(--ink);
-		color: var(--ink);
-		font-family: var(--font-display);
-		font-size: 44px;
-		line-height: 1;
-		text-transform: uppercase;
-		text-decoration: none;
 	}
-	.big :global(a.active) {
-		color: var(--accent-ink);
+	.menu .bar {
+		border-bottom: 3px solid var(--ink);
+		max-width: none;
 	}
-	.small {
-		display: flex;
-		gap: 8px;
-		padding: 12px calc(var(--pad) - 14px) calc(12px + env(safe-area-inset-bottom));
+	.list {
+		padding-top: 20px;
+		padding-bottom: calc(24px + env(safe-area-inset-bottom));
 	}
-	.small a {
+	.list h2 {
+		margin: 4px 0 12px;
+		font-size: 64px;
+		letter-spacing: -0.04em;
+	}
+	.more {
+		margin-top: 16px;
+	}
+	.more a {
 		display: inline-flex;
 		align-items: center;
 		min-height: 44px;
-		padding: 0 14px;
+	}
+	.owner a {
+		display: block;
+		padding: 16px 0;
+		border-top: 1px solid var(--ink);
+		font-size: 32px;
+		font-weight: 800;
+		letter-spacing: -0.02em;
+		line-height: 1;
 		text-decoration: none;
+	}
+	.owner a[aria-current='page'] {
+		color: var(--cobalt);
 	}
 	:global(html.menu-open) {
 		overflow: hidden;

@@ -34,23 +34,25 @@ export default defineConfig({
 	fonts: [
 		{
 			provider: fontProviders.google(),
-			name: 'Anton',
-			cssVariable: '--f-anton',
-			weights: ['400'],
-			fallbacks: ['Impact', 'sans-serif'],
-		},
-		{
-			provider: fontProviders.google(),
-			name: 'Inter',
-			cssVariable: '--f-inter',
-			weights: ['400', '500', '600'],
+			name: 'Bricolage Grotesque',
+			cssVariable: '--f-bricolage',
+			weights: ['400', '600', '800'],
 			fallbacks: ['system-ui', 'sans-serif'],
 		},
 		{
 			provider: fontProviders.google(),
+			name: 'Instrument Serif',
+			cssVariable: '--f-serif',
+			weights: ['400'],
+			styles: ['normal', 'italic'],
+			fallbacks: ['Georgia', 'serif'],
+		},
+		// Signature on the editor's letter.
+		{
+			provider: fontProviders.google(),
 			name: 'Caveat',
 			cssVariable: '--f-caveat',
-			weights: ['600'],
+			weights: ['700'],
 			fallbacks: ['cursive'],
 		},
 		// Planner handwriting fonts; cssVar names must match HAND_FONTS in src/scripts/planner/types.ts.

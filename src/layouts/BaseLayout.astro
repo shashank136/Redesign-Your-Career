@@ -1,5 +1,6 @@
 ---
 import type { ImageMetadata } from 'astro';
+import BackCover from '../components/BackCover.astro';
 import BaseHead from '../components/BaseHead.astro';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
@@ -13,6 +14,7 @@ interface Props {
 	ogImage?: string;
 	image?: ImageMetadata;
 }
+const inMe = /^\/me(\/|$)/.test(Astro.url.pathname);
 ---
 
 <!doctype html>
@@ -27,6 +29,7 @@ interface Props {
 			<main>
 				<slot />
 			</main>
+			{!inMe && <BackCover />}
 			<Footer />
 		</div>
 	</body>
