@@ -1,0 +1,52 @@
+---
+// Page views by country as a shaded world map. Shapes: Natural Earth 110m (public domain), made into src/lib/world-map.json
+// with the country codes Cloudflare reports. Four shades like the habit grid; shading is by log so one big country doesn't wash out the rest.
+import map from '../lib/world-map.json';
+import type { Row } from '../lib/analytics';
+
+interface Props {
+	rows: Row[];
+}
+const { rows } = Astro.props;
+const loads = new Map(rows.map((r) => [r.name, r.loads]));
+const max = Math.max(1, ...rows.map((r) => r.loads));
+const shade = (n: number) => (n <= 0 ? 0 : Math.min(3, 1 + Math.floor((Math.log(n) / Math.log(max + 1)) * 3)));
+const countries = Object.entries(map.countries);
+---
+
+<svg class="map" viewBox={map.viewBox} role="img" aria-label="Page views by country. The list next to it has the numbers.">
+	{
+		countries.map(([code, c]) => {
+			const n = loads.get(code) ?? 0;
+			return (
+				<path d={c.d} class={`s${shade(n)}`}>
+					<title>{n > 0 ? `${c.n}: ${n}` : c.n}</title>
+				</path>
+			);
+		})
+	}
+</svg>
+
+<style>
+	.map {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+	path {
+		stroke: var(--paper);
+		stroke-width: 0.6;
+	}
+	.s0 {
+		fill: #ededed;
+	}
+	.s1 {
+		fill: #b9c0ff;
+	}
+	.s2 {
+		fill: #6e7bff;
+	}
+	.s3 {
+		fill: #2d3dff;
+	}
+</style>

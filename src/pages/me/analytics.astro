@@ -1,7 +1,9 @@
 ---
 import { env } from 'cloudflare:workers';
 import { SITE_TITLE } from '../../consts';
+import WorldMap from '../../components/WorldMap.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import map from '../../lib/world-map.json';
 import { fetchAnalytics, percent, type Analytics, type Row } from '../../lib/analytics';
 
 export const prerender = false;
@@ -25,7 +27,8 @@ if (configured) {
 const sections: { title: string; rows: Row[] }[] = data
 	? [
 			{ title: 'Device', rows: data.devices },
-			{ title: 'Country', rows: data.countries },
+			{ title: 'Operating system', rows: data.systems },
+			{ title: 'Country', rows: data.countries.slice(0, 12).map((r) => ({ ...r, name: (map.countries as Record<string, { n: string }>)[r.name]?.n ?? r.name })) },
 			{ title: 'Pages', rows: data.pages },
 			{ title: 'Came from', rows: data.referrers },
 		]
@@ -81,6 +84,12 @@ const sections: { title: string; rows: Row[] }[] = data
 				{data.loads === 0 && (
 					<section class="wrap note">
 						<p>No visits in this period yet.</p>
+					</section>
+				)}
+				{data.countries.length > 0 && (
+					<section class="wrap geo" aria-labelledby="geo-title">
+						<h2 id="geo-title" class="kicker">Page views by country</h2>
+						<WorldMap rows={data.countries} />
 					</section>
 				)}
 				<section class="wrap lists">
@@ -154,6 +163,12 @@ const sections: { title: string; rows: Row[] }[] = data
 		margin: 0;
 		color: var(--grey);
 		font-size: 15px;
+	}
+	.geo {
+		padding-block: 32px 0;
+	}
+	.geo h2 {
+		margin-bottom: 12px;
 	}
 	.lists {
 		display: grid;

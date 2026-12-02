@@ -194,9 +194,11 @@ retention window cannot be used. For history longer than that, keep exports and 
 
 ## Readers page (`/me/analytics/`)
 
-Shows visits, page views, device, country, top pages and where visitors came from, from Cloudflare Web Analytics (real browsers only, bots left out). It needs two things:
+Shows visits, page views, device, operating system, a shaded world map and list by country, top pages and where visitors came from, from Cloudflare Web Analytics (real browsers only, bots left out). It needs two things:
 
 1. `CF_ACCOUNT_ID` in `wrangler.jsonc` (not a secret, already set).
 2. An API token with **Account · Account Analytics · Read**, stored as a secret: `npx wrangler secret put CF_ANALYTICS_TOKEN` (and in `.dev.vars` for local use). Without it the page says "Not connected yet".
 
 Limits: Web Analytics has no IP, so the owner's own visits to public pages are still counted (the `/me/*` pages are left out); "visits" are sessions, not people; time on page is not measured.
+
+The map shapes (`src/lib/world-map.json`) come from Natural Earth 110m (public domain, via the `world-atlas` package), simplified once into one path per country code; Antarctica is left out. Regenerating it needs a one-off script, not a project dependency.
