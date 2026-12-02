@@ -30,6 +30,8 @@ export interface Block {
 	durMin: number; // multiple of 30, >= 30, startMin + durMin <= 1320
 	/** Free-text blocks only; a block linked to a task follows the task's `done`. */
 	done?: boolean;
+	/** The expedition this block is a session of (signed-in planner). A done block with this set counts as a session. */
+	expeditionId?: string;
 	updatedAt: number;
 }
 

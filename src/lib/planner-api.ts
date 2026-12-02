@@ -60,9 +60,11 @@ function parseBlock(b: unknown, now: number): WireBlock | null {
 	if (!isInt(b.updatedAt, 1, now + DAY_MS)) return null;
 	if (b.done !== undefined && typeof b.done !== 'boolean') return null;
 	if (b.deleted !== undefined && typeof b.deleted !== 'boolean') return null;
+	if (b.expeditionId !== undefined && !isId(b.expeditionId)) return null;
 	return {
 		id: b.id, text: b.text, startMin: b.startMin, durMin: b.durMin, updatedAt: b.updatedAt,
 		...(b.taskId !== undefined ? { taskId: b.taskId } : {}),
+		...(b.expeditionId !== undefined ? { expeditionId: b.expeditionId } : {}),
 		...(b.done ? { done: true } : {}),
 		...(b.deleted ? { deleted: true } : {}),
 	};
@@ -87,7 +89,7 @@ interface TaskRow {
 	done: number; sort: number; deleted: number; updated_at: string;
 }
 interface BlockRow {
-	id: string; start_min: number; end_min: number; label: string; task_id: string | null;
+	id: string; start_min: number; end_min: number; label: string; task_id: string | null; expedition_id: string | null;
 	done: number; deleted: number; updated_at: string;
 }
 
@@ -102,6 +104,7 @@ const taskFrom = (r: TaskRow): WireTask => ({
 const blockFrom = (r: BlockRow): WireBlock => ({
 	id: r.id, text: r.label, startMin: r.start_min, durMin: r.end_min - r.start_min, updatedAt: Date.parse(r.updated_at),
 	...(r.task_id !== null ? { taskId: r.task_id } : {}),
+	...(r.expedition_id !== null ? { expeditionId: r.expedition_id } : {}),
 	...(r.done ? { done: true } : {}),
 	...(r.deleted ? { deleted: true } : {}),
 });
@@ -110,7 +113,7 @@ const blockFrom = (r: BlockRow): WireBlock => ({
 export async function readDay(db: Db, userId: string, day: string): Promise<DayData> {
 	const [tasks, blocks] = await Promise.all([
 		db.prepare('SELECT id, quadrant, text, est_min, starred, star_at, done, sort, deleted, updated_at FROM tasks WHERE user_id = ?1 AND day = ?2 ORDER BY sort, id').bind(userId, day).all<TaskRow>(),
-		db.prepare('SELECT id, start_min, end_min, label, task_id, done, deleted, updated_at FROM blocks WHERE user_id = ?1 AND day = ?2 ORDER BY start_min, id').bind(userId, day).all<BlockRow>(),
+		db.prepare('SELECT id, start_min, end_min, label, task_id, expedition_id, done, deleted, updated_at FROM blocks WHERE user_id = ?1 AND day = ?2 ORDER BY start_min, id').bind(userId, day).all<BlockRow>(),
 	]);
 	return { tasks: tasks.results.map(taskFrom), blocks: blocks.results.map(blockFrom) };
 }
@@ -126,17 +129,17 @@ export async function applySync(db: Db, userId: string, day: string, data: DayDa
 			starred = excluded.starred, star_at = excluded.star_at, done = excluded.done, sort = excluded.sort,
 			deleted = excluded.deleted, updated_at = excluded.updated_at
 		WHERE tasks.user_id = excluded.user_id AND tasks.day = excluded.day AND excluded.updated_at > tasks.updated_at`;
-	const blockSql = `INSERT INTO blocks (id, user_id, day, start_min, end_min, label, task_id, done, deleted, updated_at)
-		VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+	const blockSql = `INSERT INTO blocks (id, user_id, day, start_min, end_min, label, task_id, expedition_id, done, deleted, updated_at)
+		VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
 		ON CONFLICT(id) DO UPDATE SET start_min = excluded.start_min, end_min = excluded.end_min, label = excluded.label,
-			task_id = excluded.task_id, done = excluded.done, deleted = excluded.deleted, updated_at = excluded.updated_at
+			task_id = excluded.task_id, expedition_id = excluded.expedition_id, done = excluded.done, deleted = excluded.deleted, updated_at = excluded.updated_at
 		WHERE blocks.user_id = excluded.user_id AND blocks.day = excluded.day AND excluded.updated_at > blocks.updated_at`;
 	const statements = [
 		...data.tasks.map((t) =>
 			db.prepare(taskSql).bind(t.id, userId, day, t.q, t.text, t.estMin, +t.star, t.starAt ?? null, +t.done, t.createdAt, +!!t.deleted, iso(t.updatedAt)),
 		),
 		...data.blocks.map((b) =>
-			db.prepare(blockSql).bind(b.id, userId, day, b.startMin, b.startMin + b.durMin, b.text, b.taskId ?? null, +!!b.done, +!!b.deleted, iso(b.updatedAt)),
+			db.prepare(blockSql).bind(b.id, userId, day, b.startMin, b.startMin + b.durMin, b.text, b.taskId ?? null, b.expeditionId ?? null, +!!b.done, +!!b.deleted, iso(b.updatedAt)),
 		),
 	];
 	if (statements.length) await db.batch(statements);
