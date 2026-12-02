@@ -1,8 +1,9 @@
 // Entry of the signed-in planner (/me/planner/): the plan lives on the server, one day per page.
 import { startPlanner } from './app';
+import { activeOn, sessionBlockLength, type ExpeditionInfo } from './expeditions';
 import { createRemoteStore, type DayInfo, type SyncStatus } from './remote';
 import { parseStored, uid } from './store';
-import { addDays, localDay, parseDay } from './time';
+import { DAY_END, DAY_START, addDays, findFreeStart, localDay, parseDay } from './time';
 import { DEFAULT_PREFS, type PlannerState, type Task } from './types';
 import { $, toast } from './ui';
 
@@ -12,7 +13,8 @@ const userId = $('#pl-user').dataset.id ?? '';
 
 const fromUrl = new URLSearchParams(location.search).get('day');
 const store = createRemoteStore(userId, isDay(fromUrl) ? fromUrl : today());
-startPlanner(store);
+const expeditions = JSON.parse($('#pl-expeditions').textContent || '[]') as ExpeditionInfo[];
+startPlanner(store, { expeditions });
 
 // ----- sync status
 const statusEl = $('#pl-sync');
@@ -125,6 +127,55 @@ $('#pl-import-legacy').addEventListener('click', () => void bringOver(legacyStat
 $('#pl-import-no').addEventListener('click', () => {
 	localStorage.setItem(importKey, '1');
 	importBanner.hidden = true;
+});
+
+// ----- log a session after the fact: a done block tagged with the expedition, on any past day
+const sessionBtn = $<HTMLButtonElement>('#pl-logsession');
+const sessionDlg = $<HTMLDialogElement>('#pl-dlg-session');
+const sessionErr = $('#pl-ss-err');
+sessionBtn.hidden = expeditions.length === 0;
+sessionBtn.addEventListener('click', () => {
+	const sel = $<HTMLSelectElement>('#pl-ss-exp');
+	sel.innerHTML = '';
+	for (const e of expeditions) sel.add(new Option(e.title, e.id));
+	$<HTMLInputElement>('#pl-ss-day').value = store.day;
+	sessionErr.hidden = true;
+	sessionDlg.showModal();
+});
+$('#pl-ss-cancel').addEventListener('click', () => sessionDlg.close());
+$('#pl-session-form').addEventListener('submit', async (e) => {
+	e.preventDefault();
+	const exp = expeditions.find((x) => x.id === $<HTMLSelectElement>('#pl-ss-exp').value);
+	const minutes = Number($<HTMLInputElement>('#pl-ss-min').value);
+	const day = $<HTMLInputElement>('#pl-ss-day').value;
+	const fail = (text: string) => {
+		sessionErr.textContent = text;
+		sessionErr.hidden = false;
+	};
+	if (!exp) return fail('Pick an expedition.');
+	if (!Number.isInteger(minutes) || minutes < 5 || minutes > 480) return fail('Minutes: 5 to 480.');
+	if (!isDay(day) || day > today()) return fail('Pick today or an earlier day.');
+	if (!activeOn([exp], day).length) return fail(`${exp.title} runs from ${exp.start} to ${exp.end}.`);
+	try {
+		const dayRes = await fetch(`/api/me/planner/day?day=${day}`, { credentials: 'same-origin' });
+		if (!dayRes.ok) throw new Error('load');
+		const existing = (await dayRes.json()) as { blocks: Array<{ startMin: number; durMin: number; deleted?: boolean }> };
+		const dur = sessionBlockLength(minutes);
+		const startMin = findFreeStart(existing.blocks.filter((b) => !b.deleted), DAY_START, dur);
+		if (startMin + dur > DAY_END || existing.blocks.some((b) => !b.deleted && startMin < b.startMin + b.durMin && b.startMin < startMin + dur))
+			return fail('That day has no free time left for it.');
+		const block = { id: uid(), text: `${exp.title} session`, startMin, durMin: dur, updatedAt: Date.now(), expeditionId: exp.id, done: true };
+		const res = await fetch('/api/me/planner/sync', {
+			method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ day, tasks: [], blocks: [block] }),
+		});
+		if (!res.ok) throw new Error('save');
+		sessionDlg.close();
+		toast(`Logged ${minutes} minutes of ${exp.title}`);
+		await go(store.day); // show it if it landed on the day you are looking at
+	} catch {
+		fail("Couldn't save it. Check your connection and try again.");
+	}
 });
 
 store.subscribe(() => {

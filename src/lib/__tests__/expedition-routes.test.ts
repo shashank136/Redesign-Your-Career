@@ -39,6 +39,9 @@ describe('every /api/me/expeditions route answers 401 without a signed-in user',
 describe('with a signed-in user', () => {
 	it('starts an expedition and refuses a fourth with a friendly message', async () => {
 		for (const t of ['One', 'Two', 'Three']) expect((await call(create, { user }, { ...NEW, title: t })).status).toBe(201);
+		const made = await (await call(create, { user: other }, NEW)).json();
+		expect(made).toMatchObject({ slug: 'chess' });
+		expect(typeof made.id).toBe('string');
 		const fourth = await call(create, { user }, { ...NEW, title: 'Four' });
 		expect(fourth.status).toBe(409);
 		expect((await fourth.json()).message).toMatch(/3 expeditions running/);

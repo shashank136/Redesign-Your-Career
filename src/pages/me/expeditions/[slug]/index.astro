@@ -1,0 +1,148 @@
+---
+import { env } from 'cloudflare:workers';
+import ExpGrid from '../../../../components/expeditions/ExpGrid.astro';
+import Legend from '../../../../components/expeditions/Legend.astro';
+import MeToday from '../../../../components/MeToday.astro';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import { metricSvg } from '../../../../lib/chart';
+import { loadCards } from '../../../../lib/expedition-view';
+import { duration, monthDay, TRACK_LABEL, withWeekday } from '../../../../lib/format';
+import { columnOf, expeditionColumns } from '../../../../lib/grid';
+import { plural, weekStart } from '../../../../lib/expedition-logic';
+import { todayFor } from '../../../../lib/today';
+import '../../../../styles/expeditions.css';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return new Response('Sign-in required.', { status: 401, headers: { 'cache-control': 'no-store' } });
+Astro.response.headers.set('cache-control', 'private, no-store');
+
+const today = todayFor(Astro.request);
+const card = (await loadCards(env.DB, user.id, today)).find((c) => c.exp.slug === Astro.params.slug);
+if (!card) return new Response('Not found.', { status: 404, headers: { 'cache-control': 'no-store' } });
+const { exp } = card;
+const ended = exp.status === 'ended';
+const columns = expeditionColumns(exp.startDate, exp.endDate, new Set(card.days), today);
+const logs = [...card.logs].reverse(); // newest first
+const chart = exp.metric
+	? metricSvg({ ...exp.metric, weeks: card.weeks, points: card.logs.filter((l) => l.status === 'saved' && l.metricValue !== null).map((l) => ({ week: l.week, value: l.metricValue as number })) })
+	: '';
+---
+
+<BaseLayout title={`${exp.title} · Private`} description="An expedition." noindex>
+	<MeToday />
+	<div class="xp" data-slug={exp.slug}>
+		<section class="xp-hero section">
+			<div>
+				<p class="label"><a href="/me/expeditions/">← Expeditions</a> · {TRACK_LABEL[exp.track]}</p>
+				<h1>{exp.title}</h1>
+				{exp.goal && <p>{exp.goal}</p>}
+				{exp.why && <p class="xp-note">Why: {exp.why}</p>}
+				<p class="xp-note">
+					{monthDay(exp.startDate)} – {monthDay(exp.endDate)} · {exp.months} {exp.months === 1 ? 'month' : 'months'} ·
+					{ended ? ' ended' : ` week ${card.week} of ${card.weeks}`} · {card.stats}
+					{card.metricNow !== null && exp.metric ? ` · ${exp.metric.name}: ${card.metricNow}${exp.metric.unit ? ` ${exp.metric.unit}` : ''}` : ''}
+				</p>
+			</div>
+			{!ended && <a class="xp-btn solid" href={`/me/expeditions/${exp.slug}/week/${card.week}`}>Write week {card.week} log →</a>}
+		</section>
+
+		{
+			exp.routine.length > 0 && (
+				<section class="xp-section">
+					<h2>Routine</h2>
+					<ul class="xp-routine">
+						{exp.routine.map((r) => <li><span>{r.when || 'Any day'}</span><span>{r.what} · {duration(r.minutes)}</span></li>)}
+					</ul>
+				</section>
+			)
+		}
+
+		<section class="xp-section">
+			<h2>Days with a session</h2>
+			<ExpGrid kind="expedition" label={`${exp.title}: days with a session`} columns={columns} scrollTo={columnOf(columns, today)} />
+			<Legend kind="expedition" />
+			<p class="xp-note">Missed days are fine. Life happens.</p>
+		</section>
+
+		{
+			chart && exp.metric && (
+				<section class="xp-section">
+					<h2>{exp.metric.name}</h2>
+					<Fragment set:html={chart} />
+				</section>
+			)
+		}
+
+		<section class="xp-section xp-logs">
+			<h2>Weekly logs</h2>
+			{logs.length === 0 && <p class="xp-note">No weekly logs yet. {!ended && <a href={`/me/expeditions/${exp.slug}/week/${card.week}`}>Write the first one →</a>}</p>}
+			{
+				logs.map((l, i) => (
+					<details open={i === 0}>
+						<summary>
+							<span>Week {l.week} <small>· {withWeekday(weekStart(exp.startDate, l.week))}{l.status === 'draft' ? ' · draft' : ''}</small></span>
+							<small>{l.hidden ? 'Hidden if published' : ''}</small>
+						</summary>
+						<div class="xp-log">
+							<div><h4>What I did</h4><p>{l.did || '—'}</p></div>
+							<div><h4>Where I slipped</h4><p>{l.slipped || '—'}</p></div>
+							<div><h4>What worked</h4><p>{l.worked || '—'}</p></div>
+							<div><h4>The one lesson</h4><p>{l.lesson || '—'}</p></div>
+							{l.nextFocus.length > 0 && <div><h4>Next week's focus</h4><p>{l.nextFocus.join('\n')}</p></div>}
+							<div class="meta">
+								<a href={`/me/expeditions/${exp.slug}/week/${l.week}`}>Edit this week</a>
+								{l.status === 'saved' && (
+									<label><input type="checkbox" data-hide-week={l.week} checked={l.hidden} /> Hide this week if the expedition is published</label>
+								)}
+							</div>
+						</div>
+					</details>
+				))
+			}
+		</section>
+
+		<section class="xp-section">
+			<h2>{ended ? 'Review' : 'Privacy'}</h2>
+			{
+				!ended ? (
+					<p class="xp-prose">Private until {monthDay(exp.endDate)}. When it ends you can write a review and choose to publish it or keep it private.</p>
+				) : (
+					<div class="xp-publish">
+						<label for="xp-review" class="label">Final review</label>
+						<textarea id="xp-review" maxlength="20000" placeholder="What happened? What would you tell yourself at the start?">{exp.review ?? ''}</textarea>
+						<div class="xp-actions">
+							<button class="xp-btn" type="button" id="xp-review-save">Save review</button>
+							<span class="xp-status" id="xp-review-status" role="status"></span>
+						</div>
+						<p class="xp-prose">
+							{exp.published
+								? 'This expedition is published: its goal, grid, every week that is not hidden and the review are public. Your "why" stays private.'
+								: 'This expedition is private. Publishing shows its goal, routine, grid, every week that is not hidden, and the review. Your "why" stays private.'}
+						</p>
+						<div class="xp-actions">
+							{exp.published ? (
+								<>
+									<button class="xp-btn" type="button" data-publish="false">Unpublish</button>
+									<a class="xp-btn" href={`/expeditions/${exp.slug}/`}>View public page</a>
+								</>
+							) : (
+								<>
+									<button class="xp-btn solid" type="button" data-publish="true">Publish</button>
+									<span class="xp-note">or just leave it private</span>
+								</>
+							)}
+						</div>
+						<p class="xp-msg" id="xp-msg" role="alert"></p>
+					</div>
+				)
+			}
+		</section>
+	</div>
+
+	<script>
+		import '../../../../scripts/expeditions/grid-scroll';
+		import '../../../../scripts/expeditions/detail';
+	</script>
+</BaseLayout>

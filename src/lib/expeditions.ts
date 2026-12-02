@@ -334,3 +334,12 @@ export async function publicStory(db: Db, slug: string, today: string): Promise<
 }
 
 export { mondayOf };
+
+/** For the RSS feed: published, finished expeditions with the public goal line. Nothing private. */
+export async function publishedFeedItems(db: Db, today: string): Promise<Array<{ slug: string; title: string; goal: string; publishedAt: string }>> {
+	const { results } = await db
+		.prepare('SELECT slug, title, goal, published_at FROM expeditions WHERE published = 1 AND end_date < ?1 AND published_at IS NOT NULL ORDER BY published_at DESC')
+		.bind(today)
+		.all<{ slug: string; title: string; goal: string; published_at: string }>();
+	return results.map((r) => ({ slug: r.slug, title: r.title, goal: r.goal, publishedAt: r.published_at }));
+}

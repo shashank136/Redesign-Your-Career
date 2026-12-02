@@ -1,0 +1,68 @@
+---
+import ExpGrid from '../expeditions/ExpGrid.astro';
+import Legend from '../expeditions/Legend.astro';
+import SectionLabel from '../SectionLabel.astro';
+import '../../styles/expeditions.css';
+---
+
+<!-- Filled in by the browser from the public API (the home page itself stays static). Hidden until the data arrives. -->
+<section class="exp-strip section xp" id="home-exp" hidden>
+	<div class="head">
+		<div class="title">
+			<SectionLabel num="05" />
+			<h2>Expeditions</h2>
+		</div>
+		<a class="label all" href="/expeditions/">All expeditions <span aria-hidden="true">&rarr;</span></a>
+	</div>
+	<p class="xp-note" id="home-exp-note"></p>
+	<div id="home-exp-grid"></div>
+	<Legend kind="year" />
+	<div class="xp-cards" id="home-exp-cards"></div>
+</section>
+
+<script>
+	import '../../scripts/expeditions/home';
+</script>
+
+<style>
+	.exp-strip {
+		padding: 32px var(--pad) 40px;
+	}
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px 16px;
+		margin-bottom: 12px;
+	}
+	.title {
+		display: flex;
+		align-items: baseline;
+		gap: 24px;
+	}
+	.title :global(.line) {
+		display: none;
+	}
+	h2 {
+		font-size: 20px;
+	}
+	.all {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		font-size: 10px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.all:hover {
+		text-decoration: underline;
+	}
+	#home-exp-cards {
+		margin-top: 20px;
+	}
+	#home-exp-cards:empty {
+		display: none;
+	}
+</style>

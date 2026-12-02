@@ -2,6 +2,7 @@
 import About from '../components/home/About.astro';
 import Hero from '../components/home/Hero.astro';
 import LatestNotes from '../components/home/LatestNotes.astro';
+import Expeditions from '../components/home/Expeditions.astro';
 import Projects from '../components/home/Projects.astro';
 import TrailCTA from '../components/home/TrailCTA.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
@@ -17,5 +18,6 @@ const latestHref = latest ? `/blog/${latest.id}/` : '/blog/';
 	<About />
 	<LatestNotes />
 	<Projects />
+	<Expeditions />
 	<TrailCTA />
 </BaseLayout>

@@ -59,6 +59,7 @@ const { mode } = Astro.props;
 				</>
 			)
 		}
+		{mode === 'me' && <button type="button" class="pl-btn pl-ghost" id="pl-logsession" hidden>Log a session</button>}
 		{mode === 'me' && <span class="pl-note" id="pl-sync" role="status">Loading…</span>}
 	</div>
 
@@ -140,7 +141,15 @@ const { mode } = Astro.props;
 		</div>
 		<div class="pl-tb">
 			<aside class="pl-side">
-				<h2>To schedule</h2>
+				{
+				mode === 'me' && (
+					<div class="pl-sug" id="pl-sug" hidden>
+						<h2>Suggested</h2>
+						<div id="pl-sug-list"></div>
+					</div>
+				)
+			}
+			<h2>To schedule</h2>
 				<div class="pl-paper" id="pl-queue"></div>
 				<div class="pl-opts">
 					<label><input type="checkbox" id="pl-buffer" /> Add 1.5× buffer to estimates</label>
@@ -203,6 +212,25 @@ const { mode } = Astro.props;
 		<button type="button" class="pl-btn pl-amber" id="pl-import-yes">Replace</button>
 	</div>
 </dialog>
+	)
+}
+
+{
+	mode === 'me' && (
+		<dialog id="pl-dlg-session" class="pl-dlg" aria-labelledby="pl-t-session">
+			<h2 id="pl-t-session">Log a session</h2>
+			<form id="pl-session-form" method="dialog">
+				<label>Expedition<select id="pl-ss-exp"></select></label>
+				<label>Minutes<input type="number" id="pl-ss-min" min="5" max="480" value="45" /></label>
+				<label>Day<input type="date" id="pl-ss-day" /></label>
+				<p class="pl-small">Adds a block marked done, at the first free time that day.</p>
+				<p class="pl-error" id="pl-ss-err" role="alert" hidden></p>
+				<div class="pl-actions">
+					<button type="button" class="pl-btn pl-ghost" id="pl-ss-cancel">Cancel</button>
+					<button type="submit" class="pl-btn pl-amber">Log it</button>
+				</div>
+			</form>
+		</dialog>
 	)
 }
 

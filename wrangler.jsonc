@@ -5,8 +5,8 @@
 	"assets": {
 		"directory": "./dist",
 		"not_found_handling": "404-page",
-		// Without this, a browser navigating to /api/* or /me/* gets the 404 page and the Worker never runs.
-		"run_worker_first": ["/api/*", "/me/*"]
+		// Pages and routes rendered on request. Without this, a browser navigating to them gets the 404 page and the Worker never runs.
+		"run_worker_first": ["/api/*", "/me/*", "/expeditions", "/expeditions/*", "/rss.xml"]
 	},
 	"d1_databases": [
 		{

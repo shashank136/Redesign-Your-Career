@@ -1,0 +1,103 @@
+---
+import { env } from 'cloudflare:workers';
+import MeToday from '../../../components/MeToday.astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { MAX_RUNNING } from '../../../lib/expedition-logic';
+import { loadCards } from '../../../lib/expedition-view';
+import { todayFor } from '../../../lib/today';
+import '../../../styles/expeditions.css';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return new Response('Sign-in required.', { status: 401, headers: { 'cache-control': 'no-store' } });
+Astro.response.headers.set('cache-control', 'private, no-store');
+
+const today = todayFor(Astro.request);
+const running = (await loadCards(env.DB, user.id, today)).filter((c) => c.exp.status === 'running').length;
+const full = running >= MAX_RUNNING;
+const tracks = [
+	{ key: 'body', title: 'Body', text: 'Sport or health' },
+	{ key: 'brain', title: 'Brain', text: 'Keeps the mind sharp' },
+	{ key: 'build', title: 'Build', text: 'A skill that can make money' },
+];
+---
+
+<BaseLayout title="Start an expedition · Private" description="Start an expedition." noindex>
+	<MeToday />
+	<div class="xp">
+		<section class="xp-hero section">
+			<div>
+				<p class="label"><a href="/me/expeditions/">← Expeditions</a></p>
+				<h1>Start an <em>expedition</em></h1>
+				<p>One hobby, one track, a few months. You can run up to three at the same time.</p>
+			</div>
+		</section>
+
+		{
+			full ? (
+				<div class="xp-form">
+					<p class="xp-msg">You have {MAX_RUNNING} expeditions running. Finish one before starting another. <a href="/me/expeditions/">Back to the wall</a></p>
+				</div>
+			) : (
+				<form class="xp-form" id="xp-new" novalidate>
+					<fieldset>
+						<legend>Track</legend>
+						<div class="xp-tracks">
+							{tracks.map((t) => (
+								<label><span><input type="radio" name="track" value={t.key} required />{' '}<b>{t.title}</b></span><small>{t.text}</small></label>
+							))}
+						</div>
+					</fieldset>
+					<label>Title<input type="text" name="title" maxlength="80" required placeholder="What is it?" /></label>
+					<label>Goal<textarea name="goal" maxlength="500" placeholder="What will be true at the end?"></textarea></label>
+					<label>Why<textarea name="why" maxlength="1000" placeholder="Why this, why now? (only you see this)"></textarea></label>
+					<div class="xp-two">
+						<label>Start date<input type="date" name="startDate" required /></label>
+						<label>
+							Length
+							<select name="months">
+								{[1, 2, 3, 4, 5, 6, 9, 12].map((m) => <option value={m} selected={m === 3}>{m} {m === 1 ? 'month' : 'months'}</option>)}
+							</select>
+						</label>
+					</div>
+					<fieldset>
+						<legend>Routine <span class="xp-note">(what a normal week looks like, up to 7 rows)</span></legend>
+						<div class="xp-rows" id="xp-routine"></div>
+						<p><button class="xp-btn" type="button" id="xp-add-row">+ Add a row</button></p>
+					</fieldset>
+					<details>
+						<summary>Measure something? (optional)</summary>
+						<div class="xp-two" style="margin-top:12px">
+							<label>Name<input type="text" name="metricName" maxlength="40" placeholder="Rating, minutes, weight…" /></label>
+							<label>Unit<input type="text" name="metricUnit" maxlength="12" placeholder="kg, min, …" /></label>
+							<label>Start value<input type="number" name="metricStart" step="any" /></label>
+							<label>Target<input type="number" name="metricTarget" step="any" /></label>
+						</div>
+					</details>
+					<p class="xp-msg" id="xp-msg" role="alert"></p>
+					<div class="xp-actions">
+						<button class="xp-btn solid" type="submit">Start</button>
+						<a class="xp-btn" href="/me/expeditions/">Cancel</a>
+					</div>
+				</form>
+			)
+		}
+	</div>
+
+	<script>
+		import '../../../scripts/expeditions/new';
+	</script>
+</BaseLayout>
+
+<style>
+	.xp-two {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+		gap: 12px;
+	}
+	summary {
+		min-height: 44px;
+		cursor: pointer;
+	}
+</style>
