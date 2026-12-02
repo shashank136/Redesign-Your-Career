@@ -8,5 +8,8 @@ statusNote: TestFlight
 started: 2026-11-01
 order: 10
 cover: ../../assets/focus/town-overview.png
+images:
+  - ../../assets/focus/town-closeup.png
+repoUrl: https://github.com/shashank136/FocusTown
 customPage: true
 ---
