@@ -139,6 +139,22 @@ const chart = exp.metric
 				)
 			}
 		</section>
+
+		<section class="xp-section">
+			<h2>Remove</h2>
+			<div class="xp-publish">
+				<p class="xp-prose">Started this one by mistake, or just testing? Deleting removes the expedition and its weekly logs for good{exp.published ? ', and takes its public page down' : ''}. Your time blocks stay; they just stop counting as sessions of it.</p>
+				<div class="xp-actions" id="xp-del-ask">
+					<button class="xp-btn" type="button" id="xp-del-start">Delete this expedition…</button>
+				</div>
+				<div class="xp-actions" id="xp-del-confirm" hidden>
+					<span><strong>Delete "{exp.title}"?</strong> This can't be undone.</span>
+					<button class="xp-btn solid" type="button" id="xp-del-yes">Yes, delete it</button>
+					<button class="xp-btn" type="button" id="xp-del-no">Keep it</button>
+				</div>
+				<p class="xp-msg" id="xp-del-msg" role="alert"></p>
+			</div>
+		</section>
 	</div>
 
 	<script>

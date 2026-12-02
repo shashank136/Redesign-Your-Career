@@ -5,6 +5,7 @@ import { PUT as saveWeek } from '../../pages/api/me/expeditions/[slug]/week/[n]'
 import { POST as hide } from '../../pages/api/me/expeditions/[slug]/hidden';
 import { POST as publish } from '../../pages/api/me/expeditions/[slug]/publish';
 import { PUT as review } from '../../pages/api/me/expeditions/[slug]/review';
+import { DELETE as remove } from '../../pages/api/me/expeditions/[slug]/index';
 import { sqliteDb } from './sqlite-d1';
 
 const user = { id: 'u1', email: 'owner@example.com' };
@@ -30,7 +31,7 @@ afterEach(() => vi.useRealTimers());
 describe('every /api/me/expeditions route answers 401 without a signed-in user', () => {
 	it('create, save week, hide, publish and review', async () => {
 		const p = { slug: 'chess', n: '1' };
-		for (const [name, h] of [['create', create], ['saveWeek', saveWeek], ['hide', hide], ['publish', publish], ['review', review]] as const) {
+		for (const [name, h] of [['create', create], ['saveWeek', saveWeek], ['hide', hide], ['publish', publish], ['review', review], ['remove', remove]] as const) {
 			expect((await call(h, {}, {}, p)).status, name).toBe(401);
 		}
 	});
@@ -73,6 +74,13 @@ describe('with a signed-in user', () => {
 		expect((await call(hide, { user }, { week: 1, hidden: true }, { slug: 'chess' })).status).toBe(200);
 		expect((await call(hide, { user }, { week: 3, hidden: true }, { slug: 'chess' })).status).toBe(404);
 		expect((await call(hide, { user }, { week: 'x', hidden: true }, { slug: 'chess' })).status).toBe(400);
+	});
+	it('deletes only the signed-in user\'s own expedition', async () => {
+		await call(create, { user }, NEW);
+		expect((await call(remove, { user: other }, undefined, { slug: 'chess' })).status).toBe(404);
+		expect((await call(remove, { user }, undefined, { slug: 'chess' })).status).toBe(200);
+		expect((await call(remove, { user }, undefined, { slug: 'chess' })).status).toBe(404);
+		expect((await call(saveWeek, { user }, LOG, { slug: 'chess', n: '1' })).status).toBe(404);
 	});
 	it('the review opens only when the expedition has ended', async () => {
 		await call(create, { user }, NEW);

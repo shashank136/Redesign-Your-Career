@@ -553,6 +553,9 @@
 	align-items: center;
 	gap: 10px;
 }
+.xp-actions[hidden] {
+	display: none;
+}
 .xp-status {
 	color: var(--ink-3);
 	font-size: 13px;

@@ -204,6 +204,21 @@ export async function setReview(db: Db, userId: string, slug: string, markdown: 
 	return 'ok';
 }
 
+/**
+ * Delete an expedition and its weekly logs for good. Time blocks stay: they just stop being sessions of it (the tag is
+ * cleared, and the block is stamped newer so other devices drop the tag too). Returns false if it is not the user's.
+ */
+export async function deleteExpedition(db: Db, userId: string, slug: string, now = new Date()): Promise<boolean> {
+	const row = await db.prepare('SELECT id FROM expeditions WHERE user_id = ?1 AND slug = ?2').bind(userId, slug).first<{ id: string }>();
+	if (!row) return false;
+	await db.batch([
+		db.prepare('DELETE FROM weekly_logs WHERE expedition_id = ?1').bind(row.id),
+		db.prepare('UPDATE blocks SET expedition_id = NULL, updated_at = ?3 WHERE user_id = ?1 AND expedition_id = ?2').bind(userId, row.id, now.toISOString()),
+		db.prepare('DELETE FROM expeditions WHERE id = ?1 AND user_id = ?2').bind(row.id, userId),
+	]);
+	return true;
+}
+
 // ---------- owner: sessions and logs ----------
 
 interface BlockRow { expedition_id: string; day: string; start_min: number; end_min: number; done: number; deleted: number }

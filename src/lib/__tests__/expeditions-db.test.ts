@@ -208,3 +208,32 @@ describe('page data', () => {
 		expect(monthOf(e, '2027-01-01')).toBe(3); // kept within the length
 	});
 });
+
+describe('deleting an expedition', () => {
+	it('removes it and its weekly logs, keeps the time blocks but unlinks them, and takes the public story down', async () => {
+		const e = await make('Test run');
+		await saveLog(db, e, 1, log());
+		await session('u1', '2026-02-10', e.id, 'keep-me');
+		await setPublished(db, 'u1', 'test-run', true, AFTER);
+		expect(await publicStory(db, 'test-run', AFTER)).not.toBeNull();
+		const { deleteExpedition } = await import('../expeditions');
+		expect(await deleteExpedition(db, 'u1', 'test-run')).toBe(true);
+		expect(await getExpedition(db, 'u1', 'test-run', TODAY)).toBeNull();
+		expect(await listLogs(db, e.id)).toEqual([]);
+		expect(await publicStory(db, 'test-run', AFTER)).toBeNull();
+		expect(await publicCards(db, AFTER)).toEqual([]);
+		const block = db.raw.prepare("SELECT expedition_id, updated_at FROM blocks WHERE id = 'keep-me'").get() as { expedition_id: string | null; updated_at: string };
+		expect(block.expedition_id).toBeNull(); // the block stays, it is just no longer a session of anything
+		expect(await activity(db, '2026-01-01', '2026-12-31')).toEqual([]);
+		expect(await deleteExpedition(db, 'u1', 'test-run')).toBe(false); // already gone
+	});
+	it('only ever deletes the user\'s own expedition, and frees the slot for a new one', async () => {
+		await make('One'); await make('Two'); await make('Three');
+		const { deleteExpedition } = await import('../expeditions');
+		expect(await deleteExpedition(db, 'u2', 'one')).toBe(false);
+		expect(await getExpedition(db, 'u1', 'one', TODAY)).not.toBeNull();
+		expect(await deleteExpedition(db, 'u1', 'one')).toBe(true);
+		expect(await getExpedition(db, 'u1', 'two', TODAY)).not.toBeNull(); // others are untouched
+		expect('expedition' in (await createExpedition(db, 'u1', input({ title: 'Four' }), TODAY))).toBe(true); // a running slot is free again
+	});
+});

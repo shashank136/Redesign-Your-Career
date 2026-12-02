@@ -5,7 +5,7 @@ if (root) {
 	const msg = document.querySelector<HTMLElement>('#xp-msg');
 	const send = async (path: string, method: string, body: unknown) => {
 		try {
-			const res = await fetch(`${base}${path}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
+			const res = await fetch(`${base}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin' });
 			const data = (await res.json().catch(() => ({}))) as { error?: string };
 			return { ok: res.ok, error: data.error ?? 'Something went wrong.' };
 		} catch {
@@ -31,6 +31,27 @@ if (root) {
 			}
 		}),
 	);
+
+	// delete: ask once more, then remove it and go back to the wall
+	const ask = document.querySelector<HTMLElement>('#xp-del-ask');
+	const confirmBox = document.querySelector<HTMLElement>('#xp-del-confirm');
+	document.querySelector('#xp-del-start')?.addEventListener('click', () => {
+		if (ask) ask.hidden = true;
+		if (confirmBox) confirmBox.hidden = false;
+	});
+	document.querySelector('#xp-del-no')?.addEventListener('click', () => {
+		if (ask) ask.hidden = false;
+		if (confirmBox) confirmBox.hidden = true;
+	});
+	document.querySelector<HTMLButtonElement>('#xp-del-yes')?.addEventListener('click', async (e) => {
+		const button = e.currentTarget as HTMLButtonElement;
+		button.disabled = true;
+		const r = await send('', 'DELETE', undefined);
+		if (r.ok) return void (location.href = '/me/expeditions/');
+		button.disabled = false;
+		const out = document.querySelector<HTMLElement>('#xp-del-msg');
+		if (out) out.textContent = r.error;
+	});
 
 	const save = document.querySelector<HTMLButtonElement>('#xp-review-save');
 	const status = document.querySelector<HTMLElement>('#xp-review-status');
