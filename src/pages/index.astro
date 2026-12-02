@@ -1,5 +1,6 @@
 ---
 import About from '../components/home/About.astro';
+import CoverLines from '../components/home/CoverLines.astro';
 import Hero from '../components/home/Hero.astro';
 import LatestNotes from '../components/home/LatestNotes.astro';
 import Expeditions from '../components/home/Expeditions.astro';
@@ -15,6 +16,7 @@ const latestHref = latest ? `/blog/${latest.id}/` : '/blog/';
 
 <BaseLayout title={SITE_TITLE} description={SITE_DESCRIPTION}>
 	<Hero latestHref={latestHref} />
+	<CoverLines />
 	<About />
 	<LatestNotes />
 	<Projects />
