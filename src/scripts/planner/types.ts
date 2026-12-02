@@ -64,7 +64,7 @@ export interface PlannerState {
 export const INKS: Record<Ink, { label: string; color: string }> = {
 	graphite: { label: 'Graphite', color: '#1F2A44' },
 	blue: { label: 'Blue', color: '#1D4ED8' },
-	amber: { label: 'Amber', color: '#B45309' },
+	amber: { label: 'Amber', color: '#A04800' },
 };
 
 /** Handwriting fonts. `cssVar` must match the entries in astro.config.mjs. */

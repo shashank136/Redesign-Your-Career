@@ -1,6 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import ExpGrid from '../../components/expeditions/ExpGrid.astro';
+import Folio from '../../components/Folio.astro';
 import Legend from '../../components/expeditions/Legend.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { activity, publicCards, runningCount } from '../../lib/expeditions';
@@ -23,37 +24,57 @@ Astro.response.headers.set('cache-control', 'public, max-age=300');
 
 <BaseLayout title="Expeditions · The Mindtrail" description="Up to three things at a time, a few months each: one for my body, one for my brain, one to build. Every day I showed up, and the stories of the ones that are finished.">
 	<div class="xp">
-		<section class="xp-hero section">
-			<div>
-				<p class="label">Commitments · {year}</p>
-				<h1>Up to three things.<br /><em>A few months</em> each.</h1>
-				<p>One for my body, one for my brain, one to build. I log every week. Each one stays private until it ends; then I decide whether to share it.</p>
+		<section class="fl-head" aria-labelledby="fl-title">
+			<Folio dept="field-log" label={"Field log \u00b7 Expeditions"} />
+			<div class="fl-row">
+				<h1 id="fl-title" class="fl-title">Field log</h1>
+				<p class="deck">Up to three hobbies at a time, a few months each, with a short log every week. Private while they run; the full story is shared when each one ends.</p>
 			</div>
 		</section>
 
-		<section class="xp-block">
+		<section class="fl-how" aria-labelledby="fl-how-title">
+			<p class="kicker" id="fl-how-title">How it works</p>
+			<div class="fl-tiles">
+				<div class="tile tile--mint"><h2>Body</h2><p>A sport or habit for health.</p></div>
+				<div class="tile tile--pink"><h2>Brain</h2><p>Something that keeps the mind sharp, like chess.</p></div>
+				<div class="tile tile--sun"><h2>Build</h2><p>A skill or side project that can earn.</p></div>
+			</div>
+			<ol class="fl-steps">
+				<li><b>1 &middot; Pick.</b> Choose the hobby and how many months.</li>
+				<li><b>2 &middot; Practise.</b> Each session is a block in the planner.</li>
+				<li><b>3 &middot; Log weekly.</b> What worked, where I slipped, next week's focus.</li>
+			</ol>
+		</section>
+
+		<section class="fl-year" aria-labelledby="fl-year-title">
 			<header>
-				<h2>Every day I showed up</h2>
-				<span class="xp-note">{plural(activeDays(counts), 'active day')} this year · activity only, no names</span>
+				<h2 id="fl-year-title">Every day I showed up &middot; {year}</h2>
+				<span class="xp-note">{plural(activeDays(counts), 'active day')} this year &middot; activity only, no hobby names &middot; darker = more hobbies that day</span>
 			</header>
 			<ExpGrid columns={columns} kind="year" label={`Activity in ${year}, one square per day`} scrollTo={columnOf(columns, today)} quarters={quarterStarts(columns)} />
 			<Legend kind="year" />
 		</section>
 
-		<section class="xp-block">
-			<header><h2>In progress</h2></header>
-			<p>
-				{running === 0 ? 'Nothing running right now.' : `${plural(running, 'expedition')} in progress.`}{' '}
-				Each one is private until it ends.
-			</p>
+		<section class={cards.length === 0 ? 'fl-pair' : 'fl-pair fl-single'} aria-label="Expeditions">
+			<div class="fl-box">
+				<p class="kicker">In progress</p>
+				<p class="deck">{running === 0 ? 'Nothing running right now.' : `${plural(running, 'expedition')} in progress.`} Running expeditions stay private until they end.</p>
+			</div>
+			{
+				cards.length === 0 && (
+					<div class="fl-box dashed">
+						<p class="kicker">Finished and shared</p>
+						<p class="deck">The first story will be published here when the first expedition ends.</p>
+						<a href="/rss.xml">Get it by RSS <span aria-hidden="true">&rarr;</span></a>
+					</div>
+				)
+			}
 		</section>
 
-		<section class="xp-block">
-			<header><h2>Finished and shared</h2></header>
-			{
-				cards.length === 0 ? (
-					<p>Nothing shared yet. The first story appears here when an expedition ends and I decide to publish it.</p>
-				) : (
+		{
+			cards.length > 0 && (
+				<section class="fl-shared" aria-label="Finished and shared">
+					<p class="kicker">Finished and shared</p>
 					<div class="xp-cards">
 						{cards.map((c) => (
 							<article class="xp-card">
@@ -68,9 +89,9 @@ Astro.response.headers.set('cache-control', 'public, max-age=300');
 							</article>
 						))}
 					</div>
-				)
-			}
-		</section>
+				</section>
+			)
+		}
 	</div>
 
 	<script>

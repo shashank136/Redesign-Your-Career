@@ -1,25 +1,44 @@
 ---
-import About from '../components/home/About.astro';
-import CoverLines from '../components/home/CoverLines.astro';
-import Hero from '../components/home/Hero.astro';
-import LatestNotes from '../components/home/LatestNotes.astro';
-import Expeditions from '../components/home/Expeditions.astro';
-import Projects from '../components/home/Projects.astro';
-import TrailCTA from '../components/home/TrailCTA.astro';
+import Contents from '../components/home/Contents.astro';
+import Cover from '../components/home/Cover.astro';
+import EditorLetter from '../components/home/EditorLetter.astro';
+import FieldLog from '../components/home/FieldLog.astro';
+import Feature from '../components/home/Feature.astro';
+import Toolkit from '../components/home/Toolkit.astro';
+import Workshop from '../components/home/Workshop.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getNotes } from '../lib/notes';
+import { getProjects } from '../lib/projects';
 
 const [latest] = await getNotes();
-const latestHref = latest ? `/blog/${latest.id}/` : '/blog/';
+const workshop = (await getProjects()).find((p) => p.id !== 'planner');
 ---
 
 <BaseLayout title={SITE_TITLE} description={SITE_DESCRIPTION}>
-	<Hero latestHref={latestHref} />
-	<CoverLines />
-	<About />
-	<LatestNotes />
-	<Projects />
-	<Expeditions />
-	<TrailCTA />
+	<Cover note={latest} project={workshop} />
+	<div class="promise">
+		<p class="wrap">Free tools and honest notes to help software engineers grow.</p>
+	</div>
+	<Contents note={latest} project={workshop} />
+	<Toolkit />
+	{latest && <Feature note={latest} />}
+	{workshop && <Workshop project={workshop} />}
+	<FieldLog />
+	<EditorLetter />
 </BaseLayout>
+
+<style>
+	.promise {
+		background: var(--ink);
+		color: #fff;
+	}
+	.promise p {
+		margin: 0;
+		padding-block: 22px;
+		font-family: var(--font-serif);
+		font-size: clamp(22px, 2.4vw, 34px);
+		line-height: 1.2;
+		text-align: center;
+	}
+</style>

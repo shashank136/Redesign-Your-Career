@@ -1,0 +1,94 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import overview from '../../assets/focus/town-overview.png';
+import closeup from '../../assets/focus/town-closeup.png';
+import { statusLabel } from '../../lib/projects';
+import Folio from '../Folio.astro';
+
+interface Props {
+	project: CollectionEntry<'projects'>;
+}
+
+const { project } = Astro.props;
+---
+
+<section class="wrap spread" aria-labelledby="workshop-title">
+	<Folio dept="workshop" label={"Workshop \u00b7 Building in public"} />
+	<div class="cols">
+		<div>
+			<h2 id="workshop-title" class="display">{project.data.title}</h2>
+			<p class="deck">{project.data.tagline}</p>
+			<p class="body">A {project.data.kind} I'm building in the open. Status: {statusLabel(project)}.</p>
+			<p class="actions">
+				<a class="btn btn--ink" href={`/projects/${project.id}/`}>Follow the build <span aria-hidden="true">&rarr;</span></a>
+				<a class="text-link" href="/projects/">All projects <span aria-hidden="true">&rarr;</span></a>
+			</p>
+		</div>
+		<div class="pics">
+			<Image class="wide" src={overview} alt="A block-style island town with a castle, huts and trees" width={1100} height={340} widths={[600, 1100]} sizes="(min-width: 1100px) 640px, 100vw" loading="lazy" />
+			<Image class="close" src={closeup} alt="Close-up of the block town: huts and builders on a dirt path" width={540} height={200} widths={[400, 540]} sizes="(min-width: 1100px) 316px, 50vw" loading="lazy" />
+			<a class="tile tile--mint" href="/projects/planner/">
+				<span class="kicker">Also in the workshop</span>
+				<span class="tile-title">How I built the free Planner <span aria-hidden="true">&rarr;</span></span>
+			</a>
+		</div>
+	</div>
+</section>
+
+<style>
+	.deck {
+		margin: 16px 0;
+	}
+	.body {
+		margin: 0;
+		font-size: 17px;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px 24px;
+		margin: 22px 0 0;
+	}
+	.pics {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 12px;
+		align-content: start;
+	}
+	.pics :global(img) {
+		display: block;
+		width: 100%;
+		object-fit: cover;
+	}
+	.pics :global(.wide) {
+		grid-column: span 2;
+		height: 340px;
+	}
+	.pics :global(.close) {
+		height: 200px;
+	}
+	.tile-title {
+		font-size: 24px;
+		font-weight: 800;
+		line-height: 1.05;
+	}
+	.tile:hover .tile-title {
+		text-decoration: underline;
+	}
+	@media (max-width: 720px) {
+		.pics :global(.wide) {
+			height: 220px;
+		}
+		.pics :global(.close) {
+			height: 160px;
+		}
+		.tile {
+			padding: 14px;
+		}
+		.tile-title {
+			font-size: 19px;
+		}
+	}
+</style>

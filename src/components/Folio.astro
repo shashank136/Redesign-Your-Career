@@ -1,0 +1,31 @@
+---
+import { department, type Department } from '../lib/departments';
+
+interface Props {
+	dept: Department['key'];
+	/** Replaces the department name on the left, e.g. "Feature · Career". */
+	label?: string;
+	class?: string;
+}
+
+const { dept, label, class: className } = Astro.props;
+const d = department(dept);
+---
+
+<p class:list={['folio', className]}>
+	<span>{label ?? d.dept}</span>
+	<span>P. {d.page}</span>
+</p>
+
+<style>
+	.folio {
+		display: flex;
+		justify-content: space-between;
+		gap: 16px;
+		margin: 0 0 20px;
+		font-size: 14px;
+		font-weight: 600;
+		letter-spacing: 2px;
+		text-transform: uppercase;
+	}
+</style>

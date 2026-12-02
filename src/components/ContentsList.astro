@@ -1,0 +1,139 @@
+---
+export interface ContentsItem {
+	/** Folio number ("04"). */
+	num: string;
+	/** Small label above the title ("Toolkit · Free to use"). */
+	kicker: string;
+	title: string;
+	deck?: string;
+	href: string;
+	/** Sun-coloured first row (the free planner). */
+	highlight?: boolean;
+}
+
+interface Props {
+	items: ContentsItem[];
+	compact?: boolean;
+}
+
+const { items, compact = false } = Astro.props;
+---
+
+<ol class:list={['contents', { compact }]}>
+	{
+		items.map((it) => (
+			<li>
+				<a href={it.href} class:list={{ hl: it.highlight }}>
+					<span class="num">{it.num}</span>
+					<span class="body">
+						<span class="kicker">{it.kicker}</span>
+						<span class="title">{it.title}</span>
+						{it.deck && <span class="deck-line">{it.deck}</span>}
+					</span>
+				</a>
+			</li>
+		))
+	}
+</ol>
+
+<style>
+	.contents {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	a {
+		display: grid;
+		grid-template-columns: 90px 1fr;
+		gap: 18px;
+		min-height: 44px;
+		padding: 22px 14px;
+		border-top: 1px solid var(--ink);
+		text-decoration: none;
+	}
+	li:first-child a {
+		border-top-width: 3px;
+	}
+	li:last-child a {
+		border-bottom: 1px solid var(--ink);
+	}
+	a.hl {
+		background: var(--sun);
+	}
+	a:hover .title {
+		text-decoration: underline;
+		text-decoration-thickness: 3px;
+		text-underline-offset: 4px;
+	}
+	.num {
+		color: var(--cobalt);
+		font-size: 56px;
+		font-weight: 800;
+		line-height: 1;
+		letter-spacing: -0.03em;
+	}
+	a.hl .num {
+		color: var(--ink);
+	}
+	.body {
+		display: block;
+	}
+	.kicker,
+	.title,
+	.deck-line {
+		display: block;
+	}
+	.kicker {
+		font-size: 13px;
+	}
+	.title {
+		font-size: 28px;
+		font-weight: 800;
+		line-height: 1.05;
+		letter-spacing: -0.01em;
+	}
+	a.hl .title {
+		font-size: 32px;
+	}
+	.deck-line {
+		margin-top: 4px;
+		font-size: 17px;
+	}
+	.compact a {
+		grid-template-columns: 64px 1fr;
+		gap: 14px;
+		padding: 16px 12px;
+	}
+	.compact .num {
+		font-size: 36px;
+	}
+	.compact .title,
+	.compact a.hl .title {
+		font-size: 24px;
+	}
+	@media (max-width: 720px) {
+		a {
+			grid-template-columns: 56px 1fr;
+			gap: 12px;
+			padding: 14px 12px;
+		}
+		.num {
+			font-size: 32px;
+		}
+		.kicker {
+			font-size: 11px;
+			letter-spacing: 1.5px;
+		}
+		.title,
+		a.hl .title {
+			font-size: 20px;
+			line-height: 1.1;
+		}
+		a.hl .title {
+			font-size: 22px;
+		}
+		.deck-line {
+			font-size: 14px;
+		}
+	}
+</style>

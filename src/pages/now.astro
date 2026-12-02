@@ -1,5 +1,4 @@
 ---
-import SectionLabel from '../components/SectionLabel.astro';
 import { SITE_TITLE } from '../consts';
 import BaseLayout from '../layouts/BaseLayout.astro';
 
@@ -13,12 +12,12 @@ const updated = 'Nov 30, 2026';
 ---
 
 <BaseLayout title={`Now · ${SITE_TITLE}`} description="What I'm working on right now." noindex>
-	<section class="head section">
-		<SectionLabel num="Now" />
+	<section class="wrap head">
+		<p class="kicker">Now</p>
 		<h1>What I'm on<br />right now</h1>
 	</section>
 	<!-- TODO: now-workbench.jpg (image still being regenerated; page ships without one) -->
-	<section class="body">
+	<section class="wrap body">
 		{
 			blocks.map((b) => (
 				<div class="block">
@@ -27,25 +26,27 @@ const updated = 'Nov 30, 2026';
 				</div>
 			))
 		}
-		<p class="label updated">Last updated: {updated}</p>
+		<p class="kicker updated">Last updated: {updated}</p>
 	</section>
 </BaseLayout>
 
 <style>
 	.head {
-		padding: 40px var(--pad) 48px;
+		padding-block: 40px 48px;
+		border-bottom: 3px solid var(--ink);
 	}
 	h1 {
-		margin-top: 28px;
+		margin-top: 12px;
 		font-size: clamp(56px, 8vw, 110px);
-		line-height: 0.9;
+		line-height: 0.88;
+		letter-spacing: -0.045em;
 	}
 	.body {
-		padding: 16px var(--pad) 64px;
+		padding-block: 16px 64px;
 	}
 	.block {
 		padding: 24px 0;
-		border-bottom: 1px solid var(--rule);
+		border-bottom: 1px solid var(--ink);
 	}
 	h2 {
 		font-size: 30px;
@@ -57,6 +58,6 @@ const updated = 'Nov 30, 2026';
 	}
 	.updated {
 		margin-top: 24px;
-		color: var(--ink-3);
+		color: var(--grey);
 	}
 </style>

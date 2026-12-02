@@ -1,72 +1,64 @@
 ---
 import { SITE_TITLE } from '../consts';
+import Logo from './Logo.astro';
 
 // Under /me the footer links stay in the private area too.
 const inMe = /^\/me(\/|$)/.test(Astro.url.pathname);
 ---
 
 <footer>
-	<div class="row">
-		<span class="name">{SITE_TITLE}</span>
+	<div class="wrap row">
+		<p class="brand">
+			<Logo size={26} />
+			<span>{SITE_TITLE} &middot; &copy; {new Date().getFullYear()}</span>
+		</p>
 		<nav aria-label="Footer" class="links">
 			<a href="/rss.xml">RSS</a>
-			<a href={inMe ? '/me/planner/' : '/planner/'}>Planner</a>
 			<a href="https://github.com/shashank136" rel="me noopener">GitHub</a>
 			<a href="https://www.linkedin.com/in/shashank136/" rel="me noopener">LinkedIn</a>
-			{inMe ? <a href="/cdn-cgi/access/logout">Sign out</a> : <a href="/me/" rel="nofollow">Sign in</a>}
+			{inMe ? <a href="/cdn-cgi/access/logout">Sign out</a> : <a class="owner" href="/me/" rel="nofollow">Owner</a>}
 		</nav>
-		<span class="rule" aria-hidden="true"></span>
-		<p class="label copy">&copy; {new Date().getFullYear()} {SITE_TITLE}. All rights reserved.</p>
 	</div>
 </footer>
 
 <style>
-	footer {
-		border-top: 1px solid var(--rule);
-	}
 	.row {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		justify-content: space-between;
 		gap: 8px 24px;
-		padding: 18px var(--pad);
+		padding-block: 14px;
 	}
-	.name {
-		color: var(--ink);
-		font-family: var(--font-display);
-		font-size: 20px;
-		text-transform: uppercase;
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin: 0;
+		font-size: 15px;
+		font-weight: 800;
+	}
+	.brand :global(svg) {
+		flex: none;
 	}
 	.links {
 		display: flex;
-		gap: 8px;
+		flex-wrap: wrap;
+		gap: 4px 20px;
 	}
 	.links a {
 		display: inline-flex;
 		align-items: center;
 		min-height: 44px;
-		padding: 0 8px;
-		color: var(--ink);
-		font-size: 10px;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		text-decoration: none;
+		font-size: 15px;
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 	.links a:hover {
-		text-decoration: underline;
+		color: var(--cobalt);
 	}
-	.rule {
-		width: 60px;
-		height: 1px;
-		margin-left: auto;
-		background: var(--ink);
-	}
-	.copy {
-		font-size: 10px;
-	}
-	@media (max-width: 720px) {
-		.rule {
-			display: none;
-		}
+	.links .owner {
+		color: var(--grey);
+		font-size: 13px;
 	}
 </style>

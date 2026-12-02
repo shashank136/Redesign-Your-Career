@@ -1,0 +1,166 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import { statusLabel } from '../lib/projects';
+
+interface Props {
+	project: CollectionEntry<'projects'>;
+	/** Picture on the right instead of the left. */
+	flip?: boolean;
+	/** Use-it-today projects lead with the tool; follow-the-build projects lead with the story. */
+	use: boolean;
+}
+
+const { project, flip = false, use } = Astro.props;
+const { title, tagline, kind, cover, images, free, facts, tryUrl, tryLabel, repoUrl, done, inProgress, next } = project.data;
+const detail = `/projects/${project.id}/`;
+const primary = tryUrl ? { href: tryUrl, label: tryLabel } : { href: detail, label: 'Follow the build' };
+const second = tryUrl ? { href: detail, label: 'How I built it' } : repoUrl ? { href: repoUrl, label: 'Code on GitHub' } : undefined;
+const progress = [
+	['Done', done],
+	['In progress', inProgress],
+	['Next', next],
+].filter(([, items]) => (items as string[]).length) as Array<[string, string[]]>;
+---
+
+<article class:list={['project', 'cols', { flip }]} aria-labelledby={`p-${project.id}`}>
+	<div class="pics">
+		{
+			cover && (
+				<figure class="main">
+					<Image src={cover} alt={`${title} screenshot`} width={1280} height={use ? 1000 : 740} widths={[640, 1280]} sizes="(min-width: 1100px) 660px, 100vw" loading="lazy" class:list={{ shot: use }} />
+					{free && <span class="sticker" aria-hidden="true">FREE</span>}
+				</figure>
+			)
+		}
+		{
+			!use && (images.length > 0 || progress.length > 0 || kind) && (
+				<div class="sub">
+					{images.map((img) => <Image src={img} alt="" width={540} height={360} widths={[360, 540]} sizes="(min-width: 1100px) 320px, 50vw" loading="lazy" />)}
+					<div class="tile tile--mint">
+						{
+							progress.length > 0 ? (
+								progress.map(([name, items]) => (
+									<p>
+										<strong>{name}:</strong> {items.join(', ')}
+									</p>
+								))
+							) : (
+								<p>
+									<strong>Status:</strong> {statusLabel(project)}
+								</p>
+							)
+						}
+					</div>
+				</div>
+			)
+		}
+	</div>
+	<div class="text">
+		<h2 id={`p-${project.id}`} class="display">{title}</h2>
+		<p class="deck">{tagline}</p>
+		{
+			facts.length > 0 && (
+				<ul class="facts">
+					{facts.map((f) => <li>{f}</li>)}
+				</ul>
+			)
+		}
+		<p class="actions">
+			<a class:list={['btn', { 'btn--ink': !use }]} href={primary.href}>{primary.label} <span aria-hidden="true">&rarr;</span></a>
+			{second && <a class="text-link" href={second.href} rel={second.href.startsWith('http') ? 'noopener' : undefined}>{second.label}</a>}
+		</p>
+	</div>
+</article>
+
+<style>
+	.project {
+		align-items: center;
+	}
+	.flip .text {
+		order: -1;
+	}
+	.main {
+		position: relative;
+		margin: 0;
+	}
+	.main :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+	.main :global(img.shot) {
+		border: 3px solid var(--ink);
+	}
+	.sticker {
+		position: absolute;
+		top: -26px;
+		right: -12px;
+		font-size: 24px;
+	}
+	.sub {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 12px;
+		margin-top: 12px;
+	}
+	.sub :global(img) {
+		display: block;
+		width: 100%;
+		height: 100%;
+		min-height: 160px;
+		object-fit: cover;
+	}
+	.sub .tile {
+		justify-content: flex-start;
+		gap: 6px;
+		padding: 16px;
+		font-size: 15px;
+		line-height: 1.5;
+	}
+	.sub p {
+		margin: 0;
+	}
+	.display {
+		font-size: clamp(40px, 5.6vw, 80px);
+	}
+	.deck {
+		margin: 14px 0 18px;
+	}
+	.facts {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px 20px;
+		margin: 0 0 24px;
+		padding: 0;
+		list-style: none;
+		font-size: 17px;
+	}
+	.facts li::before {
+		content: '\25A0';
+		margin-right: 8px;
+		font-size: 0.7em;
+		vertical-align: 0.1em;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px 24px;
+		margin: 0;
+	}
+	@media (max-width: 720px) {
+		.facts {
+			grid-template-columns: 1fr;
+		}
+		.flip .text {
+			order: 0;
+		}
+		.sticker {
+			top: auto;
+			bottom: -14px;
+			right: 8px;
+			font-size: 20px;
+		}
+	}
+</style>

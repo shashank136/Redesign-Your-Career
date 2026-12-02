@@ -1,0 +1,132 @@
+---
+import { Image } from 'astro:assets';
+import shot from '../../assets/projects/planner.png';
+import Folio from '../Folio.astro';
+
+const steps = [
+	{ n: 1, text: 'Write each task into one of four boxes.', tone: 'sun' },
+	{ n: 2, text: 'Star your top three for today.', tone: 'pink' },
+	{ n: 3, text: 'Drag them onto your day. Print it if you like paper.', tone: 'mint' },
+];
+---
+
+<section class="wrap spread" aria-labelledby="toolkit-title">
+	<Folio dept="toolkit" />
+	<div class="cols">
+		<div>
+			<h2 id="toolkit-title" class="display">Plan your day in three taps</h2>
+			<p class="deck">A free planner that writes in your handwriting. Takes a minute to learn.</p>
+			<ol>
+				{
+					steps.map((s) => (
+						<li>
+							<span class={`n n--${s.tone}`}>{s.n}</span>
+							{s.text}
+						</li>
+					))
+				}
+			</ol>
+			<p class="actions">
+				<a class="btn" href="/planner/">Open the free planner <span aria-hidden="true">&rarr;</span></a>
+				<span class="note">No account. Saved on this device.</span>
+			</p>
+		</div>
+		<figure>
+			<Image
+				src={shot}
+				alt="The planner: a priority matrix with handwritten tasks in four boxes"
+				width={1280}
+				height={1000}
+				widths={[640, 1280]}
+				sizes="(min-width: 1100px) 660px, 100vw"
+				loading="lazy"
+			/>
+			<figcaption>Fig. 1 &middot; The four boxes: do now, plan it, hand off, drop it.</figcaption>
+			<span class="sticker" aria-hidden="true">FREE</span>
+		</figure>
+	</div>
+</section>
+
+<style>
+	.deck {
+		margin: 16px 0 24px;
+	}
+	ol {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	li {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		font-size: 20px;
+		line-height: 1.3;
+	}
+	.n {
+		flex: 0 0 48px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 48px;
+		font-size: 22px;
+		font-weight: 800;
+	}
+	.n--sun {
+		background: var(--sun);
+	}
+	.n--pink {
+		background: var(--pink);
+	}
+	.n--mint {
+		background: var(--mint);
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 14px;
+		margin: 28px 0 0;
+	}
+	.note {
+		color: var(--grey);
+		font-size: 15px;
+	}
+	figure {
+		position: relative;
+		align-self: center;
+		margin: 0;
+	}
+	figure :global(img) {
+		display: block;
+		width: 100%;
+		border: 3px solid var(--ink);
+	}
+	figcaption {
+		margin-top: 8px;
+		color: var(--grey);
+		font-size: 13px;
+	}
+	.sticker {
+		position: absolute;
+		top: -24px;
+		right: -10px;
+		font-size: 26px;
+	}
+	@media (max-width: 720px) {
+		li {
+			font-size: 18px;
+		}
+		.btn {
+			width: 100%;
+			justify-content: center;
+		}
+		.sticker {
+			font-size: 20px;
+			right: 0;
+		}
+	}
+</style>

@@ -48,7 +48,7 @@ export function initMatrix(store: Store): void {
 					const t = top[i];
 					const body = t
 						? `<span class="pl-hand${t.done ? ' done' : ''}">${esc(t.text)}</span>`
-						: '<span class="pl-empty">Star a task to pin it here</span>';
+						: '<span class="pl-empty">Star a task to add it here</span>';
 					return `<div><small>Today #${i + 1}</small>${body}</div>`;
 				})
 				.join('');

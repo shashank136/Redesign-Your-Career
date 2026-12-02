@@ -7,6 +7,12 @@ status: live
 started: 2026-11-30
 order: 20
 cover: ../../assets/projects/planner.png
+free: true
+facts:
+  - No account
+  - Saved on this device
+  - Six handwriting fonts
+  - Prints, filled or blank
 tryUrl: /planner/
 tryLabel: Open the planner
 repoUrl: https://github.com/shashank136/Redesign-Your-Career/tree/main/src/scripts/planner

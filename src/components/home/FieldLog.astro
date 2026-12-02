@@ -1,0 +1,74 @@
+---
+import Folio from '../Folio.astro';
+import ExpGrid from '../expeditions/ExpGrid.astro';
+import Legend from '../expeditions/Legend.astro';
+import { quarterStarts, yearColumns } from '../../lib/grid';
+import '../../styles/expeditions.css';
+
+// Built empty here; the script below swaps in the real public activity (the home page itself stays static).
+const now = new Date();
+const pad = (n: number) => String(n).padStart(2, '0');
+const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+const columns = yearColumns(now.getFullYear(), new Map(), today);
+---
+
+<section class="wrap spread xp" aria-labelledby="fieldlog-title">
+	<Folio dept="field-log" label={"Field log \u00b7 Expeditions"} />
+	<div class="cols">
+		<div>
+			<h2 id="fieldlog-title" class="display">One hobby for the body, the brain, and to build</h2>
+			<p class="body">
+				A few months each, a short log every week. No streaks, no guilt. Private while it's running; the full story is
+				published when it ends.
+			</p>
+			<a class="text-link" href="/expeditions/">See the wall <span aria-hidden="true">&rarr;</span></a>
+		</div>
+		<div class="panel">
+			<p class="kicker">This year, one square per day</p>
+			<div id="home-exp-grid">
+				<ExpGrid columns={columns} kind="year" label={`Activity in ${now.getFullYear()}, one square per day`} quarters={quarterStarts(columns)} />
+			</div>
+			<Legend kind="year" />
+			<p class="activity" id="home-exp-note" hidden></p>
+			<p class="empty deck" id="home-exp-empty">The first story arrives when the first expedition ends.</p>
+		</div>
+	</div>
+</section>
+
+<script>
+	import '../../scripts/expeditions/home';
+</script>
+
+<style>
+	.display {
+		font-size: clamp(36px, 5vw, 76px);
+	}
+	.body {
+		margin: 16px 0 0;
+		font-size: 18px;
+	}
+	.text-link {
+		display: inline-block;
+		margin-top: 18px;
+	}
+	.panel {
+		align-self: center;
+		padding: 28px;
+		background: var(--pink);
+	}
+	.kicker {
+		margin-bottom: 14px;
+	}
+	.activity {
+		margin: 12px 0 0;
+		font-size: 14px;
+	}
+	.empty {
+		margin-top: 14px;
+	}
+	@media (max-width: 720px) {
+		.panel {
+			padding: 16px;
+		}
+	}
+</style>

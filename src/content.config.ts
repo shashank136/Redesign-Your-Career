@@ -22,7 +22,12 @@ const blog = defineCollection({
 			cover: image().optional(),
 			coverCard: image().optional(),
 			coverAlt: z.string().optional(),
+			// optional caption under the article cover, and a short note shown in the right margin on wide screens
+			coverCaption: z.string().optional(),
+			marginNote: z.string().optional(),
 			ogImage: z.string().optional(),
+			// a short line from the note, shown as a pull quote on the home page
+			pullQuote: z.string().optional(),
 			// slug of a project in src/content/projects/ this note is part of
 			project: z.string().optional(),
 			// drafts are left out of every page, the feed and the sitemap
@@ -44,6 +49,10 @@ const projects = defineCollection({
 			started: z.coerce.date(),
 			order: z.number().default(100), // lower = shown first
 			cover: image().optional(),
+			images: z.array(image()).default([]), // more pictures for the Workshop spread
+			free: z.boolean().default(false), // shows a FREE sticker
+			audience: z.enum(['use', 'follow']).optional(), // Workshop group; defaults from status (live = use)
+			facts: z.array(z.string()).default([]), // short bullet list for the Workshop spread
 			tryUrl: z.string().optional(), // e.g. /planner/
 			tryLabel: z.string().default('Try it'),
 			repoUrl: z.url().optional(),
