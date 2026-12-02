@@ -1,0 +1,388 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import astronaut from '../../assets/astronaut-trail.webp';
+import { ISSUE_NUMBER, issueDate } from '../../consts';
+import { categoryLabel } from '../../lib/categories';
+
+interface Props {
+	note?: CollectionEntry<'blog'>;
+	/** The Workshop cover line: the first project that isn't the planner. */
+	project?: CollectionEntry<'projects'>;
+}
+
+const { note, project } = Astro.props;
+const firstSentence = (text: string) => text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
+---
+
+<section class="cover" aria-label="Cover">
+	<div class="wrap inner">
+		<p class="issue-line">
+			<span>No. {ISSUE_NUMBER} &middot; {issueDate()}</span>
+			<span class="tag">Free</span>
+		</p>
+
+		<h1>
+			<span class="the">The</span>
+			<span class="mast">Mindtrail</span>
+		</h1>
+
+		<div class="circle" aria-hidden="true"></div>
+		<Image
+			class="astronaut"
+			src={astronaut}
+			alt="An astronaut in a weathered spacesuit, the helmet visor reflecting a winding mountain trail"
+			width={928}
+			height={1152}
+			loading="eager"
+			fetchpriority="high"
+			sizes="(min-width: 1100px) 600px, 320px"
+		/>
+
+		{
+			note && (
+				<a class="story" href={`/blog/${note.id}/`}>
+					<span class="chip">Cover story &middot; {categoryLabel(note.data.category)}</span>
+					<span class="story-title">{note.data.title}</span>
+					<span class="story-deck">{note.data.description}</span>
+				</a>
+			)
+		}
+
+		<a class="free" href="/planner/">
+			<span class="free-top">Free inside</span>
+			<span class="free-name">The Planner</span>
+			<span class="free-sub">Plan your day<br />in 3 taps. No sign-up &rarr;</span>
+			<span class="free-sub-short">No sign-up &rarr;</span>
+		</a>
+
+		{
+			project && (
+				<a class="line line-ws" href={`/projects/${project.id}/`}>
+					<span class="line-label">Workshop</span>
+					<span class="line-title">{project.data.title}</span>
+					<span class="line-text">{firstSentence(project.data.tagline)}</span>
+				</a>
+			)
+		}
+		<a class="line line-fl" href="/expeditions/">
+			<span class="line-label">Field log</span>
+			<span class="line-title">Expeditions</span>
+			<span class="line-text">Three hobbies, a few months each, logged weekly.</span>
+		</a>
+	</div>
+</section>
+
+<style>
+	.cover {
+		position: relative;
+		overflow: hidden;
+		background: var(--cobalt);
+		color: #fff;
+	}
+	.cover :global(:focus-visible) {
+		outline-color: #fff;
+	}
+	.inner {
+		/* The astronaut and the pink circle behind him are placed from the same three numbers. */
+		--ah: 380px; /* astronaut height */
+		--ar: -30px; /* astronaut distance from the right edge */
+		--cd: 290px; /* circle diameter */
+		position: relative;
+		height: 640px;
+	}
+	.issue-line {
+		display: flex;
+		justify-content: space-between;
+		margin: 0;
+		padding-top: 10px;
+		font-size: 12px;
+		font-weight: 600;
+	}
+	.issue-line .tag {
+		padding: 1px 6px;
+	}
+	h1 {
+		position: relative;
+		z-index: 1;
+		margin: 6px 0 0;
+		color: #fff;
+		text-align: center;
+		text-transform: uppercase;
+		line-height: 0.82;
+		letter-spacing: -0.03em;
+	}
+	.the,
+	.mast {
+		display: block;
+	}
+	.the {
+		font-size: 22px;
+		letter-spacing: 0.4em;
+		margin-right: -0.4em;
+	}
+	.mast {
+		/* 5.85em is the width of MINDTRAIL at this tracking, so it always fits between the page padding */
+		font-size: min(236px, calc((100vw - 2 * var(--pad)) / 5.85));
+	}
+	.circle {
+		position: absolute;
+		z-index: 0;
+		right: calc(var(--ar) + var(--ah) * 0.4028 - var(--cd) / 2);
+		top: 270px;
+		width: var(--cd);
+		height: var(--cd);
+		border-radius: 50%;
+		background: var(--pink);
+	}
+	.inner :global(.astronaut) {
+		position: absolute;
+		z-index: 2;
+		right: var(--ar);
+		bottom: 0;
+		width: auto;
+		max-width: none;
+		height: var(--ah);
+	}
+
+	.story {
+		position: absolute;
+		z-index: 3;
+		left: var(--pad);
+		top: 150px;
+		width: 190px;
+		color: #fff;
+		text-decoration: none;
+	}
+	.chip {
+		display: inline-block;
+		padding: 3px 8px;
+		background: #fff;
+		color: var(--cobalt);
+		font-size: 11px;
+		font-weight: 600;
+	}
+	.story-title {
+		display: block;
+		margin-top: 8px;
+		color: var(--sun);
+		font-size: 25px;
+		font-weight: 800;
+		line-height: 0.95;
+		letter-spacing: -0.02em;
+	}
+	.story-deck {
+		display: none;
+		margin-top: 12px;
+		font-family: var(--font-serif);
+		font-style: italic;
+		font-size: 22px;
+		line-height: 1.2;
+	}
+	.story:hover .story-title {
+		text-decoration: underline;
+		text-decoration-thickness: 3px;
+	}
+
+	.free {
+		position: absolute;
+		z-index: 3;
+		left: var(--pad);
+		bottom: 20px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		width: 150px;
+		height: 150px;
+		border-radius: 50%;
+		background: var(--sun);
+		color: var(--ink);
+		text-align: center;
+		text-decoration: none;
+		transform: rotate(-8deg);
+	}
+	.free:hover {
+		background: #fff;
+	}
+	.free-top {
+		font-size: 11px;
+		font-weight: 800;
+		letter-spacing: 1.5px;
+		text-transform: uppercase;
+	}
+	.free-name {
+		font-size: 28px;
+		font-weight: 800;
+		line-height: 0.95;
+		letter-spacing: -0.02em;
+	}
+	.free-sub {
+		display: none;
+	}
+	.free-sub-short {
+		margin-top: 4px;
+		font-size: 11px;
+		font-weight: 600;
+	}
+
+	.line {
+		display: none;
+	}
+
+	/* Tablet: more room, same arrangement */
+	@media (min-width: 600px) {
+		.inner {
+			height: 760px;
+		}
+		.issue-line {
+			font-size: 14px;
+		}
+		.the {
+			font-size: 36px;
+		}
+		.inner {
+			--ah: 560px;
+			--ar: 16px;
+			--cd: 440px;
+		}
+		.circle {
+			top: 250px;
+		}
+		.story {
+			top: 250px;
+			width: min(280px, 36%);
+		}
+		.story-title {
+			font-size: 38px;
+		}
+		.free {
+			width: 190px;
+			height: 190px;
+			bottom: 32px;
+		}
+		.free-name {
+			font-size: 36px;
+		}
+		.free-top,
+		.free-sub {
+			font-size: 13px;
+		}
+		.free-sub {
+			display: block;
+			margin-top: 4px;
+			line-height: 1.25;
+		}
+		.free-sub-short {
+			display: none;
+		}
+	}
+
+	/* Desktop: full cover */
+	@media (min-width: 1100px) {
+		.inner {
+			height: 900px;
+			padding-top: 18px;
+		}
+		.issue-line {
+			display: none;
+		}
+		.the {
+			font-size: 56px;
+			letter-spacing: 14px;
+			margin-right: -14px;
+		}
+		.inner {
+			--ah: min(740px, 52vw);
+			--cd: min(560px, 39vw);
+		}
+		.circle {
+			right: auto;
+			left: 50%;
+			top: 250px;
+			transform: translateX(-50%);
+		}
+		.inner :global(.astronaut) {
+			right: auto;
+			left: 50%;
+			transform: translateX(-50%);
+		}
+		.story {
+			top: 300px;
+			width: min(380px, 24vw);
+		}
+		.chip {
+			font-size: 15px;
+		}
+		.story-title {
+			margin-top: 12px;
+			font-size: clamp(34px, 3.2vw, 46px);
+			line-height: 0.92;
+		}
+		.story-deck {
+			display: block;
+			font-size: clamp(20px, 1.8vw, 26px);
+		}
+		.free {
+			left: auto;
+			right: 48px;
+			top: 300px;
+			bottom: auto;
+			width: 230px;
+			height: 230px;
+			transform: rotate(10deg);
+		}
+		.free-top {
+			font-size: 15px;
+		}
+		.free-name {
+			font-size: 46px;
+		}
+		.free-sub {
+			font-size: 15px;
+		}
+		.line {
+			position: absolute;
+			z-index: 3;
+			bottom: 56px;
+			display: block;
+			width: min(300px, 22vw);
+			padding-top: 12px;
+			border-top: 3px solid #fff;
+			color: #fff;
+			text-decoration: none;
+		}
+		.line-ws {
+			left: var(--pad);
+		}
+		.line-fl {
+			right: var(--pad);
+			text-align: right;
+		}
+		.line-label,
+		.line-title,
+		.line-text {
+			display: block;
+		}
+		.line-label {
+			color: var(--sun);
+			font-size: 14px;
+			font-weight: 600;
+		}
+		.line-title {
+			font-size: 30px;
+			font-weight: 800;
+			line-height: 1;
+			letter-spacing: -0.02em;
+		}
+		.line-text {
+			margin-top: 6px;
+			font-size: 15px;
+			line-height: 1.3;
+		}
+		.line:hover .line-title {
+			text-decoration: underline;
+			text-decoration-thickness: 3px;
+		}
+	}
+</style>

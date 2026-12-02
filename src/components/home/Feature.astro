@@ -1,0 +1,84 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import { categoryLabel } from '../../lib/categories';
+import { openingParagraphs } from '../../lib/opening';
+import { readingMinutes } from '../../lib/notes';
+import Folio from '../Folio.astro';
+
+interface Props {
+	note: CollectionEntry<'blog'>;
+}
+
+const { note } = Astro.props;
+const [opening] = openingParagraphs(note.body);
+const href = `/blog/${note.id}/`;
+---
+
+<section class="wrap spread" aria-labelledby="feature-title">
+	<Folio dept="features" label={`Feature · ${categoryLabel(note.data.category)}`} />
+	<div class="cols">
+		{
+			(note.data.cover ?? note.data.coverCard) && (
+				<a class="pic" href={href} tabindex="-1" aria-hidden="true">
+					<Image
+						src={(note.data.coverCard ?? note.data.cover)!}
+						alt=""
+						width={900}
+						height={672}
+						widths={[600, 900]}
+						sizes="(min-width: 1100px) 640px, 100vw"
+						loading="lazy"
+					/>
+				</a>
+			)
+		}
+		<div>
+			<h2 id="feature-title" class="display title"><a href={href}>{note.data.title}</a></h2>
+			<p class="deck">{note.data.description}</p>
+			<p class="label by">By Shashank &middot; {readingMinutes(note.body)} min read</p>
+			{opening && <p class="opening dropcap">{opening}</p>}
+			{note.data.pullQuote && <blockquote class="pullquote">&ldquo;{note.data.pullQuote}&rdquo;</blockquote>}
+			<a class="text-link" href={href}>Continue reading <span aria-hidden="true">&rarr;</span></a>
+		</div>
+	</div>
+</section>
+
+<style>
+	.pic {
+		display: block;
+	}
+	.pic :global(img) {
+		display: block;
+		width: 100%;
+		height: 100%;
+		min-height: 320px;
+		max-height: 640px;
+		object-fit: cover;
+	}
+	.title {
+		font-size: clamp(36px, 5vw, 76px);
+		letter-spacing: -0.04em;
+	}
+	.title a {
+		text-decoration: none;
+	}
+	.title a:hover {
+		color: var(--cobalt);
+	}
+	.deck {
+		margin: 18px 0;
+	}
+	.by {
+		margin-bottom: 20px;
+		letter-spacing: 1.5px;
+	}
+	.opening {
+		margin: 0;
+		font-size: 17px;
+		line-height: 1.6;
+	}
+	.pullquote {
+		margin-top: 20px;
+	}
+</style>

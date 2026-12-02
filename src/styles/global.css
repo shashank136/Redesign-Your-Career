@@ -408,3 +408,35 @@ h4 {
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
+
+/* ---------- Magazine layout helpers ---------- */
+
+/* A page spread on the home page and index pages: folio line, then a two-column block, closed by a 3px rule */
+.spread {
+	padding-block: 56px 72px;
+	border-bottom: 3px solid var(--ink);
+}
+
+.cols {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+	gap: 40px 48px;
+}
+
+/* Section headline: 76-88px on desktop, 40-44px on a phone */
+.display {
+	font-size: clamp(40px, 5.6vw, 80px);
+	line-height: 0.9;
+	letter-spacing: -0.035em;
+}
+
+.text-link {
+	font-weight: 800;
+	font-size: 18px;
+}
+
+@media (max-width: 720px) {
+	.spread {
+		padding-block: 32px 40px;
+	}
+}

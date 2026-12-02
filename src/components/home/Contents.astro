@@ -1,0 +1,115 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import ContentsList, { type ContentsItem } from '../ContentsList.astro';
+import { categoryLabel } from '../../lib/categories';
+import { department } from '../../lib/departments';
+import { readingMinutes } from '../../lib/notes';
+
+interface Props {
+	note?: CollectionEntry<'blog'>;
+	project?: CollectionEntry<'projects'>;
+}
+
+const { note, project } = Astro.props;
+const page = (key: Parameters<typeof department>[0]) => department(key).page;
+
+// Every row points at something that exists; a row is left out when its target doesn't.
+const rows: Array<ContentsItem | undefined> = [
+	{
+		num: page('toolkit'),
+		kicker: 'Toolkit · Free to use',
+		title: 'The Planner',
+		deck: 'Sort what matters, block your day, print it. No account.',
+		href: '/planner/',
+		highlight: true,
+	},
+	note && {
+		num: page('features'),
+		kicker: `Feature · ${categoryLabel(note.data.category)} · ${readingMinutes(note.body)} min`,
+		title: note.data.title,
+		href: `/blog/${note.id}/`,
+	},
+	project && {
+		num: page('workshop'),
+		kicker: 'Workshop · Building in public',
+		title: project.data.title,
+		href: `/projects/${project.id}/`,
+	},
+	{
+		num: page('field-log'),
+		kicker: 'Field log · Expeditions',
+		title: 'Hobbies I commit to for a few months',
+		href: '/expeditions/',
+	},
+	{
+		num: page('editor'),
+		kicker: "Editor's letter",
+		title: 'Who writes this, and why',
+		href: '/about/',
+	},
+];
+const items = rows.filter((i): i is ContentsItem => !!i);
+---
+
+<section class="wrap spread contents" aria-labelledby="contents-title">
+	<div class="cols">
+		<div class="left">
+			<h2 id="contents-title" class="huge">Contents</h2>
+			<p class="deck">Everything in this issue. Start with the free planner, or jump to any page.</p>
+			{
+				note?.data.coverCard && (
+					<figure>
+						<Image
+							src={note.data.coverCard}
+							alt={note.data.coverAlt ?? ''}
+							width={520}
+							height={300}
+							widths={[520, 1040]}
+							sizes="(min-width: 1100px) 520px, 100vw"
+							loading="lazy"
+						/>
+						<figcaption>On p. {page('features')}: leading the route before anyone hands you the map.</figcaption>
+					</figure>
+				)
+			}
+		</div>
+		<ContentsList items={items} />
+	</div>
+</section>
+
+<style>
+	.huge {
+		font-size: clamp(64px, 9.7vw, 140px);
+		line-height: 0.85;
+		letter-spacing: -0.04em;
+	}
+	.deck {
+		margin: 18px 0 24px;
+		max-width: 440px;
+	}
+	figure {
+		margin: 0;
+		max-width: 520px;
+	}
+	figure :global(img) {
+		display: block;
+		width: 100%;
+		height: 300px;
+		object-fit: cover;
+	}
+	figcaption {
+		margin-top: 8px;
+		color: var(--grey);
+		font-size: 13px;
+	}
+	@media (max-width: 720px) {
+		/* The phone contents list comes first; the picture isn't needed to find a page. */
+		figure {
+			display: none;
+		}
+		.deck {
+			margin-bottom: 12px;
+		}
+	}
+</style>

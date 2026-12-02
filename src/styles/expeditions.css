@@ -3,10 +3,10 @@
 
 .xp {
 	--card: #efece6;
-	--s0: #dad5cc;
-	--s1: #f8d9a0;
-	--s2: #f59e0b;
-	--s3: #b45309;
+	--s0: #ededed;
+	--s1: #b9c0ff;
+	--s2: #6e7bff;
+	--s3: #2d3dff;
 }
 .xp * {
 	min-width: 0;

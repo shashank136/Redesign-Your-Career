@@ -23,6 +23,8 @@ const blog = defineCollection({
 			coverCard: image().optional(),
 			coverAlt: z.string().optional(),
 			ogImage: z.string().optional(),
+			// a short line from the note, shown as a pull quote on the home page
+			pullQuote: z.string().optional(),
 			// slug of a project in src/content/projects/ this note is part of
 			project: z.string().optional(),
 			// drafts are left out of every page, the feed and the sitemap
