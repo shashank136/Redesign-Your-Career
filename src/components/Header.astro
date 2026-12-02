@@ -3,29 +3,44 @@ import { SITE_TITLE } from '../consts';
 import HeaderLink from './HeaderLink.astro';
 import Logo from './Logo.astro';
 
+// Under /me the menu stays in the private area: every link below keeps you signed in and under /me.
+const path = Astro.url.pathname;
+const inMe = /^\/me(\/|$)/.test(path);
+
 // TODO: add Now here once the Now page is filled in.
-const links = [
-	{ href: '/blog', label: 'Notes' },
-	{ href: '/blog/category/systems/', label: 'Systems' },
-	{ href: '/blog/category/craft/', label: 'Craft' },
-	{ href: '/projects', label: 'Projects' },
-	{ href: '/expeditions', label: 'Expeditions' },
-	{ href: '/about', label: 'About' },
-];
+const links = inMe
+	? [
+			{ href: '/me/', label: 'Home' },
+			{ href: '/me/planner/', label: 'Planner' },
+			{ href: '/me/expeditions/', label: 'Expeditions' },
+			{ href: '/', label: 'Public site' },
+			{ href: '/cdn-cgi/access/logout', label: 'Sign out' },
+		]
+	: [
+			{ href: '/blog', label: 'Notes' },
+			{ href: '/blog/category/systems/', label: 'Systems' },
+			{ href: '/blog/category/craft/', label: 'Craft' },
+			{ href: '/projects', label: 'Projects' },
+			{ href: '/expeditions', label: 'Expeditions' },
+			{ href: '/about', label: 'About' },
+		];
+const home = inMe ? '/me/' : '/';
+// the page you are on (any depth below it), for the private menu
+const here = (href: string) => (href === '/me/' ? /^\/me\/?$/.test(path) : href.startsWith('/me/') && path.startsWith(href.replace(/\/$/, '')));
 ---
 
 <header class="section site">
 	<div class="bar">
-		<a class="brand" href="/">
+		<a class="brand" href={home}>
 			<Logo size={24} />
 			<span class="name">{SITE_TITLE}</span>
 		</a>
 		<p class="label tagline">
-			An engineer's notebook<br />
-			Career · Systems · Builds
+			{inMe ? 'Private area' : "An engineer's notebook"}<br />
+			{inMe ? 'Signed in · only you see this' : 'Career · Systems · Builds'}
 		</p>
 		<nav class="desktop" aria-label="Main">
-			{links.map((l) => <HeaderLink href={l.href}>{l.label}</HeaderLink>)}
+			{links.map((l) => (inMe ? <a href={l.href} class:list={{ active: here(l.href) }}>{l.label}</a> : <HeaderLink href={l.href}>{l.label}</HeaderLink>))}
 		</nav>
 		<button class="btn-menu" id="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">
 			Menu
@@ -35,18 +50,18 @@ const links = [
 
 <dialog id="site-menu" class="menu" aria-label="Menu">
 	<div class="bar">
-		<a class="brand" href="/">
+		<a class="brand" href={home}>
 			<Logo size={24} />
 			<span class="name">{SITE_TITLE}</span>
 		</a>
 		<button class="btn-menu" id="menu-close" type="button">Close</button>
 	</div>
 	<nav class="big" aria-label="Main">
-		{links.map((l) => <HeaderLink href={l.href}>{l.label}</HeaderLink>)}
+		{links.map((l) => (inMe ? <a href={l.href} class:list={{ active: here(l.href) }}>{l.label}</a> : <HeaderLink href={l.href}>{l.label}</HeaderLink>))}
 	</nav>
 	<nav class="small label" aria-label="More">
 		<a href="/rss.xml">RSS</a>
-		<a href="/planner/">Planner</a>
+		{inMe ? <a href="/me/planner/">Planner</a> : <a href="/planner/">Planner</a>}
 	</nav>
 </dialog>
 

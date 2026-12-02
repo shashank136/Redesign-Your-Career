@@ -1,5 +1,8 @@
 ---
 import { SITE_TITLE } from '../consts';
+
+// Under /me the footer links stay in the private area too.
+const inMe = /^\/me(\/|$)/.test(Astro.url.pathname);
 ---
 
 <footer>
@@ -7,10 +10,10 @@ import { SITE_TITLE } from '../consts';
 		<span class="name">{SITE_TITLE}</span>
 		<nav aria-label="Footer" class="links">
 			<a href="/rss.xml">RSS</a>
-			<a href="/planner/">Planner</a>
+			<a href={inMe ? '/me/planner/' : '/planner/'}>Planner</a>
 			<a href="https://github.com/shashank136" rel="me noopener">GitHub</a>
 			<a href="https://www.linkedin.com/in/shashank136/" rel="me noopener">LinkedIn</a>
-			<a href="/me/" rel="nofollow">Sign in</a>
+			{inMe ? <a href="/cdn-cgi/access/logout">Sign out</a> : <a href="/me/" rel="nofollow">Sign in</a>}
 		</nav>
 		<span class="rule" aria-hidden="true"></span>
 		<p class="label copy">&copy; {new Date().getFullYear()} {SITE_TITLE}. All rights reserved.</p>
