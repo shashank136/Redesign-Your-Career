@@ -19,6 +19,8 @@ describe.skipIf(!hasBuild)('planner UI wiring', () => {
 			this.removeAttribute('open');
 		};
 		Element.prototype.scrollIntoView ??= () => {};
+		// the first-visit guide has its own tests (guide.test.ts); mark it seen so it does not cover this page
+		localStorage.setItem('mindtrail.planner.guide.v1', 'done');
 		await import('../main');
 	});
 
@@ -31,6 +33,11 @@ describe.skipIf(!hasBuild)('planner UI wiring', () => {
 		return input;
 	};
 	const count = (list: string) => document.querySelectorAll(`[data-list="${list}"] .pl-t`).length;
+
+	it('has the quick-guide button and card, hidden once the guide was seen', () => {
+		expect(q('#pl-guide-btn').textContent).toBe('?');
+		expect(q('#pl-guide').hidden).toBe(true);
+	});
 
 	it('renders the seed with example note and top 3', () => {
 		expect(count('do')).toBe(2);

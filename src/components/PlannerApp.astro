@@ -10,21 +10,33 @@ const { mode } = Astro.props;
 
 <div class="planner" id="planner">
 	<div class="pl-bar">
-		<p class="pl-title">Planner <span id="pl-date"></span></p>
-		{
-			mode === 'me' && (
-				<div class="pl-daynav">
-					<button type="button" class="pl-ic" id="pl-day-prev" aria-label="Previous day">‹</button>
-					<input type="date" id="pl-day-input" aria-label="Choose a day" />
-					<button type="button" class="pl-ic" id="pl-day-next" aria-label="Next day">›</button>
-					<button type="button" class="pl-btn pl-ghost" id="pl-day-today">Today</button>
-				</div>
-			)
-		}
-		<nav class="pl-tabs" aria-label="Planner views">
-			<a href="#prioritize">Prioritize</a>
-			<a href="#timeblock">Time-block</a>
-		</nav>
+		<p class="pl-folio">
+			<span>Toolkit &middot; P. 04</span>
+			{
+				mode === 'visitor' ? (
+					<span class="tag pl-free">Free &middot; no account &middot; saved on this device</span>
+				) : (
+					<span class="pl-note" id="pl-sync" role="status">Loading…</span>
+				)
+			}
+		</p>
+		<div class="pl-head">
+			<p class="pl-title">The Planner <span id="pl-date"></span></p>
+			{
+				mode === 'me' && (
+					<div class="pl-daynav">
+						<button type="button" class="pl-ic" id="pl-day-prev" aria-label="Previous day">‹</button>
+						<input type="date" id="pl-day-input" aria-label="Choose a day" />
+						<button type="button" class="pl-ic" id="pl-day-next" aria-label="Next day">›</button>
+						<button type="button" class="pl-btn pl-ghost" id="pl-day-today">Today</button>
+					</div>
+				)
+			}
+			<nav class="pl-tabs" aria-label="Planner views">
+				<a href="#prioritize">1 &middot; Prioritize</a>
+				<a href="#timeblock">2 &middot; Block the day</a>
+			</nav>
+		</div>
 	</div>
 
 	{mode === 'visitor' && <p class="pl-how"><a href="/projects/planner/">How I built this <span aria-hidden="true">→</span></a></p>}
@@ -43,7 +55,8 @@ const { mode } = Astro.props;
 			}
 		</span>
 		{mode === 'visitor' && <button type="button" class="pl-btn pl-ghost" id="pl-newday">New day</button>}
-		<button type="button" class="pl-btn" id="pl-print">Print</button>
+		<button type="button" class="pl-btn pl-ghost" id="pl-print">Print</button>
+		{mode === 'visitor' && <button type="button" class="pl-help" id="pl-guide-btn" aria-label="Quick guide" title="Quick guide">?</button>}
 		{
 			mode === 'visitor' && (
 				<>
@@ -55,12 +68,10 @@ const { mode } = Astro.props;
 						</div>
 					</details>
 					<input type="file" id="pl-file" accept="application/json,.json" hidden />
-					<span class="pl-note">Saved only in this browser</span>
 				</>
 			)
 		}
 		{mode === 'me' && <button type="button" class="pl-btn pl-ghost" id="pl-logsession" hidden>Log a session</button>}
-		{mode === 'me' && <span class="pl-note" id="pl-sync" role="status">Loading…</span>}
 	</div>
 
 	{
@@ -231,6 +242,25 @@ const { mode } = Astro.props;
 				</div>
 			</form>
 		</dialog>
+	)
+}
+
+{
+	mode === 'visitor' && (
+		<>
+			<div class="pl-dim" id="pl-dim" hidden></div>
+			<div class="pl-guide" id="pl-guide" role="dialog" aria-modal="true" aria-label="Quick guide, step 1 of 3" tabindex="-1" hidden>
+				<span class="pl-arrow" aria-hidden="true"></span>
+				<p class="pl-g-step" aria-live="polite"></p>
+				<h2 class="pl-g-title"></h2>
+				<p class="pl-g-text"></p>
+				<div class="pl-g-foot">
+					<span class="pl-g-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+					<button type="button" class="pl-g-skip">Skip</button>
+					<button type="button" class="pl-g-next">Next →</button>
+				</div>
+			</div>
+		</>
 	)
 }
 
