@@ -96,4 +96,43 @@ describe('guardMe', () => {
 		const r = await guardMe(req('/api/me/whoami', await token(claims())), mkEnv());
 		expect(r && 'user' in r && r.user.email).toBe('owner@example.com');
 	});
+	describe('writes', () => {
+		const post = async (headers: Record<string, string>, method = 'POST') => {
+			const r = await guardMe(
+				new Request('https://themindtrail.com/api/me/planner/sync', { method, headers: { 'cf-access-jwt-assertion': await token(claims()), ...headers } }),
+				mkEnv(),
+			);
+			return r && 'response' in r ? r.response.status : 'ok';
+		};
+		const json = { 'content-type': 'application/json' };
+		it('allows same-origin JSON, with or without browser headers', async () => {
+			expect(await post({ ...json, origin: 'https://themindtrail.com' })).toBe('ok');
+			expect(await post({ ...json, 'sec-fetch-site': 'same-origin' })).toBe('ok');
+			expect(await post({ 'content-type': 'application/json; charset=utf-8' })).toBe('ok');
+			expect(await post({ ...json }, 'PUT')).toBe('ok');
+			expect(await post({ origin: 'https://themindtrail.com' }, 'DELETE')).toBe('ok');
+		});
+		it('refuses cross-site writes', async () => {
+			expect(await post({ ...json, origin: 'https://evil.example' })).toBe(403);
+			expect(await post({ ...json, origin: 'null' })).toBe(403);
+			expect(await post({ ...json, 'sec-fetch-site': 'cross-site' })).toBe(403);
+			expect(await post({ ...json, 'sec-fetch-site': 'same-site' })).toBe(403);
+			expect(await post({ origin: 'https://evil.example' }, 'DELETE')).toBe(403);
+		});
+		it('refuses a non-JSON body (what a cross-site form can send)', async () => {
+			expect(await post({ origin: 'https://themindtrail.com', 'content-type': 'text/plain' })).toBe(403);
+			expect(await post({ 'content-type': 'application/x-www-form-urlencoded' })).toBe(403);
+			expect(await post({})).toBe(403);
+		});
+		it('does not touch reads or pages', async () => {
+			const r = await guardMe(new Request('https://themindtrail.com/api/me/whoami', { headers: { 'cf-access-jwt-assertion': await token(claims()), origin: 'https://evil.example' } }), mkEnv());
+			expect(r && 'user' in r).toBe(true);
+			const page = await guardMe(new Request('https://themindtrail.com/me/', { method: 'POST', headers: { 'cf-access-jwt-assertion': await token(claims()) } }), mkEnv());
+			expect(page && 'user' in page).toBe(true);
+		});
+		it('still answers 401 (not 403) when not signed in', async () => {
+			const r = await guardMe(new Request('https://themindtrail.com/api/me/planner/sync', { method: 'POST', headers: { origin: 'https://evil.example' } }), mkEnv());
+			expect(r && 'response' in r && r.response.status).toBe(401);
+		});
+	});
 });
