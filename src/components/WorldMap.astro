@@ -14,20 +14,59 @@ const shade = (n: number) => (n <= 0 ? 0 : Math.min(3, 1 + Math.floor((Math.log(
 const countries = Object.entries(map.countries);
 ---
 
-<svg class="map" viewBox={map.viewBox} role="img" aria-label="Page views by country. The list next to it has the numbers.">
-	{
-		countries.map(([code, c]) => {
-			const n = loads.get(code) ?? 0;
-			return (
-				<path d={c.d} class={`s${shade(n)}`}>
-					<title>{n > 0 ? `${c.n}: ${n}` : c.n}</title>
-				</path>
-			);
-		})
-	}
-</svg>
+<div class="wrap-map">
+	<svg class="map" viewBox={map.viewBox} role="img" aria-label="Page views by country. The list below has the numbers.">
+		{
+			countries.map(([code, c]) => {
+				const n = loads.get(code) ?? 0;
+				return <path d={c.d} class={`s${shade(n)}`} data-tip={n > 0 ? `${c.n}: ${n}` : `${c.n}: none`} />;
+			})
+		}
+	</svg>
+	<p class="tip" hidden></p>
+</div>
+
+<script>
+	// An instant label under the pointer (the browser's own SVG tooltip is slow, missing in some browsers and never shown on touch).
+	const box = document.querySelector<HTMLElement>('.wrap-map');
+	const tip = box?.querySelector<HTMLElement>('.tip');
+	const show = (e: PointerEvent) => {
+		const t = (e.target as Element).closest<SVGPathElement>('path[data-tip]');
+		if (!box || !tip || !t) return hide();
+		const r = box.getBoundingClientRect();
+		tip.textContent = t.dataset.tip ?? '';
+		tip.hidden = false;
+		const x = Math.min(Math.max(e.clientX - r.left, tip.offsetWidth / 2), r.width - tip.offsetWidth / 2);
+		tip.style.left = `${x}px`;
+		tip.style.top = `${e.clientY - r.top - 12}px`;
+	};
+	const hide = () => {
+		if (tip) tip.hidden = true;
+	};
+	box?.addEventListener('pointermove', show);
+	box?.addEventListener('pointerdown', show);
+	box?.addEventListener('pointerleave', hide);
+</script>
 
 <style>
+	.wrap-map {
+		position: relative;
+	}
+	.tip {
+		position: absolute;
+		transform: translate(-50%, -100%);
+		margin: 0;
+		padding: 4px 10px;
+		background: var(--ink);
+		color: var(--paper);
+		font-size: 14px;
+		font-weight: 600;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+	.tip[hidden] {
+		display: none;
+	}
 	.map {
 		display: block;
 		width: 100%;
