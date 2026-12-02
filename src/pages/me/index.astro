@@ -10,9 +10,9 @@ const user = Astro.locals.user;
 if (!user) return new Response('Sign-in required.', { status: 401, headers: { 'cache-control': 'no-store' } });
 Astro.response.headers.set('cache-control', 'private, no-store');
 
-// Built in later phases; shown as plain text until they exist so nothing here is a dead link.
+// Areas still to build show as plain text, so nothing here is a dead link.
 const areas = [
-	{ title: 'Planner', text: 'Your planner, synced and with every day kept.', when: 'Phase 2' },
+	{ title: 'Planner', text: 'Your planner, synced across devices, with every day kept.', href: '/me/planner/' },
 	{ title: 'Expeditions', text: 'Habits tracked from your time blocks, and weekly logs.', when: 'Phase 3' },
 	{ title: 'Export', text: 'Everything as Markdown files and one data file.', when: 'Phase 4' },
 ];
@@ -28,13 +28,21 @@ const areas = [
 	</section>
 	<section class="areas">
 		{
-			areas.map((a) => (
-				<div class="card">
-					<p class="label when">Coming in {a.when}</p>
-					<h2>{a.title}</h2>
-					<p>{a.text}</p>
-				</div>
-			))
+			areas.map((a) =>
+				a.href ? (
+					<a class="card live" href={a.href}>
+						<p class="label when">Open</p>
+						<h2>{a.title}</h2>
+						<p>{a.text}</p>
+					</a>
+				) : (
+					<div class="card">
+						<p class="label when">Coming in {a.when}</p>
+						<h2>{a.title}</h2>
+						<p>{a.text}</p>
+					</div>
+				),
+			)
 		}
 	</section>
 </BaseLayout>
@@ -67,6 +75,19 @@ const areas = [
 	.card {
 		padding: 20px;
 		border: 1px dashed var(--ink);
+	}
+	.card.live {
+		border-style: solid;
+		color: inherit;
+		text-decoration: none;
+	}
+	.card.live:hover h2 {
+		text-decoration: underline;
+		text-decoration-color: var(--accent);
+		text-decoration-thickness: 3px;
+	}
+	.card.live .when {
+		color: var(--accent-ink);
 	}
 	.when {
 		color: var(--ink-3);
