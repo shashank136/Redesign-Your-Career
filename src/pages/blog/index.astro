@@ -1,79 +1,12 @@
 ---
-import { Image } from 'astro:assets';
-import NoteCard from '../../components/NoteCard.astro';
-import SectionLabel from '../../components/SectionLabel.astro';
+import NotesIndex from '../../components/NotesIndex.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
-import { categoryLabel } from '../../lib/categories';
-import { cardImage, getNotes } from '../../lib/notes';
-import banner from '../../assets/notes-banner.jpg';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getNotes } from '../../lib/notes';
 
-const posts = await getNotes();
+const all = await getNotes();
 ---
 
-<BaseLayout title={`Notes · ${SITE_TITLE}`} description={SITE_DESCRIPTION}>
-	<section class="head section">
-		<SectionLabel num="Notes" />
-		<h1>Every note<br />on the trail</h1>
-	</section>
-	<div class="banner">
-		<Image
-			src={banner}
-			alt="A lone astronaut walking a narrow ridge trail toward a snow-covered summit above the clouds"
-			width={928}
-			height={1152}
-			loading="lazy"
-		/>
-	</div>
-	<section class="list">
-		<div class="grid">
-			{
-				posts.map((post, i) => (
-					<NoteCard
-						num={String(posts.length - i).padStart(3, '0')}
-						title={post.data.title}
-						href={`/blog/${post.id}/`}
-						category={categoryLabel(post.data.category)}
-						date={post.data.pubDate}
-						{...cardImage(post)}
-					/>
-				))
-			}
-		</div>
-	</section>
+<BaseLayout title={`Features · ${SITE_TITLE}`} description={SITE_DESCRIPTION}>
+	<NotesIndex all={all} active="all" />
 </BaseLayout>
-
-<style>
-	.head {
-		padding: 40px var(--pad) 48px;
-	}
-	h1 {
-		margin-top: 28px;
-		font-size: clamp(56px, 8vw, 110px);
-		line-height: 0.9;
-	}
-	.banner {
-		padding: 32px var(--pad) 0;
-	}
-	.banner :global(img) {
-		display: block;
-		width: 100%;
-		aspect-ratio: 21 / 9;
-		object-fit: cover;
-		object-position: 50% 62%;
-		border: 1px solid var(--ink);
-	}
-	@media (max-width: 720px) {
-		.banner :global(img) {
-			aspect-ratio: 4 / 3;
-		}
-	}
-	.list {
-		padding: 32px var(--pad) 56px;
-	}
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-		gap: 16px;
-	}
-</style>

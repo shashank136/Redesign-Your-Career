@@ -1,0 +1,204 @@
+---
+// The Features page and every trail page: folio, title, trail chips, the latest note large, the rest in a list.
+import type { CollectionEntry } from 'astro:content';
+import { CATEGORIES, CATEGORY_KEYS, COMING_NEXT, categoryLabel, type CategoryKey } from '../lib/categories';
+import Folio from './Folio.astro';
+import NoteCard from './NoteCard.astro';
+
+interface Props {
+	/** Every published note. */
+	all: CollectionEntry<'blog'>[];
+	/** 'all' on the Features page, or the trail being shown. */
+	active: 'all' | CategoryKey;
+}
+
+const { all, active } = Astro.props;
+const shown = active === 'all' ? all : all.filter((n) => n.data.category === active);
+const [latest, ...rest] = shown;
+const count = (key: CategoryKey) => all.filter((n) => n.data.category === key).length;
+const title = active === 'all' ? 'Features' : CATEGORIES[active];
+const deck =
+	active === 'all'
+		? "Longer notes on careers, systems and the craft of work. Each one is a few minutes' read."
+		: `Notes on ${CATEGORIES[active].toLowerCase()}.`;
+// Empty trails that have a promise to show, at most two, then the planner tile.
+const soon = active === 'all' ? CATEGORY_KEYS.filter((k) => count(k) === 0 && COMING_NEXT[k]).slice(0, 2) : [];
+const tones = ['mint', 'pink'] as const;
+---
+
+<div class="wrap">
+	<section class="head" aria-labelledby="features-title">
+		<p class="kicker">{active === 'all' ? 'Features · All notes' : 'Features · Trail'}</p>
+		<div class="row">
+			<h1 id="features-title" class="title">{title}</h1>
+			<div>
+				<p class="deck">{deck}</p>
+				<nav class="chips" aria-label="Trails">
+					<a class:list={['chip', { on: active === 'all' }]} href="/blog/" aria-current={active === 'all' ? 'page' : undefined}>All &middot; {all.length}</a>
+					{
+						CATEGORY_KEYS.map((k) =>
+							count(k) > 0 ? (
+								<a class:list={['chip', { on: active === k }]} href={`/blog/category/${k}/`} aria-current={active === k ? 'page' : undefined}>
+									{CATEGORIES[k]} &middot; {count(k)}
+								</a>
+							) : (
+								<span class="chip soon">{CATEGORIES[k]} &middot; soon</span>
+							),
+						)
+					}
+				</nav>
+			</div>
+		</div>
+	</section>
+
+	{
+		latest ? (
+			<section class="block" aria-label="Latest">
+				<Folio dept="features" label={`Latest · ${categoryLabel(latest.data.category)}`} />
+				<NoteCard note={latest} size="large" />
+			</section>
+		) : (
+			<section class="block empty" aria-label="Nothing yet">
+				<p class="deck">First note coming soon.</p>
+				<p class="links">
+					<a class="btn btn--ink" href="/blog/">Back to Features</a>
+					<a class="btn" href="/planner/">Try the free planner <span aria-hidden="true">&rarr;</span></a>
+				</p>
+			</section>
+		)
+	}
+
+	{
+		rest.length > 0 && (
+			<section class="block earlier" aria-label="Earlier notes">
+				<p class="kicker">Earlier</p>
+				{rest.map((n) => <NoteCard note={n} />)}
+			</section>
+		)
+	}
+
+	{
+		soon.length > 0 && (
+			<section class="block next" aria-labelledby="next-title">
+				<p class="kicker" id="next-title">Coming next on the trails</p>
+				<div class="tiles">
+					{soon.map((k, i) => (
+						<div class={`tile tile--${tones[i]}`}>
+							<span class="kicker">{CATEGORIES[k]}</span>
+							<span class="t">{COMING_NEXT[k]}</span>
+							<span class="s">First note coming soon</span>
+						</div>
+					))}
+					<a class="tile tile--sun" href="/planner/">
+						<span class="kicker">Meanwhile &middot; Free</span>
+						<span class="t">Try the planner from the career note</span>
+						<span class="go">Open the planner &rarr;</span>
+					</a>
+				</div>
+			</section>
+		)
+	}
+</div>
+
+<style>
+	.head {
+		padding-block: 40px 40px;
+		border-bottom: 3px solid var(--ink);
+	}
+	.row {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+		gap: 20px 48px;
+		align-items: end;
+		margin-top: 8px;
+	}
+	.title {
+		font-size: clamp(56px, 10.5vw, 150px);
+		line-height: 0.85;
+		letter-spacing: -0.045em;
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 18px;
+	}
+	.chip {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 14px;
+		border: 2px solid var(--ink);
+		font-size: 15px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+	a.chip:hover {
+		background: var(--sun);
+	}
+	.chip.on {
+		background: var(--ink);
+		color: #fff;
+	}
+	.chip.soon {
+		border: 2px dashed #9a9a9a;
+		color: var(--grey-soon);
+	}
+	.block {
+		padding-block: 48px;
+		border-bottom: 3px solid var(--ink);
+	}
+	.block:last-child {
+		border-bottom: 0;
+	}
+	.earlier .kicker {
+		margin-bottom: 16px;
+	}
+	.earlier :global(.card:first-of-type) {
+		border-top: 0;
+	}
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		margin: 20px 0 0;
+	}
+	.next .kicker {
+		margin-bottom: 16px;
+	}
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+		gap: 16px;
+	}
+	.tile {
+		min-height: 170px;
+		padding: 26px;
+		gap: 8px;
+	}
+	.t {
+		font-size: 30px;
+		font-weight: 800;
+		line-height: 1.05;
+		letter-spacing: -0.01em;
+	}
+	.s {
+		margin-top: auto;
+		font-size: 15px;
+	}
+	.go {
+		margin-top: auto;
+		font-weight: 800;
+	}
+	@media (max-width: 720px) {
+		.head {
+			padding-block: 24px 28px;
+		}
+		.block {
+			padding-block: 32px;
+		}
+		.t {
+			font-size: 24px;
+		}
+	}
+</style>

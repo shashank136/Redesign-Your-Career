@@ -22,6 +22,9 @@ const blog = defineCollection({
 			cover: image().optional(),
 			coverCard: image().optional(),
 			coverAlt: z.string().optional(),
+			// optional caption under the article cover, and a short note shown in the right margin on wide screens
+			coverCaption: z.string().optional(),
+			marginNote: z.string().optional(),
 			ogImage: z.string().optional(),
 			// a short line from the note, shown as a pull quote on the home page
 			pullQuote: z.string().optional(),
