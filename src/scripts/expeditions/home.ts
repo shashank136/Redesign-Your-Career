@@ -88,7 +88,7 @@ if (section) {
 					return a;
 				}),
 			);
-			section.hidden = false;
+			section.hidden = !(activeDays(counts) || data.running || data.expeditions.length); // an empty chart tells a visitor nothing
 			scroll.scrollLeft = Math.max(0, Number(box.dataset.scroll) * 17 - scroll.clientWidth / 2);
 		})
 		.catch(() => {});

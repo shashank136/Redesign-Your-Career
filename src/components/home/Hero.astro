@@ -24,7 +24,11 @@ const { latestHref } = Astro.props;
 			Notes on career, systems and the craft of work, and what I'm building in public.
 		</p>
 		<span class="short" aria-hidden="true"></span>
-		<a class="btn" href={latestHref}>Read the latest note <span aria-hidden="true">&rarr;</span></a>
+		<div class="actions">
+			<a class="btn" href={latestHref}>Read the latest note <span aria-hidden="true">&rarr;</span></a>
+			<a class="btn btn--ink" href="/planner/">Try the free planner <span aria-hidden="true">&rarr;</span></a>
+		</div>
+		<p class="label free-note">Free planner: no account, saved in your browser.</p>
 	</div>
 
 	<div class="art">
@@ -82,6 +86,16 @@ const { latestHref } = Astro.props;
 		height: 1px;
 		margin: 28px 0;
 		background: var(--ink);
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+	}
+	.free-note {
+		max-width: 360px;
+		margin: 16px 0 0;
+		color: var(--ink-3);
 	}
 	.art {
 		position: relative;

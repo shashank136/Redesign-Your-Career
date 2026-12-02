@@ -2,7 +2,7 @@
 title: Planner
 headline: Sort what matters. *Block* the day.
 tagline: "A planner that writes like a notebook: an Eisenhower matrix and a day planner, in your handwriting, saved in your browser."
-kind: Web tool
+kind: Free web tool
 status: live
 started: 2026-11-30
 order: 20
