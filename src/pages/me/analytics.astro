@@ -5,6 +5,7 @@ import WorldMap from '../../components/WorldMap.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import map from '../../lib/world-map.json';
 import { fetchAnalytics, percent, type Analytics, type Row } from '../../lib/analytics';
+import { fetchVisitors, type Visitors } from '../../lib/visitors';
 
 export const prerender = false;
 
@@ -15,20 +16,25 @@ Astro.response.headers.set('cache-control', 'private, no-store');
 const days = Astro.url.searchParams.get('days') === '30' ? 30 : 7;
 const configured = Boolean(env.CF_ANALYTICS_TOKEN && env.CF_ACCOUNT_ID);
 let data: Analytics | undefined;
+let est: Visitors | undefined;
 let problem = '';
+let estProblem = '';
 if (configured) {
-	try {
-		data = await fetchAnalytics(env, days);
-	} catch (e) {
-		problem = e instanceof Error ? e.message : 'unknown error';
-	}
+	// Independent sources: if the visitor estimate fails (for example the token lacks the zone permission) the rest still shows.
+	const [a, v] = await Promise.allSettled([fetchAnalytics(env, days), fetchVisitors(env, days)]);
+	if (a.status === 'fulfilled') data = a.value;
+	else problem = a.reason instanceof Error ? a.reason.message : 'unknown error';
+	if (v.status === 'fulfilled') est = v.value;
+	else estProblem = v.reason instanceof Error ? v.reason.message : 'unknown error';
 }
+const countryName = (code: string) => (map.countries as Record<string, { n: string }>)[code]?.n ?? code;
 
-const sections: { title: string; rows: Row[] }[] = data
+const sections: { title: string; rows: Row[]; total?: number }[] = data
 	? [
 			{ title: 'Device', rows: data.devices },
 			{ title: 'Operating system', rows: data.systems },
-			{ title: 'Country', rows: data.countries.slice(0, 12).map((r) => ({ ...r, name: (map.countries as Record<string, { n: string }>)[r.name]?.n ?? r.name })) },
+			{ title: 'Country', rows: data.countries.slice(0, 12).map((r) => ({ ...r, name: countryName(r.name) })) },
+			...(est ? [{ title: 'Likely visitors by country', total: est.visitors, rows: est.countries.slice(0, 12).map((r) => ({ ...r, name: countryName(r.name) })) }] : []),
 			{ title: 'Pages', rows: data.pages },
 			{ title: 'Came from', rows: data.referrers },
 		]
@@ -59,6 +65,14 @@ const sections: { title: string; rows: Row[] }[] = data
 		)
 	}
 	{
+		estProblem && (
+			<section class="wrap note">
+				<h2>Visitor estimate not available</h2>
+				<p>Cloudflare said: {estProblem}. The token needs the permission Zone · Analytics · Read for this site.</p>
+			</section>
+		)
+	}
+	{
 		problem && (
 			<section class="wrap note">
 				<h2>Could not load the numbers</h2>
@@ -75,6 +89,13 @@ const sections: { title: string; rows: Row[] }[] = data
 						<p class="big">{data.visits}</p>
 						<p class="small">Sessions in the last {data.days} days</p>
 					</div>
+					{est && (
+						<div class="tile tile--pink">
+							<p class="label">Likely visitors</p>
+							<p class="big">{est.visitors}</p>
+							<p class="small">An estimate: {est.seen} addresses opened a page, the rest were bots or never loaded the styles</p>
+						</div>
+					)}
 					<div class="tile tile--mint">
 						<p class="label">Page views</p>
 						<p class="big">{data.loads}</p>
@@ -104,7 +125,7 @@ const sections: { title: string; rows: Row[] }[] = data
 										<li>
 											<span class="name">{r.name}</span>
 											<span class="bar" aria-hidden="true">
-												<i style={`width:${percent(r.loads, data.loads)}%`} />
+												<i style={`width:${percent(r.loads, s.total ?? data.loads)}%`} />
 											</span>
 											<span class="n">{r.loads}</span>
 										</li>
@@ -115,7 +136,7 @@ const sections: { title: string; rows: Row[] }[] = data
 					))}
 				</section>
 				<section class="wrap foot">
-					<p class="small">Visits count sessions, not people: Cloudflare doesn't track a person across days. Time spent on a page isn't measured.</p>
+					<p class="small">Visits count sessions, not people. Likely visitors count network addresses that opened a page and loaded its styles, minus bots and you, so a person on two networks counts twice and a bot can slip through. Time spent on a page isn't measured.</p>
 				</section>
 			</>
 		)
