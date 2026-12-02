@@ -25,6 +25,8 @@ export default defineConfig({
 				"form-action 'self'",
 			],
 			// style="..." attributes (object-position on cards, planner block positions) can't run script; 'self' keeps the rest of style-src tight.
+			// Cloudflare injects its Web Analytics beacon at the edge; allow only that one script host.
+			scriptDirective: { resources: ["'self'", 'https://static.cloudflareinsights.com'] },
 			styleDirective: { resources: ["'self'", { resource: "'unsafe-inline'", kind: 'attribute' }] },
 		},
 	},
