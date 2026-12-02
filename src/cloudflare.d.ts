@@ -12,6 +12,9 @@ declare module 'cloudflare:workers' {
 		ACCESS_TEAM_DOMAIN: string;
 		ME_ACCESS_AUD: string;
 		DEV_USER_EMAIL?: string;
+		/** For /me/analytics: an API token (secret) and the account id. Both optional: the page says it is not connected. */
+		CF_ANALYTICS_TOKEN?: string;
+		CF_ACCOUNT_ID?: string;
 	};
 }
 

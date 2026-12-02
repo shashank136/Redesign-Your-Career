@@ -1,0 +1,197 @@
+---
+import { env } from 'cloudflare:workers';
+import { SITE_TITLE } from '../../consts';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { fetchAnalytics, percent, type Analytics, type Row } from '../../lib/analytics';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return new Response('Sign-in required.', { status: 401, headers: { 'cache-control': 'no-store' } });
+Astro.response.headers.set('cache-control', 'private, no-store');
+
+const days = Astro.url.searchParams.get('days') === '30' ? 30 : 7;
+const configured = Boolean(env.CF_ANALYTICS_TOKEN && env.CF_ACCOUNT_ID);
+let data: Analytics | undefined;
+let problem = '';
+if (configured) {
+	try {
+		data = await fetchAnalytics(env, days);
+	} catch (e) {
+		problem = e instanceof Error ? e.message : 'unknown error';
+	}
+}
+
+const sections: { title: string; rows: Row[] }[] = data
+	? [
+			{ title: 'Device', rows: data.devices },
+			{ title: 'Country', rows: data.countries },
+			{ title: 'Pages', rows: data.pages },
+			{ title: 'Came from', rows: data.referrers },
+		]
+	: [];
+---
+
+<BaseLayout title={`Analytics · ${SITE_TITLE}`} description="Visitors to the site." noindex>
+	<section class="wrap head">
+		<p class="kicker">Private area</p>
+		<h1>Readers</h1>
+		<p class="deck">Real browsers only, bots left out. Your own visits to public pages are still counted.</p>
+		<p class="range">
+			<a class="btn" class:list={[days !== 7 && 'btn--ink']} href="/me/analytics/?days=7" aria-current={days === 7 ? 'page' : undefined}>7 days</a>
+			<a class="btn" class:list={[days !== 30 && 'btn--ink']} href="/me/analytics/?days=30" aria-current={days === 30 ? 'page' : undefined}>30 days</a>
+		</p>
+	</section>
+
+	{
+		!configured && (
+			<section class="wrap note">
+				<h2>Not connected yet</h2>
+				<ol>
+					<li>In the Cloudflare dashboard create an API token with the permission <strong>Account · Account Analytics · Read</strong>.</li>
+					<li>Run <code>npx wrangler secret put CF_ANALYTICS_TOKEN</code> and paste it. For local use add the same line to <code>.dev.vars</code>.</li>
+					<li>Set <code>CF_ACCOUNT_ID</code> in <code>wrangler.jsonc</code> (and <code>.dev.vars</code>).</li>
+				</ol>
+			</section>
+		)
+	}
+	{
+		problem && (
+			<section class="wrap note">
+				<h2>Could not load the numbers</h2>
+				<p>Cloudflare said: {problem}</p>
+			</section>
+		)
+	}
+	{
+		data && (
+			<>
+				<section class="wrap totals" aria-label="Totals">
+					<div class="tile tile--sun">
+						<p class="label">Visits</p>
+						<p class="big">{data.visits}</p>
+						<p class="small">Sessions in the last {data.days} days</p>
+					</div>
+					<div class="tile tile--mint">
+						<p class="label">Page views</p>
+						<p class="big">{data.loads}</p>
+						<p class="small">Pages opened</p>
+					</div>
+				</section>
+				{data.loads === 0 && (
+					<section class="wrap note">
+						<p>No visits in this period yet.</p>
+					</section>
+				)}
+				<section class="wrap lists">
+					{sections.map((s) => (
+						<div class="list">
+							<h2 class="kicker">{s.title}</h2>
+							{s.rows.length === 0 ? (
+								<p class="small">Nothing yet.</p>
+							) : (
+								<ul>
+									{s.rows.map((r) => (
+										<li>
+											<span class="name">{r.name}</span>
+											<span class="bar" aria-hidden="true">
+												<i style={`width:${percent(r.loads, data.loads)}%`} />
+											</span>
+											<span class="n">{r.loads}</span>
+										</li>
+									))}
+								</ul>
+							)}
+						</div>
+					))}
+				</section>
+				<section class="wrap foot">
+					<p class="small">Visits count sessions, not people: Cloudflare doesn't track a person across days. Time spent on a page isn't measured.</p>
+				</section>
+			</>
+		)
+	}
+</BaseLayout>
+
+<style>
+	.head {
+		padding-block: 40px 24px;
+		border-bottom: 3px solid var(--ink);
+	}
+	.head h1 {
+		margin-top: 12px;
+		font-size: clamp(44px, 8vw, 104px);
+		line-height: 0.9;
+		letter-spacing: -0.045em;
+	}
+	.head .deck {
+		margin: 16px 0;
+	}
+	.range {
+		display: flex;
+		gap: 12px;
+		margin: 0;
+	}
+	.note {
+		padding-block: 24px;
+	}
+	.note ol {
+		line-height: 1.7;
+	}
+	.totals {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 16px;
+		padding-block: 32px 8px;
+	}
+	.big {
+		margin: 4px 0;
+		font-size: clamp(48px, 7vw, 88px);
+		font-weight: 800;
+		line-height: 1;
+	}
+	.small {
+		margin: 0;
+		color: var(--grey);
+		font-size: 15px;
+	}
+	.lists {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+		gap: 32px;
+		padding-block: 32px;
+	}
+	.list ul {
+		margin: 12px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.list li {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 96px 40px;
+		align-items: center;
+		gap: 12px;
+		min-height: 36px;
+		border-bottom: 1px solid var(--line);
+	}
+	.name {
+		overflow-wrap: anywhere;
+	}
+	.bar {
+		height: 10px;
+		background: var(--line);
+	}
+	.bar i {
+		display: block;
+		height: 100%;
+		background: var(--cobalt);
+	}
+	.n {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+		font-weight: 800;
+	}
+	.foot {
+		padding-block: 0 56px;
+	}
+</style>
