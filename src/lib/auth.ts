@@ -45,6 +45,20 @@ const isPrivate = (path: string) => /^\/(api\/)?me(\/|$)/.test(path);
 const isApi = (path: string) => path.startsWith('/api/');
 
 /**
+ * Cross-site request protection for state-changing API calls (the Access cookie rides along on cross-site requests).
+ * Writes must come from this site and carry JSON, which a plain cross-site form can't send. Non-browser clients send
+ * neither Origin nor Sec-Fetch-Site and can't be tricked into it, so they pass.
+ */
+function writeRefusal(request: Request): string | null {
+	if (request.method === 'GET' || request.method === 'HEAD') return null;
+	const origin = request.headers.get('origin');
+	const site = request.headers.get('sec-fetch-site');
+	if (origin !== null ? origin !== new URL(request.url).origin : site !== null && site !== 'same-origin' && site !== 'none') return 'cross-site request refused';
+	if (request.method !== 'DELETE' && !/^application\/json\s*(;|$)/i.test(request.headers.get('content-type') ?? '')) return 'content-type must be application/json';
+	return null;
+}
+
+/**
  * Called for every request. null = not a private path. Otherwise either the user or a 401 response.
  * One place decides, so a new /me or /api/me route can't forget the check.
  */
@@ -56,8 +70,11 @@ export async function guardMe(
 	const path = new URL(request.url).pathname;
 	if (!isPrivate(path)) return null;
 	const user = await authenticate(request, env, dev).catch(() => null);
-	if (user) return { user };
 	const headers = { 'cache-control': 'no-store' };
+	if (user) {
+		const blocked = isApi(path) && writeRefusal(request);
+		return blocked ? { response: Response.json({ error: blocked }, { status: 403, headers }) } : { user };
+	}
 	return {
 		response: isApi(path)
 			? Response.json({ error: 'unauthorized' }, { status: 401, headers })
