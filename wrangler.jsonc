@@ -19,6 +19,8 @@
 	// Cloudflare Access (Zero Trust) settings used to verify the login token on /me/* and /api/me/*.
 	// Not secrets: the team domain and the application's AUD tag. Empty values make the API answer 401 to everyone.
 	"vars": {
+		// For /me/analytics (not secret). The API token is a secret: npx wrangler secret put CF_ANALYTICS_TOKEN
+		"CF_ACCOUNT_ID": "9041fcb3fc1cd62a7371a17e61de9269",
 		"ACCESS_TEAM_DOMAIN": "https://jolly-voice-cb8b.cloudflareaccess.com",
 		// The Access application for /me/* and /api/me/* (Google sign-in, owner only).
 		"ME_ACCESS_AUD": "a2512877fba8615a480db4099fc599ee46da8a0ace38590be475d5087f1ed6a7"
