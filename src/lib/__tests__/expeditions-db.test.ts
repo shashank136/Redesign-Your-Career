@@ -189,3 +189,22 @@ describe('the public side never returns private data', () => {
 		expect(await setWeekHidden(db, e, 9, true)).toBe(false);
 	});
 });
+
+describe('page data', () => {
+	it('the week page pre-fills from time blocks and carries last week\'s focus', async () => {
+		const { loadWeek, loadCards, monthOf } = await import('../expedition-view');
+		const e = await make('Chess', { months: 3 });
+		await session('u1', '2026-02-10', e.id, 'a'); await session('u1', '2026-02-12', e.id, 'b'); await session('u1', '2026-02-12', e.id, 'c', false);
+		await saveLog(db, e, 1, log({ nextFocus: ['castle early'], metricValue: 1250 }));
+		const w1 = await loadWeek(db, 'u1', 'chess', 1, TODAY);
+		expect(w1?.summary).toMatchObject({ sessionsDone: 2, sessionsPlanned: 3, minutes: 120, days: [false, true, false, true, false, false, false] });
+		expect(w1?.lastFocus).toEqual([]);
+		expect((await loadWeek(db, 'u1', 'chess', 2, TODAY))?.lastFocus).toEqual(['castle early']);
+		expect(await loadWeek(db, 'u1', 'chess', 99, TODAY)).toBeNull();
+		expect(await loadWeek(db, 'u2', 'chess', 1, TODAY)).toBeNull();
+		const [card] = await loadCards(db, 'u1', TODAY);
+		expect(card).toMatchObject({ sessions: 2, savedLogs: 1, metricNow: 1250, stats: '2 sessions · 1 week logged', month: 1, week: 2 });
+		expect(monthOf(e, '2026-04-09')).toBe(3);
+		expect(monthOf(e, '2027-01-01')).toBe(3); // kept within the length
+	});
+});
