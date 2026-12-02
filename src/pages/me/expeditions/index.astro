@@ -1,0 +1,114 @@
+---
+import { env } from 'cloudflare:workers';
+import ExpGrid from '../../../components/expeditions/ExpGrid.astro';
+import Legend from '../../../components/expeditions/Legend.astro';
+import MeToday from '../../../components/MeToday.astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { activity } from '../../../lib/expeditions';
+import { loadCards } from '../../../lib/expedition-view';
+import { columnOf, expeditionColumns, quarterStarts, activeDays, yearColumns } from '../../../lib/grid';
+import { monthDay, rangeLabel, TRACK_LABEL } from '../../../lib/format';
+import { plural } from '../../../lib/expedition-logic';
+import { todayFor } from '../../../lib/today';
+import '../../../styles/expeditions.css';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return new Response('Sign-in required.', { status: 401, headers: { 'cache-control': 'no-store' } });
+Astro.response.headers.set('cache-control', 'private, no-store');
+
+const today = todayFor(Astro.request);
+const year = Number(today.slice(0, 4));
+const cards = await loadCards(env.DB, user.id, today);
+const running = cards.filter((c) => c.exp.status === 'running');
+const finished = cards.filter((c) => c.exp.status === 'ended');
+const counts = new Map((await activity(env.DB, `${year}-01-01`, `${year}-12-31`)).map((a) => [a.date, a.count]));
+const columns = yearColumns(year, counts, today);
+---
+
+<BaseLayout title="Expeditions · Private" description="Your expeditions, everything visible." noindex>
+	<MeToday />
+	<div class="xp">
+		<section class="xp-hero section">
+			<div>
+				<p class="label">Commitments · {year}</p>
+				<h1>Up to three things.<br /><em>A few months</em> each.</h1>
+				<p>One for my body, one for my brain, one to build. I log every week. Each one stays private until it ends; then I decide whether to share it.</p>
+			</div>
+			<span class="xp-badge">
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+				Signed in · you see everything
+			</span>
+		</section>
+
+		<section class="xp-block">
+			<header>
+				<h2>Every day I showed up</h2>
+				<span class="xp-note">{plural(activeDays(counts), 'active day')} this year · public: activity only, no names</span>
+			</header>
+			<ExpGrid columns={columns} kind="year" label={`Activity in ${year}, one square per day`} scrollTo={columnOf(columns, today)} quarters={quarterStarts(columns)} />
+			<Legend kind="year" />
+		</section>
+
+		<section class="xp-block">
+			<header>
+				<h2>Running now</h2>
+				<a class="xp-btn" href="/me/expeditions/new">+ Start an expedition</a>
+			</header>
+			{
+				running.length === 0 ? (
+					<div class="xp-empty">
+						<p>Nothing running. Pick one thing for your body, your brain or to build, and give it a few months.</p>
+						<a class="xp-btn solid" href="/me/expeditions/new">Start an expedition</a>
+					</div>
+				) : (
+					<div class="xp-cards">
+						{running.map((c) => (
+							<article class="xp-card">
+								<div class="top">
+									<span class="track">{TRACK_LABEL[c.exp.track]}</span>
+									<span class="when">Month {c.month} of {c.exp.months}</span>
+								</div>
+								<h3><a href={`/me/expeditions/${c.exp.slug}/`}>{c.exp.title}</a></h3>
+								{c.exp.goal && <p class="goal">{c.exp.goal}</p>}
+								<ExpGrid small kind="expedition" label={`${c.exp.title}: days with a session`} columns={expeditionColumns(c.exp.startDate, c.exp.endDate, new Set(c.days), today)} />
+								<p class="stats">
+									Week {c.week} of {c.weeks} · {c.stats}{c.metricNow !== null && c.exp.metric?.start != null ? ` · ${c.exp.metric.start} → ${c.metricNow}` : ''}
+								</p>
+								{c.lesson && <p class="quote">“{c.lesson}”</p>}
+								<footer>
+									<span class="priv">
+										<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+										Private until {monthDay(c.exp.endDate)}
+									</span>
+									<a href={`/me/expeditions/${c.exp.slug}/week/${c.week}`}>Write week log →</a>
+								</footer>
+							</article>
+						))}
+					</div>
+				)
+			}
+		</section>
+
+		{
+			finished.length > 0 && (
+				<section class="xp-block xp-past">
+					<header><h2>Finished</h2></header>
+					{finished.map((c) => (
+						<a href={`/me/expeditions/${c.exp.slug}/`}>
+							<span class="t">{TRACK_LABEL[c.exp.track]}</span>
+							<span class="n"><strong>{c.exp.title}</strong> · <span class="xp-note">{rangeLabel(c.exp.startDate, c.exp.endDate)}</span></span>
+							<span class="o">{c.savedLogs} of {c.weeks} weeks logged · {plural(c.sessions, 'session')}</span>
+							<span class="v">{c.exp.published ? 'PUBLIC' : 'PRIVATE'}</span>
+						</a>
+					))}
+				</section>
+			)
+		}
+	</div>
+
+	<script>
+		import '../../../scripts/expeditions/grid-scroll';
+	</script>
+</BaseLayout>

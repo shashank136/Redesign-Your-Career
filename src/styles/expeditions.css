@@ -1,0 +1,668 @@
+/* Expeditions pages (owner and public). Site tokens come from global.css; the look follows the approved "Cards wall"
+   and "Weekly log" boards. No red, no streaks: missed days are simply blank. */
+
+.xp {
+	--card: #efece6;
+	--s0: #dad5cc;
+	--s1: #f8d9a0;
+	--s2: #f59e0b;
+	--s3: #b45309;
+}
+.xp * {
+	min-width: 0;
+}
+
+/* ---------- habit grid ---------- */
+.xg {
+	--cell: 14px;
+	--gap: 3px;
+	--step: calc(var(--cell) + var(--gap));
+}
+.xg.small {
+	--cell: 11px;
+	--gap: 2px;
+}
+.xg-scroll {
+	overflow-x: auto;
+	padding-bottom: 4px;
+}
+.xg-inner {
+	position: relative;
+	width: 100%;
+	/* never narrower than the squares need: on a phone the box scrolls sideways instead */
+	min-width: calc(var(--cols, 1) * var(--step));
+}
+.xg-q {
+	position: relative;
+	height: 18px;
+	color: var(--ink-3);
+	font-size: 10px;
+	letter-spacing: 0.14em;
+}
+.xg-q span {
+	position: absolute;
+	top: 0;
+	left: calc(100% * var(--c) / var(--cols));
+	white-space: nowrap;
+}
+.xg-grid {
+	display: grid;
+	grid-auto-flow: column;
+	grid-template-rows: repeat(7, var(--cell));
+	grid-auto-columns: var(--cell);
+	gap: var(--gap);
+}
+.xg.fill .xg-grid {
+	grid-auto-columns: minmax(var(--cell), 1fr);
+}
+.sq {
+	display: inline-block;
+	width: var(--cell, 12px);
+	height: var(--cell, 12px);
+	box-sizing: border-box;
+	background: var(--s0);
+}
+.sq.s0 {
+	background: var(--s0);
+}
+.sq.s1 {
+	background: var(--s1);
+}
+.sq.s2 {
+	background: var(--s2);
+}
+.sq.s3 {
+	background: var(--s3);
+}
+.sq.fut {
+	background: transparent;
+	border: 1px solid var(--s0);
+}
+.sq.blank {
+	background: transparent;
+}
+.xg-legend {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 6px;
+	margin: 10px 0 0;
+	color: var(--ink-3);
+	font-size: 11px;
+}
+.xg-legend .sq {
+	--cell: 12px;
+	margin-left: 8px;
+}
+.xg-legend .sq:first-of-type {
+	margin-left: 0;
+}
+
+/* ---------- page parts ---------- */
+.xp-hero {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 24px 32px;
+	padding: 40px var(--pad) 28px;
+}
+.xp-hero h1 {
+	font-size: clamp(40px, 6.4vw, 76px);
+	line-height: 0.95;
+}
+.xp-hero h1 em {
+	color: var(--accent-ink);
+	font-style: normal;
+}
+.xp-hero p {
+	max-width: 560px;
+	margin: 16px 0 0;
+	line-height: 1.55;
+}
+.xp-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 14px;
+	border: 1px solid var(--ink);
+	font-size: 12px;
+}
+.xp-block {
+	margin: 0 var(--pad);
+	padding: 20px 0 24px;
+	border-top: 1px solid var(--rule);
+}
+.xp-block > header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 6px 16px;
+	margin-bottom: 12px;
+}
+.xp-block h2 {
+	font-size: 24px;
+}
+.xp-note {
+	color: var(--ink-3);
+	font-size: 12px;
+}
+.xp-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	padding: 0 16px;
+	border: 1px solid var(--ink);
+	background: transparent;
+	color: var(--ink);
+	font: inherit;
+	font-size: 11px;
+	letter-spacing: 0.14em;
+	text-decoration: none;
+	text-transform: uppercase;
+	cursor: pointer;
+}
+.xp-btn.solid {
+	background: var(--ink);
+	color: var(--paper);
+}
+.xp-btn:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.xp-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 20px;
+}
+.xp-card {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 20px;
+	border: 1px solid var(--ink);
+	background: var(--card);
+}
+.xp-card .top {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 11px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+.xp-card .track {
+	color: var(--accent-ink);
+	font-weight: 600;
+}
+.xp-card .when {
+	color: var(--ink-3);
+}
+.xp-card h3 {
+	font-size: 30px;
+	line-height: 1;
+}
+.xp-card h3 a {
+	color: inherit;
+	text-decoration: none;
+}
+.xp-card h3 a:hover {
+	text-decoration: underline;
+	text-decoration-color: var(--accent);
+	text-decoration-thickness: 3px;
+}
+.xp-card p {
+	margin: 0;
+}
+.xp-card .goal {
+	color: var(--ink-2);
+	font-size: 14px;
+	line-height: 1.45;
+}
+.xp-card .stats {
+	color: var(--ink-3);
+	font-size: 12px;
+}
+.xp-card .quote {
+	font-family: var(--font-hand);
+	font-size: 22px;
+	line-height: 1.15;
+}
+.xp-card footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: auto;
+	padding-top: 12px;
+	border-top: 1px solid var(--rule);
+	font-size: 12px;
+}
+.xp-card footer .priv {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--ink-3);
+}
+.xp-card footer a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	color: var(--accent-ink);
+	font-weight: 600;
+}
+.xp-card .xg {
+	overflow: hidden;
+}
+
+.xp-empty {
+	padding: 28px;
+	border: 1px dashed var(--ink);
+	text-align: center;
+}
+.xp-empty p {
+	margin: 0 0 14px;
+}
+
+.xp-past a {
+	display: grid;
+	grid-template-columns: 90px minmax(0, 1fr) minmax(0, 300px) 90px;
+	align-items: center;
+	gap: 8px 16px;
+	padding: 14px 0;
+	border-top: 1px solid var(--rule);
+	color: inherit;
+	font-size: 14px;
+	text-decoration: none;
+}
+.xp-past a:hover strong {
+	text-decoration: underline;
+}
+.xp-past .t {
+	color: var(--accent-ink);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+.xp-past .v {
+	font-size: 12px;
+	letter-spacing: 0.08em;
+	text-align: right;
+}
+@media (max-width: 640px) {
+	.xp-past a {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 2px 12px;
+	}
+	.xp-past .t {
+		order: 1;
+	}
+	.xp-past .v {
+		order: 2;
+	}
+	.xp-past .n,
+	.xp-past .o {
+		grid-column: 1 / -1;
+	}
+	.xp-past .n {
+		order: 3;
+	}
+	.xp-past .o {
+		order: 4;
+		color: var(--ink-3);
+		font-size: 13px;
+	}
+}
+
+/* ---------- forms (new expedition, weekly log) ---------- */
+.xp-form {
+	display: grid;
+	gap: 20px;
+	max-width: 720px;
+	padding: 0 var(--pad) 56px;
+}
+.xp-form label,
+.xp-form legend {
+	display: grid;
+	gap: 6px;
+	font-size: 11px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+.xp-form fieldset {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.xp-form input[type='text'],
+.xp-form input[type='date'],
+.xp-form input[type='number'],
+.xp-form select,
+.xp-form textarea {
+	width: 100%;
+	min-height: 44px;
+	padding: 10px 12px;
+	border: 1px solid var(--rule);
+	background: var(--card);
+	color: var(--ink);
+	font: inherit;
+	font-size: 16px;
+	letter-spacing: 0;
+	text-transform: none;
+}
+.xp-form textarea {
+	min-height: 96px;
+	resize: vertical;
+}
+.xp-tracks {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 10px;
+}
+.xp-tracks label {
+	display: block;
+	padding: 12px 14px;
+	border: 1px solid var(--rule);
+	background: var(--card);
+	letter-spacing: 0;
+	text-transform: none;
+	cursor: pointer;
+}
+.xp-tracks input {
+	margin-right: 8px;
+}
+.xp-tracks label:has(input:checked) {
+	border-color: var(--ink);
+	box-shadow: inset 0 0 0 1px var(--ink);
+}
+.xp-tracks b {
+	display: block;
+	font-family: var(--font-display);
+	font-size: 22px;
+	font-weight: 400;
+	letter-spacing: 0;
+	text-transform: uppercase;
+}
+.xp-tracks small {
+	color: var(--ink-3);
+	font-size: 12px;
+}
+.xp-rows {
+	display: grid;
+	gap: 8px;
+}
+.xp-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 90px 44px;
+	gap: 8px;
+}
+@media (max-width: 640px) {
+	.xp-row {
+		grid-template-columns: minmax(0, 1fr) 90px 44px;
+	}
+	.xp-row input:first-child {
+		grid-column: 1 / -1;
+	}
+}
+.xp-msg {
+	margin: 0;
+	padding: 10px 14px;
+	border: 1px dashed var(--accent-ink);
+	color: var(--accent-ink);
+}
+.xp-msg:empty {
+	display: none;
+}
+.xp-msg.ok {
+	border-style: solid;
+	color: var(--ink);
+}
+
+/* weekly log board */
+.wk {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 24px;
+	padding: 0 var(--pad) 56px;
+}
+.wk aside {
+	flex: 0 0 340px;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	align-self: flex-start;
+	padding: 20px;
+	border: 1px solid var(--ink);
+}
+.wk aside .lbl {
+	margin: 0;
+	font-size: 11px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+.wk .days {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 4px;
+	color: var(--ink-3);
+	font-size: 10px;
+	text-align: center;
+}
+.wk .days i {
+	display: block;
+	height: 28px;
+	background: var(--s0);
+}
+.wk .days i.on {
+	background: var(--s2);
+}
+.wk .nums {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+	padding-top: 12px;
+	border-top: 1px solid var(--rule);
+}
+.wk .nums b {
+	display: block;
+	font-family: var(--font-display);
+	font-size: 32px;
+	font-weight: 400;
+}
+.wk .nums span {
+	color: var(--ink-3);
+	font-size: 11px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+.wk .side-note {
+	margin: 0;
+	color: var(--ink-3);
+	font-size: 13px;
+	line-height: 1.45;
+}
+.wk .side-note strong {
+	color: var(--ink);
+}
+.wk-form {
+	flex: 999 1 560px;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+	align-content: start;
+}
+@media (max-width: 720px) {
+	.wk-form {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+.wk-form label,
+.wk-form .focus > p {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	font-size: 11px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+.wk-form textarea,
+.wk-form input[type='text'] {
+	padding: 10px 12px;
+	border: 1px solid var(--rule);
+	background: var(--card);
+	color: var(--ink);
+	font-family: var(--font-hand);
+	font-size: 22px;
+	letter-spacing: 0;
+	line-height: 1.3;
+	text-transform: none;
+}
+.wk-form textarea {
+	min-height: 120px;
+	resize: vertical;
+}
+.wk-form .focus {
+	grid-column: 1 / -1;
+	display: grid;
+	gap: 10px;
+	padding-top: 16px;
+	border-top: 2px solid var(--ink);
+}
+.wk-form .check {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 6px;
+	font-size: 13px;
+	letter-spacing: 0;
+	text-transform: none;
+}
+.wk-form .check input {
+	width: 20px;
+	height: 20px;
+}
+.xp-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+.xp-status {
+	color: var(--ink-3);
+	font-size: 13px;
+}
+
+/* expedition page */
+.xp-section {
+	padding: 24px var(--pad);
+	border-top: 1px solid var(--rule);
+}
+.xp-section h2 {
+	margin-bottom: 14px;
+	font-size: 28px;
+}
+.xp-routine {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.xp-routine li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 14px;
+	padding: 10px 0;
+	border-top: 1px solid var(--rule);
+}
+.xp-routine li span:first-child {
+	min-width: 140px;
+	color: var(--ink-3);
+	font-size: 12px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+.xp-logs details {
+	border-top: 1px solid var(--rule);
+}
+.xp-logs summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px 14px;
+	min-height: 44px;
+	cursor: pointer;
+	font-weight: 600;
+}
+.xp-logs summary small {
+	color: var(--ink-3);
+	font-weight: 400;
+}
+.xp-log {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+	gap: 14px 24px;
+	padding: 6px 0 18px;
+}
+.xp-log h4 {
+	margin: 0 0 4px;
+	font-family: var(--font-body);
+	font-size: 11px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+.xp-log p {
+	margin: 0;
+	font-family: var(--font-hand);
+	font-size: 22px;
+	line-height: 1.25;
+	white-space: pre-wrap;
+}
+.xp-log .meta {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 18px;
+	font-family: var(--font-body);
+	font-size: 13px;
+}
+.xp-log .meta label {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+}
+.metric {
+	display: block;
+	width: 100%;
+	max-width: 640px;
+	height: auto;
+}
+.xp-publish {
+	display: grid;
+	gap: 12px;
+	max-width: 560px;
+}
+.xp-publish textarea {
+	width: 100%;
+	min-height: 140px;
+	padding: 10px 12px;
+	border: 1px solid var(--rule);
+	background: var(--card);
+	color: var(--ink);
+	font: inherit;
+	font-size: 16px;
+}
+.xp-prose {
+	max-width: 68ch;
+	line-height: 1.65;
+	white-space: pre-wrap;
+}

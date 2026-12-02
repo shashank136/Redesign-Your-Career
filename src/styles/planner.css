@@ -236,6 +236,59 @@
 	display: none;
 }
 
+/* ---------- signed-in planner: expedition tags, suggestions, log a session ---------- */
+.pl-tag {
+	max-width: 11ch;
+	overflow: hidden;
+	color: var(--accent-ink);
+	font-size: 11px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.pl-blk .pl-tag {
+	padding-top: 4px;
+}
+.pl-sug {
+	border-bottom: 1px solid var(--rule);
+}
+.pl-sug[hidden] {
+	display: none;
+}
+.pl-sug h2 {
+	padding: 12px 14px;
+}
+.pl-sg {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	min-height: 44px;
+	padding: 8px 14px;
+	border: 0;
+	border-top: 1px solid var(--rule);
+	background: none;
+	text-align: left;
+}
+.pl-sg:hover {
+	background: var(--paper);
+}
+.pl-dlg label {
+	display: grid;
+	gap: 4px;
+	margin-bottom: 10px;
+}
+.pl-dlg input[type='number'],
+.pl-dlg input[type='date'],
+.pl-dlg select {
+	min-height: 44px;
+	padding: 6px 10px;
+	border: 1px solid var(--rule);
+	background: var(--panel, #f3f1ec);
+	font-size: 16px;
+}
+
 /* ---------- views ---------- */
 .pl-view {
 	padding: 24px var(--pad) 40px;

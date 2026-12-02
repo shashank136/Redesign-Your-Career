@@ -11,7 +11,7 @@ export default defineConfig({
 	// Pages stay prerendered; only src/pages/api/* runs on the Worker (prerender = false).
 	adapter: cloudflare(),
 	session: false, // no sessions: keeps the adapter from adding a KV binding
-	integrations: [mdx(), sitemap({ filter: (page) => !page.endsWith('/now/') })],
+	integrations: [mdx(), sitemap({ filter: (page) => !page.endsWith('/now/'), customPages: ['https://themindtrail.com/expeditions/'] })],
 	fonts: [
 		{
 			provider: fontProviders.google(),

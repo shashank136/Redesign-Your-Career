@@ -1,0 +1,13 @@
+---
+// Keeps the browser's local calendar date in a cookie so server-rendered /me pages know "today" in the owner's own time
+// zone (the server only trusts it when it is within a day of UTC).
+---
+
+<script is:inline>
+	(function () {
+		var d = new Date();
+		var p = function (n) { return String(n).padStart(2, '0'); };
+		var day = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+		document.cookie = 'mt_today=' + day + '; path=/; max-age=172800; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+	})();
+</script>

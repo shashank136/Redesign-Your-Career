@@ -1,0 +1,99 @@
+---
+import { env } from 'cloudflare:workers';
+import ExpGrid from '../../components/expeditions/ExpGrid.astro';
+import Legend from '../../components/expeditions/Legend.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { metricSvg } from '../../lib/chart';
+import { publicStory } from '../../lib/expeditions';
+import { duration, monthDay, TRACK_LABEL, withWeekday } from '../../lib/format';
+import { expeditionColumns } from '../../lib/grid';
+import '../../styles/expeditions.css';
+
+export const prerender = false;
+
+// Public story of a published, finished expedition. Anything else is a 404, whatever the slug.
+const today = new Date().toISOString().slice(0, 10);
+const story = await publicStory(env.DB, Astro.params.slug ?? '', today);
+// Astro cannot rewrite a request-time route to the static 404 page, so an unknown or unpublished slug gets a plain
+// "not found" page with a real 404 status.
+if (!story) Astro.response.status = 404;
+Astro.response.headers.set('cache-control', story ? 'public, max-age=300' : 'public, max-age=60');
+
+const chart = story?.metric
+	? metricSvg({ ...story.metric, weeks: Math.max(1, ...story.weeks.map((w) => w.week)), points: story.weeks.filter((w) => w.metricValue !== null).map((w) => ({ week: w.week, value: w.metricValue as number })) })
+	: '';
+const months = story ? `${story.months} ${story.months === 1 ? 'month' : 'months'}` : '';
+---
+
+{
+	!story ? (
+		<BaseLayout title="Not found · The Mindtrail" description="This expedition is not published." noindex>
+			<div class="xp">
+				<section class="xp-hero section">
+					<div>
+						<p class="label"><a href="/expeditions/">← Expeditions</a></p>
+						<h1>Not <em>published</em></h1>
+						<p>There is no shared story at this address. Expeditions stay private until they end, and then I decide whether to publish them.</p>
+					</div>
+				</section>
+			</div>
+		</BaseLayout>
+	) : (
+<BaseLayout title={`${story.title} · Expeditions · The Mindtrail`} description={story.goal || `The full story of an expedition: ${story.title}.`} type="article" publishedTime={story.publishedAt ?? undefined}>
+	<article class="xp">
+		<section class="xp-hero section">
+			<div>
+				<p class="label"><a href="/expeditions/">← Expeditions</a> · {TRACK_LABEL[story.track]} · {months}</p>
+				<h1>{story.title}</h1>
+				{story.goal && <p>{story.goal}</p>}
+				<p class="xp-note">{monthDay(story.startDate)} – {monthDay(story.endDate)}, {story.endDate.slice(0, 4)}</p>
+			</div>
+		</section>
+
+		{
+			story.routine.length > 0 && (
+				<section class="xp-section">
+					<h2>Routine</h2>
+					<ul class="xp-routine">
+						{story.routine.map((r) => <li><span>{r.when || 'Any day'}</span><span>{r.what} · {duration(r.minutes)}</span></li>)}
+					</ul>
+				</section>
+			)
+		}
+
+		<section class="xp-section">
+			<h2>Days with a session</h2>
+			<ExpGrid kind="expedition" label={`${story.title}: days with a session`} columns={expeditionColumns(story.startDate, story.endDate, new Set(story.days), today)} />
+			<Legend kind="expedition" />
+		</section>
+
+		{chart && story.metric && <section class="xp-section"><h2>{story.metric.name}</h2><Fragment set:html={chart} /></section>}
+
+		<section class="xp-section xp-logs">
+			<h2>Week by week</h2>
+			{story.weeks.length === 0 && <p class="xp-note">No weekly logs are shared for this one.</p>}
+			{
+				story.weeks.map((w) => (
+					<details>
+						<summary><span>Week {w.week} <small>· {withWeekday(w.weekStart)}</small></span><small>{w.lesson}</small></summary>
+						<div class="xp-log">
+							{w.did && <div><h4>What I did</h4><p>{w.did}</p></div>}
+							{w.slipped && <div><h4>Where I slipped</h4><p>{w.slipped}</p></div>}
+							{w.worked && <div><h4>What worked</h4><p>{w.worked}</p></div>}
+							{w.lesson && <div><h4>The one lesson</h4><p>{w.lesson}</p></div>}
+							{w.nextFocus.length > 0 && <div><h4>Next week's focus</h4><p>{w.nextFocus.join('\n')}</p></div>}
+						</div>
+					</details>
+				))
+			}
+		</section>
+
+		{story.review && <section class="xp-section"><h2>Final review</h2><p class="xp-prose">{story.review}</p></section>}
+	</article>
+
+	<script>
+		import '../../scripts/expeditions/grid-scroll';
+	</script>
+</BaseLayout>
+	)
+}

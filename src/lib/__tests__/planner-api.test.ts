@@ -22,6 +22,12 @@ describe('save and read a day', () => {
 		await applySync(db, 'u1', '2026-12-01', { tasks: [task], blocks: [block] });
 		expect(await readDay(db, 'u1', '2026-12-01')).toEqual({ tasks: [task], blocks: [block] });
 	});
+	it('keeps the expedition tag on a block', async () => {
+		const block = B('b', { expeditionId: 'exp-1', done: true });
+		await applySync(db, 'u1', '2026-12-01', { tasks: [], blocks: [block] });
+		expect((await readDay(db, 'u1', '2026-12-01')).blocks[0]).toEqual(block);
+		expect('error' in parseSyncBody({ day: '2026-12-01', tasks: [], blocks: [B('b', { expeditionId: '' })] }, 10_000)).toBe(true);
+	});
 	it('keeps days apart and every day is kept', async () => {
 		await applySync(db, 'u1', '2026-12-01', { tasks: [T('a')], blocks: [] });
 		await applySync(db, 'u1', '2026-12-02', { tasks: [T('b')], blocks: [] });

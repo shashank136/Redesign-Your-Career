@@ -46,6 +46,38 @@ The same planner screen as `/planner/`, with the plan stored on the server inste
 - **Production**: apply `0003` only after the owner confirms (`npx wrangler d1 migrations apply mindtrail-planner --remote`,
   or run the file's SQL in the D1 console). It only adds tables.
 
+## Phase 3: Expeditions
+
+Up to three hobbies at a time, each in one track (Body, Brain, Build) for 1 to 12 months. Habits are not checked in
+separately: **a session is a time block tagged with the expedition and ticked done** in the signed-in planner.
+
+- **Tables** (`migrations/0004_expeditions.sql`): `expeditions` and `weekly_logs`; blocks already have `expedition_id`.
+  Rules live in `src/lib/expedition-logic.ts` (pure, tested): end date = start + N calendar months - 1 day (a start on
+  the 31st clamps to the month's last day), weeks run Monday to Sunday with week 1 the week holding the start date,
+  status is worked out from today (nothing runs at midnight), at most three running, publishing only after the end.
+- **Today** is the owner's local date. The browser keeps it in the `mt_today` cookie (`MeToday.astro`); the server uses it
+  only when within a day of UTC, and otherwise UTC. Public pages use UTC.
+- **Owner pages** (server-rendered, behind sign-in): `/me/expeditions/` (the wall: year grid, running cards, finished
+  list), `/me/expeditions/new`, `/me/expeditions/<slug>/` (routine, grid, measure chart, weekly logs newest first,
+  review, publish / unpublish, hide a week) and `/me/expeditions/<slug>/week/<n>` (the weekly log: left panel from time
+  blocks, four guided boxes, up to three next-week focus lines, drafts autosave).
+- **Planner** (`/me/planner/`): each block has a small `#` button that cycles none -> each running expedition, with the
+  expedition shown as a label; today's planner has a "Suggested" list from each running expedition's routine (one tap
+  places it at the next free time); "Log a session" adds a done block on today or an earlier day.
+- **Public** (no sign-in; Access does not cover these): `/expeditions/` (combined year grid showing activity only, running
+  expeditions as a bare count, published ones as cards) and `/expeditions/<slug>/` (the published story; 404 for anything
+  not published). Public API: `GET /api/public/activity?year=`, `GET /api/public/expeditions`,
+  `GET /api/public/expeditions/<slug>`. Only published, finished expeditions are returned, with weeks that are saved and
+  not hidden; the "why" field is never public. The home page strip is filled by the browser from these endpoints, and
+  `/rss.xml` is now rendered on request so it can list published expeditions.
+- **Worker-first paths** (`wrangler.jsonc`): `/api/*`, `/me/*`, `/expeditions`, `/expeditions/*` and `/rss.xml` run on the
+  Worker; everything else is still static.
+- **Local demo data**: `node scripts/seed-expeditions-local.mjs` (and `scripts/seed-local.mjs` for planner days). Both
+  refuse any address but localhost. Never run against production.
+- **Production**: apply `0004` only after the owner confirms. It only adds tables and indexes.
+- **Before this goes live, delete the old Access application "Mindtrail planner sync"**: it covers `themindtrail.com/api/*`
+  and would put the public API behind a login. (The private-area application covers only `/me/*` and `/api/me/*`.)
+
 ## Dashboard setup (one time; already done for themindtrail.com)
 
 Team domain: `https://jolly-voice-cb8b.cloudflareaccess.com`.

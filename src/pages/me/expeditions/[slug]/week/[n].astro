@@ -1,0 +1,91 @@
+---
+import { env } from 'cloudflare:workers';
+import MeToday from '../../../../../components/MeToday.astro';
+import BaseLayout from '../../../../../layouts/BaseLayout.astro';
+import { loadWeek } from '../../../../../lib/expedition-view';
+import { duration, monthDay, TRACK_LABEL, withWeekday } from '../../../../../lib/format';
+import { todayFor } from '../../../../../lib/today';
+import '../../../../../styles/expeditions.css';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return new Response('Sign-in required.', { status: 401, headers: { 'cache-control': 'no-store' } });
+Astro.response.headers.set('cache-control', 'private, no-store');
+
+const today = todayFor(Astro.request);
+const page = await loadWeek(env.DB, user.id, Astro.params.slug ?? '', Number(Astro.params.n), today);
+if (!page) return new Response('Not found.', { status: 404, headers: { 'cache-control': 'no-store' } });
+const { exp, week, summary, log, lastFocus } = page;
+const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const focus = [0, 1, 2].map((i) => log?.nextFocus[i] ?? '');
+const prev = week > 1 ? week - 1 : null;
+const next = week < page.weeks ? week + 1 : null;
+const base = `/me/expeditions/${exp.slug}`;
+---
+
+<BaseLayout title={`Week ${week} log · ${exp.title}`} description="Weekly log." noindex>
+	<MeToday />
+	<div class="xp" data-slug={exp.slug} data-week={week} data-status={log?.status ?? 'new'}>
+		<section class="xp-hero section">
+			<div>
+				<p class="label"><a href={`${base}/`}>← {exp.title} · {TRACK_LABEL[exp.track]}</a></p>
+				<h1>Week {week} <em>log</em></h1>
+				<p class="xp-note">{withWeekday(page.monday)} – {withWeekday(page.sunday)} · private until the expedition ends on {monthDay(exp.endDate)}</p>
+				<p class="xp-note">
+					{prev && <a href={`${base}/week/${prev}`}>← Week {prev}</a>}
+					{prev && next && ' · '}
+					{next && <a href={`${base}/week/${next}`}>Week {next} →</a>}
+				</p>
+			</div>
+			<div class="xp-actions">
+				<button class="xp-btn" type="button" id="wk-draft">Save draft</button>
+				<button class="xp-btn solid" type="button" id="wk-save">Save week</button>
+			</div>
+		</section>
+
+		<div class="wk">
+			<aside>
+				<p class="lbl">From your time blocks</p>
+				<div class="days" aria-label="Days with a session this week">
+					{letters.map((l) => <span>{l}</span>)}
+					{summary.days.map((d, i) => <i class:list={{ on: d }} role="img" aria-label={`${letters[i]}: ${d ? 'did a session' : 'no session'}`}></i>)}
+				</div>
+				<div class="nums">
+					<div><b>{summary.sessionsDone} / {summary.sessionsPlanned}</b><span>Sessions done</span></div>
+					<div><b>{duration(summary.minutes)}</b><span>Time spent</span></div>
+				</div>
+				{
+					exp.metric && (
+						<label class="lbl" style="display:grid;gap:6px">
+							{exp.metric.name} this week{exp.metric.unit ? ` (${exp.metric.unit})` : ''}
+							<input type="number" step="any" id="wk-metric" value={log?.metricValue ?? ''} style="min-height:44px;padding:8px 10px;border:1px solid var(--rule);background:var(--card);font:inherit;font-size:20px" />
+						</label>
+					)
+				}
+				{lastFocus.length > 0 && <p class="side-note">Last week's focus: <strong>{lastFocus.join(' · ')}</strong></p>}
+				<p class="side-note">Missed days are fine. Life happens.</p>
+			</aside>
+
+			<form class="wk-form" id="wk-form" novalidate>
+				<label>What I did<textarea name="did" maxlength="8000" rows="5">{log?.did ?? ''}</textarea></label>
+				<label>Where I slipped<textarea name="slipped" maxlength="8000" rows="5">{log?.slipped ?? ''}</textarea></label>
+				<label>What worked<textarea name="worked" maxlength="8000" rows="5">{log?.worked ?? ''}</textarea></label>
+				<label>The one lesson<textarea name="lesson" maxlength="300" rows="5">{log?.lesson ?? ''}</textarea></label>
+				<div class="focus">
+					<p>Next week's focus · weaknesses only (up to 3)</p>
+					{focus.map((f, i) => <input type="text" name="focus" maxlength="160" aria-label={`Focus ${i + 1}`} placeholder={i === 2 ? 'Optional third focus' : ''} value={f} />)}
+					<label class="check"><input type="checkbox" name="hidden" checked={log?.hidden ?? false} /> Hide this week if I publish the expedition later</label>
+				</div>
+				<div class="xp-actions" style="grid-column:1/-1">
+					<span class="xp-status" id="wk-status" role="status">{log ? (log.status === 'saved' ? 'Saved' : 'Draft saved') : 'Not saved yet'}</span>
+				</div>
+				<p class="xp-msg" id="wk-msg" role="alert" style="grid-column:1/-1"></p>
+			</form>
+		</div>
+	</div>
+
+	<script>
+		import '../../../../../scripts/expeditions/week';
+	</script>
+</BaseLayout>

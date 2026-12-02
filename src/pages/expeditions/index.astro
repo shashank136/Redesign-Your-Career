@@ -1,0 +1,79 @@
+---
+import { env } from 'cloudflare:workers';
+import ExpGrid from '../../components/expeditions/ExpGrid.astro';
+import Legend from '../../components/expeditions/Legend.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { activity, publicCards, runningCount } from '../../lib/expeditions';
+import { plural } from '../../lib/expedition-logic';
+import { activeDays, columnOf, expeditionColumns, quarterStarts, yearColumns } from '../../lib/grid';
+import { TRACK_LABEL } from '../../lib/format';
+import '../../styles/expeditions.css';
+
+export const prerender = false;
+
+// Public: nothing private is read here. Running expeditions are only a number; published ones come from the
+// published/ended filter in publicCards().
+const today = new Date().toISOString().slice(0, 10);
+const year = Number(today.slice(0, 4));
+const [rows, cards, running] = await Promise.all([activity(env.DB, `${year}-01-01`, `${year}-12-31`), publicCards(env.DB, today), runningCount(env.DB, today)]);
+const counts = new Map(rows.map((r) => [r.date, r.count]));
+const columns = yearColumns(year, counts, today);
+Astro.response.headers.set('cache-control', 'public, max-age=300');
+---
+
+<BaseLayout title="Expeditions · The Mindtrail" description="Up to three things at a time, a few months each: one for my body, one for my brain, one to build. Every day I showed up, and the stories of the ones that are finished.">
+	<div class="xp">
+		<section class="xp-hero section">
+			<div>
+				<p class="label">Commitments · {year}</p>
+				<h1>Up to three things.<br /><em>A few months</em> each.</h1>
+				<p>One for my body, one for my brain, one to build. I log every week. Each one stays private until it ends; then I decide whether to share it.</p>
+			</div>
+		</section>
+
+		<section class="xp-block">
+			<header>
+				<h2>Every day I showed up</h2>
+				<span class="xp-note">{plural(activeDays(counts), 'active day')} this year · activity only, no names</span>
+			</header>
+			<ExpGrid columns={columns} kind="year" label={`Activity in ${year}, one square per day`} scrollTo={columnOf(columns, today)} quarters={quarterStarts(columns)} />
+			<Legend kind="year" />
+		</section>
+
+		<section class="xp-block">
+			<header><h2>In progress</h2></header>
+			<p>
+				{running === 0 ? 'Nothing running right now.' : `${plural(running, 'expedition')} in progress.`}{' '}
+				Each one is private until it ends.
+			</p>
+		</section>
+
+		<section class="xp-block">
+			<header><h2>Finished and shared</h2></header>
+			{
+				cards.length === 0 ? (
+					<p>Nothing shared yet. The first story appears here when an expedition ends and I decide to publish it.</p>
+				) : (
+					<div class="xp-cards">
+						{cards.map((c) => (
+							<article class="xp-card">
+								<div class="top">
+									<span class="track">{TRACK_LABEL[c.track]}</span>
+									<span class="when">{c.months} {c.months === 1 ? 'month' : 'months'}</span>
+								</div>
+								<h3><a href={`/expeditions/${c.slug}/`}>{c.title}</a></h3>
+								<ExpGrid small kind="expedition" label={`${c.title}: days with a session`} columns={expeditionColumns(c.startDate, c.endDate, new Set(c.days), today)} />
+								{c.finalLesson && <p class="quote">“{c.finalLesson}”</p>}
+								<footer><a href={`/expeditions/${c.slug}/`}>Read the story →</a></footer>
+							</article>
+						))}
+					</div>
+				)
+			}
+		</section>
+	</div>
+
+	<script>
+		import '../../scripts/expeditions/grid-scroll';
+	</script>
+</BaseLayout>

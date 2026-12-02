@@ -1,0 +1,26 @@
+---
+interface Props {
+	kind: 'year' | 'expedition';
+}
+const { kind } = Astro.props;
+---
+
+<p class="xg-legend">
+	{
+		kind === 'year' ? (
+			<>
+				<span>Hobbies done that day</span>
+				<span class="sq s0" aria-hidden="true" />0
+				<span class="sq s1" aria-hidden="true" />1
+				<span class="sq s2" aria-hidden="true" />2
+				<span class="sq s3" aria-hidden="true" />3
+			</>
+		) : (
+			<>
+				<span class="sq s2" aria-hidden="true" />Did a session
+				<span class="sq s0" aria-hidden="true" />No session
+				<span class="sq fut" aria-hidden="true" />Still to come
+			</>
+		)
+	}
+</p>

@@ -1,4 +1,5 @@
 import type { Block, PlannerState } from './types';
+import { activeOn, sessionBlockLength, type ExpeditionInfo } from './expeditions';
 import {
 	DAY_END,
 	DAY_MINUTES,
@@ -19,7 +20,8 @@ import { $, esc, keepFocus, toast } from './ui';
 
 const SLOTS = DAY_MINUTES / SLOT; // 30
 
-export function initDay(store: Store): { refreshNow: () => void } {
+export function initDay(store: Store, opts: { expeditions?: ExpeditionInfo[] } = {}): { refreshNow: () => void } {
+	const exps = opts.expeditions ?? [];
 	const root = $('#v-timeblock');
 	const grid = $('#pl-grid');
 	const queue = $('#pl-queue');
@@ -62,14 +64,58 @@ export function initDay(store: Store): { refreshNow: () => void } {
 	const blockHtml = (s: PlannerState, b: Block, lane: { col: number; cols: number }): string => {
 		const task = b.taskId ? s.tasks.find((t) => t.id === b.taskId) : undefined;
 		const text = esc(task?.text ?? b.text);
+		// expedition tag (signed-in planner): a small label, and a button that cycles none -> each expedition -> none
+		const tagged = exps.find((e) => e.id === b.expeditionId);
+		const canTag = !!tagged || activeOn(exps, s.day).length > 0;
+		const tag = tagged ? `<span class="pl-tag" title="Expedition: ${esc(tagged.title)}">#${esc(tagged.title)}</span>` : '';
+		const tagBtn = canTag ? `<button type="button" data-tag="${b.id}" data-fk="blk:${b.id}:tag" aria-label="${tagged ? `Expedition ${esc(tagged.title)}; change` : 'Tag with an expedition'}: ${text}">#</button>` : '';
 		const done = task ? task.done : !!b.done;
 		const w = `(100% - 12px) / ${lane.cols}`;
 		return `<div class="pl-blk${done ? ' done' : ''}" draggable="true" tabindex="0" role="group" data-bid="${b.id}" data-fk="blk:${b.id}"
  aria-label="${text}, ${fmt(b.startMin)} to ${fmt(b.startMin + b.durMin)}. Arrow up and down move it, Shift plus arrow resizes."
  style="top:calc(${top(b.startMin)} + 1px);height:calc(var(--slot) * ${b.durMin / SLOT} - 2px);left:calc(6px + ${w} * ${lane.col});width:calc(${w} - 2px)">
- <span class="pl-grip" aria-hidden="true">≡</span><span class="pl-hand">${text}</span><span class="pl-tm">${fmt(b.startMin)}–${fmt(b.startMin + b.durMin)}</span>
- <span class="pl-ctl"><button type="button" data-ok="${b.id}" data-fk="blk:${b.id}:ok" aria-pressed="${done}" aria-label="${done ? 'Mark not done' : 'Mark done'}: ${text}">✓</button><button type="button" data-sh="${b.id}" data-fk="blk:${b.id}:sh" aria-label="Shorter by 30 minutes: ${text}">−</button><button type="button" data-lo="${b.id}" data-fk="blk:${b.id}:lo" aria-label="Longer by 30 minutes: ${text}">+</button><button type="button" data-rm="${b.id}" aria-label="Remove block: ${text}">×</button></span></div>`;
+ <span class="pl-grip" aria-hidden="true">≡</span><span class="pl-hand">${text}</span><span class="pl-tm">${fmt(b.startMin)}–${fmt(b.startMin + b.durMin)}</span>${tag}
+ <span class="pl-ctl">${tagBtn}<button type="button" data-ok="${b.id}" data-fk="blk:${b.id}:ok" aria-pressed="${done}" aria-label="${done ? 'Mark not done' : 'Mark done'}: ${text}">✓</button><button type="button" data-sh="${b.id}" data-fk="blk:${b.id}:sh" aria-label="Shorter by 30 minutes: ${text}">−</button><button type="button" data-lo="${b.id}" data-fk="blk:${b.id}:lo" aria-label="Longer by 30 minutes: ${text}">+</button><button type="button" data-rm="${b.id}" aria-label="Remove block: ${text}">×</button></span></div>`;
 	};
+
+	// Routine suggestions (signed-in planner, today only): one tap puts the session at the next free time.
+	const sug = document.querySelector<HTMLElement>('#pl-sug');
+	const sugList = document.querySelector<HTMLElement>('#pl-sug-list');
+	const todayRows = (s: PlannerState) =>
+		s.day !== localDay(new Date())
+			? []
+			: activeOn(exps, s.day).flatMap((e) =>
+					e.routine
+						.map((r, i) => ({ e, r, i }))
+						.filter(({ e: x, r }) => !s.blocks.some((b) => b.expeditionId === x.id && b.text === r.what)),
+				);
+	const renderSuggestions = (s: PlannerState) => {
+		if (!sug || !sugList) return;
+		const rows = todayRows(s);
+		sug.hidden = rows.length === 0;
+		sugList.innerHTML = rows
+			.map(({ e, r, i }) => `<button type="button" class="pl-sg" data-sug="${e.id}:${i}" data-fk="sug:${e.id}:${i}"><span class="pl-tag">#${esc(e.title)}</span> ${esc(r.what)} <span class="pl-est">${estLabel(r.minutes)}</span></button>`)
+			.join('');
+	};
+	const placeSuggestion = (key: string) => {
+		const [id = '', idx = '0'] = key.split(':');
+		const row = exps.find((e) => e.id === id)?.routine[Number(idx)];
+		if (!row) return;
+		const s = store.get();
+		const dur = sessionBlockLength(row.minutes);
+		const startMin = findFreeStart(s.blocks, Math.max(DAY_START, Math.ceil(minutesNow(new Date()) / SLOT) * SLOT), dur);
+		store.update((d) => {
+			d.blocks.push({ id: uid(), text: row.what, expeditionId: id, startMin, durMin: dur, updatedAt: Date.now() });
+		});
+		toast(`Added at ${fmt(startMin)}. Tick it when you've done it.`);
+	};
+	const cycleTag = (blockId: string) =>
+		edit(blockId, (b, d) => {
+			const list = activeOn(exps, d.day);
+			const next = list[list.findIndex((e) => e.id === b.expeditionId) + 1];
+			if (next) b.expeditionId = next.id;
+			else delete b.expeditionId;
+		});
 
 	const render = (s: PlannerState) =>
 		keepFocus(() => {
@@ -95,6 +141,7 @@ export function initDay(store: Store): { refreshNow: () => void } {
 			);
 			const planned = s.blocks.reduce((a, b) => a + b.durMin, 0);
 			$('#pl-sum').textContent = `Planned ${estLabel(planned) || '0m'} of ${DAY_MINUTES / 60}h · ${estLabel(Math.max(0, DAY_MINUTES - planned)) || '0m'} still open`;
+			renderSuggestions(s);
 			$<HTMLInputElement>('#pl-buffer').checked = s.prefs.buffer;
 			$('#pl-dayTitle').textContent = parseDay(s.day).toLocaleDateString(undefined, { weekday: 'long' });
 			refreshNow();
@@ -189,6 +236,10 @@ export function initDay(store: Store): { refreshNow: () => void } {
 	// ----- clicks
 	root.addEventListener('click', (e) => {
 		const t = e.target as HTMLElement;
+		const suggest = t.closest<HTMLElement>('[data-sug]');
+		if (suggest?.dataset.sug) return placeSuggestion(suggest.dataset.sug);
+		const tagBtn = t.closest<HTMLElement>('[data-tag]');
+		if (tagBtn?.dataset.tag) return cycleTag(tagBtn.dataset.tag);
 		const pick = t.closest<HTMLElement>('[data-pick]');
 		if (pick?.dataset.pick) {
 			selected = selected === pick.dataset.pick ? null : pick.dataset.pick;

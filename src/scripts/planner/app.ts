@@ -2,17 +2,18 @@
 // matrix, time-block day, print, handwriting font and ink. Where the plan is stored is up to the store passed in.
 import { HAND_FONTS, INKS, type Ink, type PlannerState } from './types';
 import type { Store } from './store';
+import type { ExpeditionInfo } from './expeditions';
 import { initMatrix } from './matrix';
 import { initDay } from './day';
 import { initPrint } from './print';
 import { initRouter } from './router';
 import { $, initToast } from './ui';
 
-export function startPlanner(store: Store): void {
+export function startPlanner(store: Store, opts: { expeditions?: ExpeditionInfo[] } = {}): void {
 	const planner = $('#planner');
 	initToast();
 	initMatrix(store);
-	const day = initDay(store);
+	const day = initDay(store, opts);
 	initPrint();
 
 	// ----- preferences: handwriting font and ink colour

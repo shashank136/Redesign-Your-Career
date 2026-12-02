@@ -4,6 +4,10 @@ import PlannerApp from '../../../components/PlannerApp.astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { HAND_FONTS } from '../../../scripts/planner/types';
 import '../../../styles/planner.css';
+import { env } from 'cloudflare:workers';
+import { listExpeditions } from '../../../lib/expeditions';
+import { todayFor } from '../../../lib/today';
+import MeToday from '../../../components/MeToday.astro';
 
 export const prerender = false;
 
@@ -11,6 +15,12 @@ export const prerender = false;
 const user = Astro.locals.user;
 if (!user) return new Response('Sign-in required.', { status: 401, headers: { 'cache-control': 'no-store' } });
 Astro.response.headers.set('cache-control', 'private, no-store');
+
+// What the planner needs to tag blocks, suggest the routine and log sessions.
+const expeditions = (await listExpeditions(env.DB, user.id, todayFor(Astro.request))).map((e) => ({
+	id: e.id, title: e.title, track: e.track, start: e.startDate, end: e.endDate, routine: e.routine,
+}));
+const expeditionsJson = JSON.stringify(expeditions).replace(/</g, '\\u003c');
 ---
 
 <BaseLayout title="Planner · Private" description="Signed-in planner." noindex>
@@ -18,7 +28,9 @@ Astro.response.headers.set('cache-control', 'private, no-store');
 		{HAND_FONTS.map((f) => <Font cssVariable={f.cssVar} />)}
 	</Fragment>
 
+	<MeToday />
 	<span id="pl-user" data-id={user.id} hidden></span>
+	<script type="application/json" id="pl-expeditions" set:html={expeditionsJson} />
 	<PlannerApp mode="me" />
 
 	<script>
