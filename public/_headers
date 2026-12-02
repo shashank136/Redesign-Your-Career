@@ -1,0 +1,5 @@
+# Headers for static files (pages the Worker serves on request get the same from src/middleware.ts).
+# The rest of the policy is in each page's <meta> tag (astro.config.mjs); frame-ancestors only works as a header.
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
