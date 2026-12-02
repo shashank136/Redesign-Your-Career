@@ -11,6 +11,23 @@ export default defineConfig({
 	// Pages stay prerendered; only src/pages/api/* runs on the Worker (prerender = false).
 	adapter: cloudflare(),
 	session: false, // no sessions: keeps the adapter from adding a KV binding
+	security: {
+		// Astro hashes its own inline scripts and styles into a <meta> policy on every page; these directives lock down the rest.
+		// Fonts are downloaded at build time and served from this site, so nothing third-party is allowed.
+		csp: {
+			directives: [
+				"default-src 'self'",
+				"img-src 'self' data:",
+				"font-src 'self'",
+				"connect-src 'self'",
+				"object-src 'none'",
+				"base-uri 'self'",
+				"form-action 'self'",
+			],
+			// style="..." attributes (object-position on cards, planner block positions) can't run script; 'self' keeps the rest of style-src tight.
+			styleDirective: { resources: ["'self'", { resource: "'unsafe-inline'", kind: 'attribute' }] },
+		},
+	},
 	integrations: [mdx(), sitemap({ filter: (page) => !page.endsWith('/now/'), customPages: ['https://themindtrail.com/expeditions/'] })],
 	fonts: [
 		{
