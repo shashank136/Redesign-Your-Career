@@ -59,7 +59,7 @@ const base = `/me/expeditions/${exp.slug}`;
 					exp.metric && (
 						<label class="lbl" style="display:grid;gap:6px">
 							{exp.metric.name} this week{exp.metric.unit ? ` (${exp.metric.unit})` : ''}
-							<input type="number" step="any" id="wk-metric" value={log?.metricValue ?? ''} style="min-height:44px;padding:8px 10px;border:1px solid var(--rule);background:var(--card);font:inherit;font-size:20px" />
+							<input type="number" step="any" id="wk-metric" value={log?.metricValue ?? ''} style="min-height:44px;padding:8px 10px;border:2px solid var(--ink);background:var(--card);font:inherit;font-size:20px" />
 						</label>
 					)
 				}

@@ -13,7 +13,10 @@ interface Props {
 	noindex?: boolean;
 	ogImage?: string;
 	image?: ImageMetadata;
+	/** The yellow "Get the next issue" block above the footer (not shown under /me). */
+	backCover?: boolean;
 }
+const { backCover = true } = Astro.props;
 const inMe = /^\/me(\/|$)/.test(Astro.url.pathname);
 ---
 
@@ -29,7 +32,7 @@ const inMe = /^\/me(\/|$)/.test(Astro.url.pathname);
 			<main>
 				<slot />
 			</main>
-			{!inMe && <BackCover />}
+			{!inMe && backCover && <BackCover />}
 			<Footer />
 		</div>
 	</body>

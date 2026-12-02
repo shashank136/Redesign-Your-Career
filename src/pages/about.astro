@@ -1,78 +1,173 @@
 ---
 import { Image } from 'astro:assets';
-import SectionLabel from '../components/SectionLabel.astro';
 import { SITE_TITLE } from '../consts';
 import aboutPhoto from '../assets/about-astronaut-office.jpg';
+import Folio from '../components/Folio.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
 <BaseLayout title={`About · ${SITE_TITLE}`} description="About The Mindtrail and the engineer behind it.">
-	<section class="head section">
-		<SectionLabel num="02" text="About" />
-		<h1>More than<br />code</h1>
-	</section>
-	<section class="body">
-		<figure class="photo">
-			<Image
-				src={aboutPhoto}
-				alt="An astronaut working on a laptop at a desk in an office overlooking city lights at dusk"
-				width={1200}
-				height={896}
-				loading="lazy"
-			/>
-		</figure>
-		<!-- DRAFT COPY: the owner should edit this text before relying on it. -->
-		<div class="prose">
-			<p>
-				I'm Shashank, a software engineer. I've spent the last six years building software in India
-				and the US, and somewhere along the way I noticed that the engineers who grow fastest aren't
-				the ones with the most years — they're the ones who start working like seniors before anyone
-				gives them the title.
+	<div class="wrap">
+		<section class="head" aria-labelledby="about-title">
+			<Folio dept="editor" label={"Editor's letter"} />
+			<div class="cols">
+				<div>
+					<h1 id="about-title" class="title">Notes, not lectures</h1>
+					<!-- DRAFT COPY: the owner should edit this text before relying on it. -->
+					<div class="letter">
+						<p>
+							<span class="cap">I</span>'m Shashank, a software engineer. I've spent the last six years building software in India
+							and the US, and somewhere along the way I noticed that the engineers who grow fastest aren't
+							the ones with the most years — they're the ones who start working like seniors before anyone
+							gives them the title.
+						</p>
+						<p>
+							The Mindtrail is where I write down what's on my mind as I try to do that: what I'm learning
+							about systems and design, how I plan and ship work, how I get better at being seen, and the
+							side projects I'm building in public.
+						</p>
+						<p>
+							These are notes, not lectures. Some will be wrong, and I'll update them as I learn. If one
+							of them saves you a few months of figuring things out, it did its job.
+						</p>
+					</div>
+					<p class="sign">Shashank</p>
+				</div>
+				<figure>
+					<Image
+						src={aboutPhoto}
+						alt="An astronaut working on a laptop at a desk in an office overlooking city lights at dusk"
+						width={1200}
+						height={896}
+						widths={[600, 1200]}
+						sizes="(min-width: 1100px) 664px, 100vw"
+						loading="eager"
+					/>
+					<figcaption>The editor at work, more or less.</figcaption>
+				</figure>
+			</div>
+		</section>
+
+		<section class="find" aria-labelledby="find-title">
+			<p class="kicker" id="find-title">What you'll find here</p>
+			<div class="tiles">
+				<a class="tile tile--sun" href="/planner/">
+					<span class="kicker">Use &middot; Free</span>
+					<span class="t">The Planner</span>
+					<span>Prioritize and block your day. No account.</span>
+					<span class="go">Open &rarr;</span>
+				</a>
+				<a class="tile tile--pink" href="/blog/">
+					<span class="kicker">Read</span>
+					<span class="t">Features</span>
+					<span>Notes on careers, systems and craft.</span>
+					<span class="go">Read &rarr;</span>
+				</a>
+				<a class="tile tile--mint" href="/projects/">
+					<span class="kicker">Follow</span>
+					<span class="t">Workshop &amp; Field log</span>
+					<span>What I'm building and practising.</span>
+					<span class="go">Follow &rarr;</span>
+				</a>
+			</div>
+			<p class="links">
+				Find me on <a href="https://github.com/shashank136" rel="me noopener">GitHub</a> and <a href="https://www.linkedin.com/in/shashank136/" rel="me noopener">LinkedIn</a>, or follow new notes via <a href="/rss.xml">RSS</a>.
 			</p>
-			<p>
-				The Mindtrail is where I write down what's on my mind as I try to do that: what I'm learning
-				about systems and design, how I plan and ship work, how I get better at being seen, and the
-				side projects I'm building in public.
-			</p>
-			<p>
-				These are notes, not lectures. Some will be wrong, and I'll update them as I learn. If one
-				of them saves you a few months of figuring things out, it did its job.
-			</p>
-			<p><strong>Find me:</strong> follow new notes via <a href="/rss.xml">RSS</a>.</p>
-		</div>
-	</section>
+		</section>
+	</div>
 </BaseLayout>
 
 <style>
 	.head {
-		padding: 40px var(--pad) 48px;
+		padding-block: 40px;
+		border-bottom: 3px solid var(--ink);
 	}
-	h1 {
+	.cols {
+		align-items: start;
+	}
+	.title {
+		font-size: clamp(56px, 9vw, 130px);
+		line-height: 0.85;
+		letter-spacing: -0.045em;
+	}
+	.letter {
 		margin-top: 28px;
-		font-size: clamp(56px, 8vw, 110px);
-		line-height: 0.9;
+		font-size: 19px;
+		line-height: 1.65;
 	}
-	.body {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 40px;
-		padding: 40px var(--pad) 72px;
+	.letter p {
+		margin: 0 0 16px;
 	}
-	.photo {
-		flex: 1 1 360px;
-		min-height: 300px;
+	.cap {
+		float: left;
+		margin: 0.06em 0.1em 0 0;
+		color: var(--cobalt);
+		font-weight: 800;
+		font-size: 3.7em;
+		line-height: 0.78;
+	}
+	.sign {
+		margin: 18px 0 0;
+		font-family: var(--font-sign);
+		font-weight: 700;
+		font-size: 52px;
+		line-height: 1;
+	}
+	figure {
 		margin: 0;
-		position: relative;
 	}
-	.photo :global(img) {
-		position: absolute;
-		inset: 0;
+	figure :global(img) {
+		display: block;
 		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		object-position: 68% 45%;
+		height: auto;
 	}
-	.prose {
-		flex: 1 1 360px;
+	figcaption {
+		margin-top: 8px;
+		color: var(--grey);
+		font-size: 13px;
+	}
+	.find {
+		padding-block: 48px 64px;
+	}
+	.find > .kicker {
+		margin-bottom: 16px;
+	}
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+		gap: 16px;
+	}
+	.tile {
+		min-height: 180px;
+		padding: 26px;
+		gap: 6px;
+	}
+	.t {
+		font-size: 34px;
+		font-weight: 800;
+		line-height: 1;
+		letter-spacing: -0.02em;
+	}
+	.go {
+		margin-top: auto;
+		font-weight: 800;
+	}
+	.tile:hover .t {
+		text-decoration: underline;
+	}
+	.links {
+		margin: 28px 0 0;
+		font-size: 18px;
+	}
+	.links a {
+		font-weight: 800;
+	}
+	@media (max-width: 720px) {
+		.head {
+			padding-block: 24px;
+		}
+		.letter {
+			font-size: 18px;
+		}
 	}
 </style>

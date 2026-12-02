@@ -1,72 +1,115 @@
 ---
 import { Image } from 'astro:assets';
-import SectionLabel from '../components/SectionLabel.astro';
 import { SITE_TITLE } from '../consts';
 import offTrail from '../assets/404-off-trail.jpg';
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<BaseLayout title={`Page not found · ${SITE_TITLE}`} description="This page doesn't exist." noindex>
-	<section class="head section">
-		<div class="text">
-			<SectionLabel num="404" />
-			<h1>Off the<br />trail</h1>
-			<p>This page doesn't exist (yet).</p>
-			<div class="actions">
-				<a class="btn" href="/">Back home</a>
-				<a class="btn btn--ink" href="/blog/">All notes</a>
+<BaseLayout title={`Page not found · ${SITE_TITLE}`} description="This page doesn't exist." noindex backCover={false}>
+	<section class="off">
+		<div class="wrap row">
+			<div class="text">
+				<p class="kicker">Off the trail</p>
+				<h1>404</h1>
+				<p class="deck">This page doesn't exist (yet).</p>
+				<p class="actions">
+					<a class="btn btn--sun" href="/#contents-title">Back to Contents</a>
+					<a class="btn" href="/planner/">Try the free planner <span aria-hidden="true">&rarr;</span></a>
+				</p>
 			</div>
+			<figure>
+				<Image
+					src={offTrail}
+					alt="A confused astronaut standing at a blank wooden signpost on a foggy mountain trail"
+					width={928}
+					height={1152}
+					widths={[420, 840]}
+					sizes="(min-width: 900px) 420px, 100vw"
+					loading="eager"
+				/>
+			</figure>
 		</div>
-		<Image
-			class="photo"
-			src={offTrail}
-			alt="A confused astronaut standing at a blank wooden signpost on a foggy mountain trail"
-			width={928}
-			height={1152}
-			loading="eager"
-		/>
 	</section>
 </BaseLayout>
 
 <style>
-	.head {
+	/* the ink block fills the screen down to the footer */
+	:global(main) {
+		display: flex;
+		flex-direction: column;
+	}
+	.off {
+		flex: 1;
+		background: var(--ink);
+		color: #fff;
+	}
+	.off :global(:focus-visible) {
+		outline-color: #fff;
+	}
+	.row {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		justify-content: space-between;
 		gap: 40px;
-		padding: 40px var(--pad) 72px;
+		padding-block: 56px 72px;
 	}
 	.text {
 		flex: 1 1 320px;
 	}
-	.head :global(.photo) {
-		flex: 0 1 420px;
-		width: 100%;
-		max-width: 420px;
-		max-height: 560px;
-		object-fit: cover;
-		object-position: 40% 50%;
-		border: 1px solid var(--ink);
-	}
-	@media (max-width: 720px) {
-		.head :global(.photo) {
-			order: -1;
-			max-width: none;
-			max-height: 360px;
-		}
+	.kicker {
+		color: var(--sun);
 	}
 	h1 {
-		margin: 28px 0 24px;
-		font-size: clamp(64px, 12vw, 160px);
-		line-height: 0.88;
+		margin: 12px 0 16px;
+		color: #fff;
+		font-size: clamp(120px, 24vw, 340px);
+		line-height: 0.8;
+		letter-spacing: -0.06em;
 	}
-	p {
-		margin: 0 0 28px;
-		font-size: 18px;
+	.deck {
+		color: #fff;
+		font-size: clamp(22px, 2.4vw, 30px);
 	}
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 12px;
+		margin: 28px 0 0;
+	}
+	.btn--sun {
+		background: var(--sun);
+		color: var(--ink);
+	}
+	.btn--sun:hover {
+		background: #fff;
+	}
+	figure {
+		flex: 0 1 420px;
+		width: 100%;
+		max-width: 420px;
+		margin: 0;
+		border: 3px solid #fff;
+		background: var(--sun);
+		padding: 10px;
+		transform: rotate(3deg);
+	}
+	figure :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+		max-height: 520px;
+		object-fit: cover;
+		object-position: 40% 50%;
+	}
+	@media (max-width: 720px) {
+		.row {
+			padding-block: 32px 48px;
+		}
+		figure {
+			order: -1;
+			max-width: none;
+			transform: rotate(-2deg);
+		}
 	}
 </style>

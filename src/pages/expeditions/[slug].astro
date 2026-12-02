@@ -1,6 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import ExpGrid from '../../components/expeditions/ExpGrid.astro';
+import Folio from '../../components/Folio.astro';
 import Legend from '../../components/expeditions/Legend.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { metricSvg } from '../../lib/chart';
@@ -29,26 +30,26 @@ const months = story ? `${story.months} ${story.months === 1 ? 'month' : 'months
 	!story ? (
 		<BaseLayout title="Not found · The Mindtrail" description="This expedition is not published." noindex>
 			<div class="xp">
-				<section class="xp-hero section">
-					<div>
-						<p class="label"><a href="/expeditions/">← Expeditions</a></p>
-						<h1>Not <em>published</em></h1>
-						<p>There is no shared story at this address. Expeditions stay private until they end, and then I decide whether to publish them.</p>
-					</div>
+				<section class="fl-story-head">
+					<h1>Not published</h1>
+					<p class="deck">There is no shared story at this address. Expeditions stay private until they end, and then I decide whether to publish them.</p>
+					<p class="by label"><a href="/expeditions/">&larr; Field log</a></p>
 				</section>
 			</div>
 		</BaseLayout>
 	) : (
 <BaseLayout title={`${story.title} · Expeditions · The Mindtrail`} description={story.goal || `The full story of an expedition: ${story.title}.`} type="article" publishedTime={story.publishedAt ?? undefined}>
 	<article class="xp">
-		<section class="xp-hero section">
-			<div>
-				<p class="label"><a href="/expeditions/">← Expeditions</a> · {TRACK_LABEL[story.track]} · {months}</p>
-				<h1>{story.title}</h1>
-				{story.goal && <p>{story.goal}</p>}
-				<p class="xp-note">{monthDay(story.startDate)} – {monthDay(story.endDate)}, {story.endDate.slice(0, 4)}</p>
-			</div>
-		</section>
+		<div class="fl-story-top">
+			<Folio dept="field-log" label={`Field log \u00b7 ${TRACK_LABEL[story.track]}`} />
+		</div>
+		<header class="fl-story-head">
+			<h1>{story.title}</h1>
+			{story.goal && <p class="deck">{story.goal}</p>}
+			<p class="by label">
+				<a href="/expeditions/">&larr; Field log</a> &middot; {TRACK_LABEL[story.track]} &middot; {months} &middot; {monthDay(story.startDate)} – {monthDay(story.endDate)}, {story.endDate.slice(0, 4)}
+			</p>
+		</header>
 
 		{
 			story.routine.length > 0 && (
@@ -75,7 +76,7 @@ const months = story ? `${story.months} ${story.months === 1 ? 'month' : 'months
 			{
 				story.weeks.map((w) => (
 					<details>
-						<summary><span>Week {w.week} <small>· {withWeekday(w.weekStart)}</small></span><small>{w.lesson}</small></summary>
+						<summary><span>{withWeekday(w.weekStart)} <small>· Week {w.week}</small></span><small>{w.lesson}</small></summary>
 						<div class="xp-log">
 							{w.did && <div><h4>What I did</h4><p>{w.did}</p></div>}
 							{w.slipped && <div><h4>Where I slipped</h4><p>{w.slipped}</p></div>}
@@ -88,7 +89,7 @@ const months = story ? `${story.months} ${story.months === 1 ? 'month' : 'months
 			}
 		</section>
 
-		{story.review && <section class="xp-section"><h2>Final review</h2><p class="xp-prose">{story.review}</p></section>}
+		{story.review && <section class="xp-section"><aside class="fl-note"><p class="kicker">From the editor</p><p class="xp-prose">{story.review}</p></aside></section>}
 	</article>
 
 	<script>
