@@ -8,6 +8,7 @@ import {
 	validate,
 	type StorageLike,
 } from '../store';
+import { INKS, readInk } from '../types';
 
 class MemoryStorage implements StorageLike {
 	data = new Map<string, string>();
@@ -126,5 +127,43 @@ describe('createStore', () => {
 		const store = createStore(opts(blocked));
 		expect(store.persistent).toBe(false);
 		expect(store.get().tasks.length).toBeGreaterThan(0);
+	});
+});
+
+describe('the "Amber" ink was renamed "Red"', () => {
+	const saved = (ink: string) => JSON.stringify({ ...seedState('2026-11-30', 1), prefs: { font: 'Caveat', ink, buffer: true } });
+
+	it('loads a plan saved with the old ink name as red, keeping its tasks', () => {
+		const mem = new MemoryStorage();
+		mem.setItem(STORAGE_KEY, saved('amber'));
+		const store = createStore(opts(mem));
+		expect(store.get().prefs.ink).toBe('red');
+		expect(store.get().tasks.length).toBeGreaterThan(0);
+		expect(mem.getItem(`${STORAGE_KEY}.backup`)).toBeNull(); // not treated as unreadable data
+		store.flush();
+		expect(JSON.parse(mem.getItem(STORAGE_KEY) ?? '{}').prefs.ink).toBe('red');
+	});
+
+	it('also upgrades an imported file and leaves current names alone', () => {
+		expect(parseStored(saved('amber'))?.prefs.ink).toBe('red');
+		expect(parseStored(saved('red'))?.prefs.ink).toBe('red');
+		expect(parseStored(saved('blue'))?.prefs.ink).toBe('blue');
+		expect(parseStored(saved('purple'))).toBeNull();
+	});
+
+	it('maps the name in synced preferences too, and falls back to graphite for anything unknown', () => {
+		expect(readInk('amber')).toBe('red');
+		expect(readInk('red')).toBe('red');
+		expect(readInk('blue')).toBe('blue');
+		expect(readInk('purple')).toBe('graphite');
+		expect(readInk(undefined)).toBe('graphite');
+	});
+
+	it('every pen colour reads on white (contrast at least 4.5:1)', () => {
+		const lum = (hex: string) => {
+			const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+			return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+		};
+		for (const ink of Object.values(INKS)) expect(1.05 / (lum(ink.color) + 0.05)).toBeGreaterThanOrEqual(4.5);
 	});
 });

@@ -43,7 +43,7 @@ export type HandFont =
 	| 'Shadows Into Light Two'
 	| 'Homemade Apple';
 
-export type Ink = 'graphite' | 'blue' | 'amber';
+export type Ink = 'graphite' | 'blue' | 'red';
 
 export interface Prefs {
 	font: HandFont;
@@ -64,7 +64,7 @@ export interface PlannerState {
 export const INKS: Record<Ink, { label: string; color: string }> = {
 	graphite: { label: 'Graphite', color: '#1F2A44' },
 	blue: { label: 'Blue', color: '#1D4ED8' },
-	amber: { label: 'Amber', color: '#A04800' },
+	red: { label: 'Red', color: '#C0392B' },
 };
 
 /** Handwriting fonts. `cssVar` must match the entries in astro.config.mjs. */
@@ -77,4 +77,13 @@ export const HAND_FONTS = [
 	{ name: 'Homemade Apple', cssVar: '--f-hand-apple' },
 ] as const satisfies ReadonlyArray<{ name: HandFont; cssVar: string }>;
 
+/** Saved data from before the "Amber" ink was renamed "Red". */
+export const normalizeInk = (ink: unknown): unknown => (ink === 'amber' ? 'red' : ink);
+
 export const DEFAULT_PREFS: Prefs = { font: 'Caveat', ink: 'graphite', buffer: true };
+
+/** A saved ink value as a valid ink (old names mapped, anything unknown falls back to the default). */
+export const readInk = (value: unknown): Ink => {
+	const ink = normalizeInk(value);
+	return typeof ink === 'string' && ink in INKS ? (ink as Ink) : DEFAULT_PREFS.ink;
+};

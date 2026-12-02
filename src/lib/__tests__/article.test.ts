@@ -42,6 +42,23 @@ describe('insertToolkitCallout', () => {
 	});
 });
 
+describe('callout without its own picture', () => {
+	const make = (follows: boolean) => (follows ? '<aside>TEXT</aside>' : '<aside>IMG TEXT</aside>');
+	it('drops the picture when the note shows the matrix right after the paragraph that links to the planner', () => {
+		const html = '<p>a <a href="/planner/">p</a></p>\n<p><img src="/images/priority-matrix.png" alt="m"></p><h3>Next</h3>';
+		expect(insertToolkitCallout(html, make)).toContain('<aside>TEXT</aside>');
+	});
+	it('keeps the picture when something else follows, or the matrix is elsewhere', () => {
+		expect(insertToolkitCallout('<p><a href="/planner/">p</a></p><p>text</p>', make)).toContain('IMG TEXT');
+		expect(insertToolkitCallout('<p><a href="/planner/">p</a></p><p><img src="/images/other.png"></p>', make)).toContain('IMG TEXT');
+	});
+	it('works the same for the "Prioritiz" fallback, where the picture comes before it', () => {
+		const html = '<h3>2.2 Prioritizing</h3><p>text</p><p><img src="/images/priority-matrix.png"></p><h3>Next</h3>';
+		// the callout lands at the end of the section, right after the note's own picture
+		expect(insertToolkitCallout(html, make)).toContain('</p><aside>TEXT</aside><h3>Next</h3>');
+	});
+});
+
 describe('decorateArticle', () => {
 	it('inserts the callout once', () => {
 		const out = decorateArticle('<p>a <a href="/planner/">x</a></p><p>b <a href="/planner/">y</a></p>', C);

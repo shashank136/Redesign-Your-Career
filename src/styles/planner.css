@@ -179,9 +179,9 @@
 	background: transparent;
 	color: var(--ink);
 }
-.pl-amber,
-.planner .pl-amber,
-.pl-dlg .pl-amber {
+.pl-primary,
+.planner .pl-primary,
+.pl-dlg .pl-primary {
 	border-color: var(--ink);
 	background: var(--sun);
 	color: var(--ink);
@@ -1055,6 +1055,11 @@
 }
 .pl-guide[data-side='above'] .pl-arrow {
 	bottom: -9px;
+}
+.pl-guide[data-side='right'] .pl-arrow {
+	left: -9px;
+	top: var(--arrow);
+	transform: translateY(-50%) rotate(45deg);
 }
 .pl-guide.dock .pl-arrow {
 	display: none;

@@ -32,23 +32,28 @@ function blockEnd(html: string, at: number): number {
 	return m ? at + m.index + m[0].length : html.length;
 }
 
+/** True when the note's own picture of the priority matrix sits right before or right after the spot `at`. */
+const matrixNextTo = (html: string, at: number): boolean =>
+	/^\s*(<p>\s*)?<img[^>]*priority-matrix/i.test(html.slice(at)) || /<img[^>]*priority-matrix[^>]*>\s*(<\/p>)?\s*$/i.test(html.slice(0, at));
+
 /**
- * Puts `callout` where the note links to /planner/ (after that paragraph or list), or else after the section whose
- * heading contains "Prioritiz". Does nothing when neither is there.
+ * Puts the callout where the note links to /planner/ (after that paragraph or list), or else after the section whose
+ * heading contains "Prioritiz". Does nothing when neither is there. A function lets the callout leave out its own
+ * matrix picture when the note's picture of it sits right next to it.
  */
-export function insertToolkitCallout(html: string, callout: string): string {
+export function insertToolkitCallout(html: string, callout: string | ((matrixNextTo: boolean) => string)): string {
+	const put = (end: number) => {
+		const box = typeof callout === 'string' ? callout : callout(matrixNextTo(html, end));
+		return html.slice(0, end) + box + html.slice(end);
+	};
 	const link = html.search(/href="\/planner\/?"/);
-	if (link >= 0) {
-		const end = blockEnd(html, link);
-		return html.slice(0, end) + callout + html.slice(end);
-	}
+	if (link >= 0) return put(blockEnd(html, link));
 	const h = /<h([23])[^>]*>[^<]*Prioritiz[\s\S]*?<\/h\1>/i.exec(html);
 	if (!h) return html;
 	const depth = Number(h[1]);
 	const from = h.index + h[0].length;
 	const next = new RegExp(`<h[2-${depth}][\\s>]`).exec(html.slice(from));
-	const end = next ? from + next.index : html.length;
-	return html.slice(0, end) + callout + html.slice(end);
+	return put(next ? from + next.index : html.length);
 }
 
-export const decorateArticle = (html: string, callout: string): string => insertToolkitCallout(markDropCap(markQuotes(html)), callout);
+export const decorateArticle = (html: string, callout: string | ((matrixNextTo: boolean) => string)): string => insertToolkitCallout(markDropCap(markQuotes(html)), callout);

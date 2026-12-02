@@ -9,6 +9,8 @@ coverCard: ../../assets/covers/senior-before-the-title-card.webp
 coverAlt: "Four astronauts roped together cross a glacier; the one in front, gold visor, points out the route while the others follow in his footsteps."
 ogImage: /og/senior-before-the-title.jpg
 pullQuote: 'Ten years can be one year, repeated ten times.'
+coverCaption: "The one in front finds the route. Nobody gave him a badge for it."
+marginNote: "Stuck for 30–60 minutes? Ask for help."
 ---
 
 > Goal: work as a strong senior engineer *before* the title, not after.
