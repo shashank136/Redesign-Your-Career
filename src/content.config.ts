@@ -46,7 +46,7 @@ const projects = defineCollection({
 			cover: image().optional(),
 			tryUrl: z.string().optional(), // e.g. /planner/
 			tryLabel: z.string().default('Try it'),
-			repoUrl: z.string().url().optional(),
+			repoUrl: z.url().optional(),
 			done: z.array(z.string()).default([]), // "Where it's at"
 			inProgress: z.array(z.string()).default([]),
 			next: z.array(z.string()).default([]),
