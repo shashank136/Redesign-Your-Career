@@ -17,7 +17,7 @@ category: 'career' # career | systems | craft | building | mind
 ---
 ```
 
-Optional fields: `accent` (a word in the title shown in amber), `cover` / `coverCard` / `coverAlt` / `ogImage`
+Optional fields: `accent` (a word in the title shown in cobalt), `cover` / `coverCard` / `coverAlt` / `ogImage`
 (magazine cover, card picture and share image), `project` (links the note to a project), `draft: true` (hidden
 everywhere until you remove it). Put images in `src/assets/` (or `public/images/`) and use them from the note. The build
 fails if a note still has an Obsidian `![[…]]` embed.

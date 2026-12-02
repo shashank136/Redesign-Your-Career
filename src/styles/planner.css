@@ -144,11 +144,18 @@
 	font-size: 16px;
 }
 .pl-sw {
+	position: relative;
+	margin: 0 4px;
 	width: 28px;
 	height: 28px;
 	border: 2px solid var(--panel);
 	border-radius: 50%;
 	box-shadow: 0 0 0 1px var(--ink);
+}
+.pl-sw::after {
+	content: '';
+	position: absolute;
+	inset: -8px;
 }
 .pl-sw[aria-pressed='true'] {
 	box-shadow: 0 0 0 3px var(--ink);
@@ -352,7 +359,7 @@
 	gap: 12px 24px;
 	margin-bottom: 18px;
 }
-.pl-intro h1 {
+.planner .pl-intro h2 {
 	font-size: clamp(28px, 3.4vw, 44px);
 	line-height: 0.95;
 	letter-spacing: -0.03em;
@@ -1181,7 +1188,7 @@
 	.pl-intro {
 		margin-bottom: 10px;
 	}
-	.pl-intro h1 {
+	.planner .pl-intro h2 {
 		font-size: 30px;
 	}
 	.pl-pfoot {

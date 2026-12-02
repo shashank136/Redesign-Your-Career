@@ -1,54 +1,62 @@
 # Design principles — The Mindtrail
 
-The look is "Swiss editorial": a hairline grid, giant condensed uppercase type, one amber accent, black-and-white imagery. Follow this when adding or changing any page. The tokens live in `src/styles/global.css`; reuse them, never hard-code colours or sizes that already exist there.
+The look is a bold pop magazine ("9b"): a masthead, an issue line, cover lines, a contents page, departments with folios, headlines with italic decks, drop caps, pull quotes and a back cover. The tokens live in `src/styles/global.css`; reuse them, never hard-code colours or sizes that already exist there. The build spec this came from is `docs/redesign-9b/SPEC.md`, and `docs/redesign-9b/reference/` holds the mock-ups.
 
-## Core rules
-1. **One accent colour only: amber.** Everything else is ink on paper. Use `--accent` (#F59E0B) for fills and large shapes, and `--accent-ink` (#B45309) for amber *text* (it passes contrast on paper).
-2. **Hairline grid.** Pages sit in the centred `.frame` (max 1240px) from `BaseLayout.astro`, with 1px `--rule` borders on the sides. Every section is separated by a 1px `--rule` border-bottom (use the `.section` class); side panels split with 1px vertical rules.
-3. **Square and flat.** No rounded cards, no drop shadows, no gradients, no emoji. The only rounded things are the logo tile and the 30px circular arrow buttons on note cards.
-4. **Photos are black and white.** Images arrive already graded; do not add CSS filters to them. (Post `heroImage` files are the exception: they are rendered grayscale by `NoteCard`/`BlogPost`.)
+Two rules decide every call:
+1. **A first-time visitor knows in seconds what they get**, and the free planner is always the first thing offered.
+2. **It looks like a magazine.**
 
-## Project pages (the exception)
-A project page under `src/pages/projects/` may use its **own bright palette, rounded cards and playful imagery** so it reflects the product (see `projects/focus-worldbuilder.astro`, which takes its colours from the app's art). Keep the shared shell (`BaseLayout`: header, footer, frame), Anton headings, Inter body text, the 720px breakpoint, the accessibility rules and the no-invented-content rule. Scope the page's colours in its own `<style>` block; don't change the global tokens.
-
-## Type
-- **Display:** Anton, uppercase, very tight (`line-height` 0.88-0.92), sized with `clamp()`. Used for h1-h4 (set globally). Page h1 on inner pages: `clamp(56px, 8vw, 110px)`, `line-height: 0.9`.
-- **Body:** Inter, 16px / 1.6, colour `--ink-2`. Long-form text uses `.prose` (18px / 1.7, max-width 68ch).
-- **Labels:** tiny (10-11px) uppercase Inter, letter-spacing 0.14em; use the `.label` class. Section numbers (`01 / 04`, `02`, `03`) go through `SectionLabel.astro`.
-- **Hand font (Caveat):** one handwritten flourish in the hero only. Do not use it elsewhere.
-- Emphasised word in a headline: wrap in a span coloured `--accent-ink` (see the hero's "trail").
+The site is called **"The Mindtrail"**, always with "The".
 
 ## Colour tokens (`:root`)
-`--paper #E9E6E0` page · `--paper-2 #DEDAD2` panels · `--paper-3 #D6D2CA` placeholder tiles · `--ink #111827` text/lines/dark blocks · `--ink-2 #3A3A3A` body · `--ink-3 #5A5A5A` muted labels · `--rule #C8C3B9` hairlines · `--accent #F59E0B` · `--accent-2 #FCD34D` (logo dot only) · `--accent-ink #B45309`.
+`--ink #121212` text, rules, dark sections · `--paper #FFFFFF` page · `--cobalt #2D3DFF` cover, links, folio numbers, primary buttons, focus ring · `--sun #FFD43B` Free tags, highlighted contents row, stickers, back cover · `--pink #FFB8D2` · `--mint #D4F5E2` · `--grey #555` captions and meta (`--grey-soon #6B6B6B` for "soon" chips) · `--line #EDEDED` empty habit squares and ruled lines.
 
-## Layout and spacing
-- Horizontal padding is always `var(--pad)` (32px, 24px under 720px).
-- Page-header block on inner pages: `padding: 40px var(--pad) 48px`, a `SectionLabel`, then the Anton `h1`.
-- Grids of notes: `repeat(auto-fill, minmax(260px, 1fr))`, gap 16px, using `NoteCard.astro`.
-- Breakpoint: **720px**. Under it, panels stack, nav wraps, decor is hidden. Everything must work from 360px to 1920px with no horizontal scroll.
+Checked pairings (all AA): white on cobalt 6.5, sun on cobalt 4.6, ink on sun 13.1, ink on pink 11.6, ink on mint 16, #555 on white 7.5. Don't add a new pairing without checking it.
 
-## Components to reuse (don't rebuild them)
-`BaseLayout` (page shell, takes `title`, `description`, optional `type`, `publishedTime`, `noindex`) · `Header` / `Footer` · `SectionLabel` · `NoteCard` · `Logo` · `Contours` (topographic decor) · home sections in `src/components/home/`. Buttons are the `.btn` (amber) and `.btn.btn--ink` (ink) classes: square, 11px uppercase, min 44px tall.
+Habit-grid scale: 0 `#EDEDED`, 1 `#B9C0FF`, 2 `#6E7BFF`, 3 `#2D3DFF`; future days are outline only.
+
+## Type
+Fonts are self-hosted through Astro's `fonts` config (downloaded at build time, so the CSP allows only `'self'`).
+- **Bricolage Grotesque** 400/600/800 for display and UI. Headlines are 800 with tight tracking (−2px to −6px on large sizes).
+- **Instrument Serif** (regular and italic) for decks, intros and quote-like captions: use `.deck`.
+- **Caveat** 700 for the editor's signature only. The planner keeps its own handwriting fonts.
+- Scale (desktop → phone): cover masthead 236→76px · page title 120–150→56–64px · section headline 76–88→40–44px · deck 26–30→20–22px · body 18–20→17px · kicker or folio 13–14px, uppercase, letter-spacing 2px, weight 600 (`.kicker`, `.label`).
+
+## Shapes
+Square corners everywhere. Rules are `3px solid var(--ink)` between sections and `1px` inside lists. Stickers (`.sticker`) are slightly rotated (−8° to 10°) with a 3px ink border, or circles on the cover. The only shadow is the hard offset `--hard` (`10px 10px 0 var(--ink)`), used on the planner's guide card.
+
+## Layout
+- Content sits in `.wrap` (max 1440px, `padding-inline: var(--pad)`, 32px, 16px under 720px). Full-width blocks (cover, promise bar, back cover) sit outside it.
+- A page spread: `.spread` (padding and a 3px rule below), a `Folio`, then `.cols` (two columns that stack on a phone).
+- Header: interior pages show the logo, the five departments and the issue line; the home page shows only a thin issue strip. Below 1100px a "Contents" button opens a full-screen contents overlay.
+- Departments, and their fixed decorative page numbers: Toolkit · Planner 04, Features · Notes 10, Workshop · Projects 22, Field log · Expeditions 30, Editor · About 36 (`src/lib/departments.ts`).
+- Every page ends with the sun `BackCover` ("Get the next issue, free."), except `/me/*` and the 404.
+
+## Components to reuse
+`BaseLayout` · `Header` / `Footer` / `BackCover` · `Folio` · `ContentsList` · `NoteCard` / `NotesIndex` · `ProjectSpread` · `Logo` · home sections in `src/components/home/`. Global classes: `.btn` (cobalt) and `.btn--ink`, `.tag` (sun "Free"), `.tile` with `--sun|--pink|--mint|--cobalt|--ink`, `.sticker`, `.dropcap`, `.pullquote`, `.deck`, `.kicker`, `.display`, `.text-link`.
 
 ## Images
-- Use `astro:assets` `<Image>` with explicit `width`/`height`; `loading="lazy"` unless above the fold.
-- Every meaningful image has real alt text; purely decorative SVG/handwriting is `aria-hidden="true"`.
-- Site-chrome images live in `src/assets/` (optimised at build). Images referenced from post bodies live in `public/images/` and are written `![alt](/images/name.png)`. Never use Obsidian `![[...]]` embeds; they render as literal text.
-- Do not replace the existing hero astronaut, share card (`src/assets/share-card.png`, 1200x630), favicons or the logo tile.
-- No third-party artwork. Create original images or use ones you own.
+- Use `astro:assets` `<Image>` with explicit `width`/`height`; `loading="lazy"` except the home cover astronaut and article covers.
+- Every meaningful image has real alt text; decorative shapes are `aria-hidden="true"`.
+- Site images live in `src/assets/` (optimised at build). Images referenced from note bodies live in `public/images/`. Never use Obsidian `![[...]]` embeds.
+- The planner screenshot (`src/assets/projects/planner.png`) must be retaken after any visible planner change. The share card (`src/assets/share-card.png`, 1200x630) and favicons follow the logo.
+- No third-party artwork.
+
+## Project pages (the exception)
+`src/pages/projects/focus-worldbuilder.astro` has its own palette, rounded cards and imagery so it reflects the app. It gets the shared header and footer only; don't restyle its body without asking the owner.
 
 ## Accessibility
-Real `<a>`/`<button>` elements, touch targets at least 44px, visible focus ring (2px `--accent`, 2px offset, global), body text at least 16px on mobile, contrast 4.5:1 for text, exactly one `<h1>` per page, `prefers-reduced-motion` respected (global).
+Real `<a>`/`<button>` elements, touch targets at least 44px, visible focus ring (3px `--cobalt`, 2px offset, global; white on cobalt blocks), contrast 4.5:1 for text, exactly one `<h1>` per page, alt text on all images, `prefers-reduced-motion` respected (global).
 
 ## Content rules
-- Don't invent content: no fake posts, stats or testimonials. Where copy or links are missing, leave a visible `[BRACKETED]` placeholder or omit the element; never ship a link to a placeholder URL.
-- New posts: Markdown in `src/content/blog/`, frontmatter `title`, `description` (end with a full stop), `pubDate`, optional `category` (`career|systems|craft|building|mind`, see `src/lib/categories.ts`), optional `heroImage`.
+- Don't show what isn't there. Empty trails, unpublished expeditions and drafts never appear as content: use "soon" chips or an honest empty state.
+- Don't invent content: no fake posts, stats or testimonials.
+- New notes: Markdown in `src/content/blog/`; frontmatter in `src/content.config.ts` (`cover`, `coverCard`, `coverAlt`, `coverCaption`, `marginNote`, `pullQuote`, `ogImage`, `accent`). New projects: see `docs/adding-a-project.md`.
 - Unfinished pages stay out of the nav and sitemap and carry `noindex` (see `now.astro`).
-- Keep zero client-side JS unless a feature truly needs it (the only script is the post table-of-contents opener).
 
 ## Adding a new page — checklist
-1. Wrap in `BaseLayout`; one `h1`; build the header block as described above.
-2. Use tokens and the existing components; add page-specific CSS in the page's own `<style>` block.
-3. Check at 390px and 1440px; confirm no horizontal scroll.
+1. Wrap in `BaseLayout`; one `h1`; start with a `Folio` for its department.
+2. Use the tokens and components above; page-specific CSS goes in the page's own `<style>` block.
+3. Check at 390 and 1440px; confirm no horizontal scroll and no overlapping text.
 4. Add it to the nav only when it has real content.
-5. Run `npm run build`.
+5. Run `npm run build` and `npm test`.

@@ -20,16 +20,8 @@
 	--pad: 32px;
 	--hard: 10px 10px 0 var(--ink); /* the only shadow: a hard offset */
 
-	/* Old-theme names, kept only until each page is restyled in the redesign (removed in the last phase). */
-	--paper-2: var(--line);
-	--paper-3: var(--line);
-	--ink-2: var(--ink);
-	--ink-3: var(--grey);
-	--rule: var(--ink);
-	--accent: var(--sun);
-	--accent-2: var(--sun);
-	--accent-ink: var(--cobalt);
-	--label: 13px;
+	--rule: #c9c9c9; /* faint hairline (used by the Focus Worldbuilder page) */
+	--label: 13px; /* kicker / folio size */
 }
 
 @media (max-width: 720px) {
