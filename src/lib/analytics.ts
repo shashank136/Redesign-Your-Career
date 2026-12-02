@@ -17,6 +17,7 @@ export interface Analytics {
 	loads: number;
 	devices: Row[];
 	countries: Row[];
+	systems: Row[];
 	pages: Row[];
 	referrers: Row[];
 }
@@ -30,14 +31,15 @@ const group = (alias: string, dimension: string, limit: number) =>
 const QUERY = `query($acc:String!,$f:AccountRumPageloadEventsAdaptiveGroupsFilter_InputObject!){viewer{accounts(filter:{accountTag:$acc}){
 	total:rumPageloadEventsAdaptiveGroups(limit:1,filter:$f){count sum{visits}}
 	${group('devices', 'deviceType', 6)}
-	${group('countries', 'countryName', 12)}
+	${group('countries', 'countryName', 250)}
+	${group('systems', 'userAgentOS', 8)}
 	${group('pages', 'requestPath', 12)}
 	${group('referrers', 'refererHost', 10)}
 }}}`;
 
 type Groups = { count: number; dimensions: Record<string, string | null> }[];
-const rows = (groups: Groups | undefined, key: string): Row[] =>
-	(groups ?? []).map((g) => ({ name: g.dimensions[key] ?? '', loads: g.count })).filter((r) => r.name);
+const rows = (groups: Groups | undefined, key: string, empty = ''): Row[] =>
+	(groups ?? []).map((g) => ({ name: g.dimensions[key] || empty, loads: g.count })).filter((r) => r.name);
 
 /** `days` back from now, ending now. Throws on a missing token, an HTTP error or a GraphQL error. */
 export async function fetchAnalytics(env: AnalyticsEnv, days: number, now = new Date(), fetchFn: typeof fetch = fetch): Promise<Analytics> {
@@ -58,7 +60,7 @@ export async function fetchAnalytics(env: AnalyticsEnv, days: number, now = new 
 	const body = (await res.json()) as { data?: { viewer: { accounts: Record<string, unknown>[] } }; errors?: { message: string }[] | null };
 	if (body.errors?.length) throw new Error(body.errors[0]!.message);
 	const a = body.data?.viewer.accounts[0] as
-		| { total?: { count: number; sum: { visits: number } }[]; devices?: Groups; countries?: Groups; pages?: Groups; referrers?: Groups }
+		| { total?: { count: number; sum: { visits: number } }[]; devices?: Groups; countries?: Groups; systems?: Groups; pages?: Groups; referrers?: Groups }
 		| undefined;
 	const total = a?.total?.[0];
 	return {
@@ -67,6 +69,7 @@ export async function fetchAnalytics(env: AnalyticsEnv, days: number, now = new 
 		loads: total?.count ?? 0,
 		devices: rows(a?.devices, 'deviceType'),
 		countries: rows(a?.countries, 'countryName'),
+		systems: rows(a?.systems, 'userAgentOS', 'Unknown'),
 		pages: rows(a?.pages, 'requestPath'),
 		// the site's own pages are not a source: moving between its pages would otherwise top the list
 		referrers: rows(a?.referrers, 'refererHost').filter((r) => r.name !== HOST),

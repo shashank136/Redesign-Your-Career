@@ -35,6 +35,7 @@ describe('fetchAnalytics', () => {
 								total: [{ count: 40, sum: { visits: 12 } }],
 								devices: [{ count: 30, dimensions: { deviceType: 'desktop' } }],
 								countries: [{ count: 25, dimensions: { countryName: 'US' } }, { count: 5, dimensions: { countryName: null } }],
+								systems: [{ count: 18, dimensions: { userAgentOS: 'iOS' } }, { count: 2, dimensions: { userAgentOS: '' } }],
 								pages: [{ count: 20, dimensions: { requestPath: '/planner/' } }],
 								referrers: [{ count: 9, dimensions: { refererHost: 'themindtrail.com' } }, { count: 3, dimensions: { refererHost: 'www.linkedin.com' } }],
 							},
@@ -49,6 +50,10 @@ describe('fetchAnalytics', () => {
 			loads: 40,
 			devices: [{ name: 'desktop', loads: 30 }],
 			countries: [{ name: 'US', loads: 25 }],
+			systems: [
+				{ name: 'iOS', loads: 18 },
+				{ name: 'Unknown', loads: 2 },
+			],
 			pages: [{ name: '/planner/', loads: 20 }],
 			referrers: [{ name: 'www.linkedin.com', loads: 3 }],
 		});
