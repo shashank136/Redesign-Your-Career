@@ -82,7 +82,7 @@ const { mode } = Astro.props;
 				</p>
 				<div class="pl-notice" id="pl-newday-banner" hidden>
 					<span>It's a new day. Clear yesterday's plan?</span>
-					<button type="button" class="pl-btn pl-amber" id="pl-banner-fresh">Start fresh</button>
+					<button type="button" class="pl-btn pl-primary" id="pl-banner-fresh">Start fresh</button>
 					<button type="button" class="pl-btn pl-ghost" id="pl-banner-keep">Keep</button>
 				</div>
 			</>
@@ -93,13 +93,13 @@ const { mode } = Astro.props;
 			<>
 				<div class="pl-notice" id="pl-carry-banner" hidden>
 					<span id="pl-carry-text"></span>
-					<button type="button" class="pl-btn pl-amber" id="pl-carry-yes">Carry over</button>
+					<button type="button" class="pl-btn pl-primary" id="pl-carry-yes">Carry over</button>
 					<button type="button" class="pl-btn pl-ghost" id="pl-carry-no">Not now</button>
 				</div>
 				<div class="pl-notice" id="pl-import-banner" hidden>
 					<span>Nothing saved here yet. Bring over an earlier plan?</span>
-					<button type="button" class="pl-btn pl-amber" id="pl-import-local" hidden>What's saved in this browser</button>
-					<button type="button" class="pl-btn pl-amber" id="pl-import-legacy" hidden>My earlier synced copy</button>
+					<button type="button" class="pl-btn pl-primary" id="pl-import-local" hidden>What's saved in this browser</button>
+					<button type="button" class="pl-btn pl-primary" id="pl-import-legacy" hidden>My earlier synced copy</button>
 					<button type="button" class="pl-btn pl-ghost" id="pl-import-no">No thanks</button>
 				</div>
 			</>
@@ -187,7 +187,7 @@ const { mode } = Astro.props;
 	<p>Finished tasks are cleared and the day plan is emptied. Unfinished tasks stay in their boxes.</p>
 	<div class="pl-actions">
 		<button type="button" class="pl-btn pl-ghost" id="pl-newday-cancel">Cancel</button>
-		<button type="button" class="pl-btn pl-amber" id="pl-newday-yes">New day</button>
+		<button type="button" class="pl-btn pl-primary" id="pl-newday-yes">New day</button>
 	</div>
 </dialog>
 	)
@@ -209,7 +209,7 @@ const { mode } = Astro.props;
 	<p class="pl-error" id="pl-print-err" role="alert" hidden>Pick at least one page.</p>
 	<div class="pl-actions">
 		<button type="button" class="pl-btn pl-ghost" id="pl-print-cancel">Cancel</button>
-		<button type="button" class="pl-btn pl-amber" id="pl-print-go">Print</button>
+		<button type="button" class="pl-btn pl-primary" id="pl-print-go">Print</button>
 	</div>
 </dialog>
 
@@ -220,7 +220,7 @@ const { mode } = Astro.props;
 	<p id="pl-import-summary"></p>
 	<div class="pl-actions">
 		<button type="button" class="pl-btn pl-ghost" id="pl-import-cancel">Cancel</button>
-		<button type="button" class="pl-btn pl-amber" id="pl-import-yes">Replace</button>
+		<button type="button" class="pl-btn pl-primary" id="pl-import-yes">Replace</button>
 	</div>
 </dialog>
 	)
@@ -238,7 +238,7 @@ const { mode } = Astro.props;
 				<p class="pl-error" id="pl-ss-err" role="alert" hidden></p>
 				<div class="pl-actions">
 					<button type="button" class="pl-btn pl-ghost" id="pl-ss-cancel">Cancel</button>
-					<button type="submit" class="pl-btn pl-amber">Log it</button>
+					<button type="submit" class="pl-btn pl-primary">Log it</button>
 				</div>
 			</form>
 		</dialog>

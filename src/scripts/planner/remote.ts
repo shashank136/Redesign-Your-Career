@@ -1,7 +1,7 @@
 // The signed-in planner's store: same interface as the browser store, but the plan lives on the server, one day at a
 // time. Edits are kept in a pending list (also in localStorage, so nothing is lost offline) and sent about a second
 // later; loading a day merges the server's copy with whatever is still pending. Newest change wins per item.
-import { DEFAULT_PREFS, HAND_FONTS, INKS, type PlannerState, type Prefs, type Task } from './types';
+import { DEFAULT_PREFS, HAND_FONTS, readInk, type PlannerState, type Prefs, type Task } from './types';
 import type { Store } from './store';
 import { diffDay, mergeDay, type DayData, type WireBlock, type WireTask } from './remote-merge';
 
@@ -47,7 +47,7 @@ export function createRemoteStore(userId: string, startDay: string): RemoteStore
 	const savedPrefs = read<Partial<Prefs>>('prefs', {});
 	const prefs: Prefs = {
 		font: HAND_FONTS.some((f) => f.name === savedPrefs.font) ? (savedPrefs.font as Prefs['font']) : DEFAULT_PREFS.font,
-		ink: typeof savedPrefs.ink === 'string' && savedPrefs.ink in INKS ? savedPrefs.ink : DEFAULT_PREFS.ink,
+		ink: readInk(savedPrefs.ink),
 		buffer: typeof savedPrefs.buffer === 'boolean' ? savedPrefs.buffer : DEFAULT_PREFS.buffer,
 	};
 

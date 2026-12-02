@@ -3,6 +3,7 @@ import {
 	HAND_FONTS,
 	INKS,
 	QUADRANTS,
+	normalizeInk,
 	type Block,
 	type PlannerState,
 	type Task,
@@ -57,8 +58,12 @@ export function seedState(day: string, now: number): PlannerState {
 	};
 }
 
-/** Upgrade older saved data to the current shape. v1 is current, so this is a no-op for now. */
+/** Upgrade older saved data to the current shape: the "amber" ink became "red". */
 export function migrate(raw: unknown): unknown {
+	const prefs = (raw as { prefs?: { ink?: unknown } } | null)?.prefs;
+	if (typeof prefs === 'object' && prefs !== null && prefs.ink === 'amber') {
+		return { ...(raw as object), prefs: { ...prefs, ink: normalizeInk(prefs.ink) } };
+	}
 	return raw;
 }
 

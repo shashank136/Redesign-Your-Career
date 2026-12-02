@@ -11,19 +11,31 @@ export interface Box {
 	height: number;
 }
 
+const overlaps = (a: Box, b: Box): number =>
+	Math.max(0, Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left)) *
+	Math.max(0, Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top));
+
 /**
- * Where the card goes: below the highlighted part, or above it when there is no room, kept inside the screen.
- * `arrow` is how far from the card's left edge the arrow points.
+ * Where the card goes. It never covers `avoid` (the highlighted part and the row it sits in): below it if that fits,
+ * else to its right, else above it. `arrow` is how far along the card's edge the arrow points at `anchor`: from the left
+ * edge for below/above, from the top edge for right. If nothing fits, the position that covers `avoid` least is used.
  */
-export function placeCard(anchor: Box, card: { w: number; h: number }, vp: { w: number; h: number }, gap = 18, margin = 16) {
+export function placeCard(anchor: Box, avoid: Box, card: { w: number; h: number }, vp: { w: number; h: number }, gap = 18, margin = 16) {
 	const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
-	const centre = anchor.left + anchor.width / 2;
-	const x = clamp(centre - card.w / 2, margin, Math.max(margin, vp.w - margin - card.w));
-	const below = anchor.top + anchor.height + gap;
-	const above = anchor.top - gap - card.h;
-	const side: 'below' | 'above' = below + card.h <= vp.h - margin || above < margin ? 'below' : 'above';
-	const y = side === 'below' ? Math.min(below, Math.max(margin, vp.h - margin - card.h)) : above;
-	return { x, y, side, arrow: clamp(centre - x, 24, card.w - 24) };
+	const cx = anchor.left + anchor.width / 2;
+	const cy = anchor.top + anchor.height / 2;
+	const x = clamp(cx - card.w / 2, margin, Math.max(margin, vp.w - margin - card.w));
+	const y = clamp(cy - card.h / 2, margin, Math.max(margin, vp.h - margin - card.h));
+	const options = [
+		{ side: 'below' as const, x, y: avoid.top + avoid.height + gap, fits: avoid.top + avoid.height + gap + card.h <= vp.h - margin, arrow: clamp(cx - x, 24, card.w - 24) },
+		{ side: 'right' as const, x: avoid.left + avoid.width + gap, y, fits: avoid.left + avoid.width + gap + card.w <= vp.w - margin, arrow: clamp(cy - y, 24, card.h - 24) },
+		{ side: 'above' as const, x, y: avoid.top - gap - card.h, fits: avoid.top - gap - card.h >= margin, arrow: clamp(cx - x, 24, card.w - 24) },
+	];
+	const onScreen = <T extends { y: number }>(o: T): T => ({ ...o, y: clamp(o.y, margin, Math.max(margin, vp.h - margin - card.h)) });
+	return (
+		options.find((o) => o.fits) ??
+		options.map(onScreen).reduce((best, o) => (overlaps({ left: o.x, top: o.y, width: card.w, height: card.h }, avoid) < overlaps({ left: best.x, top: best.y, width: card.w, height: card.h }, avoid) ? o : best))
+	);
 }
 
 interface Step {
@@ -37,7 +49,7 @@ const STEPS: Step[] = [
 	{
 		title: 'Write a task',
 		text: 'Type into the box it belongs in and press Enter. Add ~45m for how long it takes.',
-		anchor: () => document.querySelector<HTMLElement>('.pl-q[data-q="do"]'),
+		anchor: () => document.querySelector<HTMLElement>('.pl-add[data-q="do"]'),
 	},
 	{
 		title: 'Pick three',
@@ -85,14 +97,17 @@ export function initGuide(): void {
 		const target = lifted;
 		if (step < 0 || !target) return;
 		const r = target.getBoundingClientRect();
-		const phone = matchMedia('(max-width: 760px)').matches;
+		const phone = matchMedia('(max-width: 767px)').matches;
 		guide.classList.toggle('dock', phone);
 		if (phone) {
 			guide.style.removeProperty('left');
 			guide.style.removeProperty('top');
 			return;
 		}
-		const g = placeCard({ left: r.left, top: r.top, width: r.width, height: r.height }, { w: guide.offsetWidth, h: guide.offsetHeight }, { w: innerWidth, h: innerHeight });
+		// keep clear of the whole task row when the lit part is something inside it (the star)
+		const row = target.closest<HTMLElement>('.pl-t')?.getBoundingClientRect() ?? r;
+		const box = (b: DOMRect): Box => ({ left: b.left, top: b.top, width: b.width, height: b.height });
+		const g = placeCard(box(r), box(row), { w: guide.offsetWidth, h: guide.offsetHeight }, { w: innerWidth, h: innerHeight });
 		guide.style.left = `${g.x}px`;
 		guide.style.top = `${g.y}px`;
 		guide.dataset.side = g.side;
