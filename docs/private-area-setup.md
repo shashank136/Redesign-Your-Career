@@ -147,6 +147,47 @@ Add their email to the Access policy (the free plan covers 50 people). Their `us
 sign in, and every later table is keyed by `user_id`. There is no server-side email allow-list yet; the Access policy is
 the gate, so keep it narrow.
 
-## Backups
+## Phase 4: export and backup
 
-D1 Time Travel restore steps are added in Phase 4.
+### Export (`/me/export`)
+
+The **Export** card on `/me/` (or `https://themindtrail.com/me/export`) downloads `mindtrail-export-YYYY-MM-DD.zip`.
+Nothing is stored; the zip is built when you click. It contains only your own data:
+
+- `planner/YYYY-MM-DD.md`: one file per day that has tasks or time blocks (checklists by box, the day's time blocks,
+  `#expedition/<name>` tags). Deleted items are left out.
+- `expeditions/<name>/index.md`: front matter, goal, why, routine, final review, and `[[week-NN]]` links.
+- `expeditions/<name>/week-NN.md`: one weekly log (the four boxes, next week's focus, the measure). Drafts are included
+  and marked `status: "draft"`.
+- `data.json`: every row from the database, including deleted markers, hidden weeks, drafts, and the plan saved by the
+  earlier planner sync. This is the complete record.
+- `README.md`: what is where.
+
+The Markdown opens cleanly in Obsidian: front matter is valid YAML (dates are real dates, `tags` is a list), and the
+weeks link to each other. The zip is written by `src/lib/zip.ts` (no package; files are stored, not compressed).
+The zip is **not** an import format: there is no "restore from zip" feature. To get the database itself back, use
+Time Travel below. Take an export now and then as a copy you can read and keep forever.
+
+### Restore with D1 Time Travel
+
+Time Travel is always on, costs nothing, and can put the whole database back to any minute within the last **30 days**
+on the Workers Paid plan or **7 days** on the Workers Free plan. The database `mindtrail-planner` is on D1's
+production storage, which supports it. Use it for "I deleted something I did not mean to" (the delete button on an
+expedition is permanent).
+
+You need Wrangler logged in to the Cloudflare account (`npx wrangler login`).
+
+1. **Look first.** Write down the current bookmark: `npx wrangler d1 time-travel info mindtrail-planner`. For a past
+   moment: `npx wrangler d1 time-travel info mindtrail-planner --timestamp=2026-12-01T17:00:00Z`.
+2. **Take an export** (`/me/export`), and optionally a SQL copy:
+   `npx wrangler d1 export mindtrail-planner --remote --output=backup-2026-12-02.sql`. A restore overwrites the
+   database in place, so keep a copy of how it looks now.
+3. **Restore**: `npx wrangler d1 time-travel restore mindtrail-planner --timestamp=2026-12-01T17:00:00Z` (a Unix
+   timestamp or a bookmark with `--bookmark=...` also works). It asks you to confirm, cancels queries in flight, and
+   prints the previous bookmark.
+4. **Undo a restore**: restore again, using that previous bookmark: `npx wrangler d1 time-travel restore mindtrail-planner
+   --bookmark=<the previous bookmark>`.
+
+Notes: a restore changes the whole database, not one table, so everything written after the chosen moment is lost
+(planner edits, logs, new expeditions). Timestamps are UTC unless you write an offset. Bookmarks older than the
+retention window cannot be used. For history longer than that, keep exports and `.sql` copies.
