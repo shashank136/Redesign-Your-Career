@@ -120,7 +120,7 @@ describe('parseSyncBody (the trust boundary)', () => {
 	it('rejects invalid tasks and blocks', () => {
 		for (const t of [T('a', { q: 'nope' as never }), T('a', { text: '' }), T('a', { text: 'x'.repeat(500) }), T('a', { estMin: -1 }), T('a', { id: '' }), T('a', { updatedAt: 1e15 })])
 			expect(bad({ tasks: [t] }), JSON.stringify(t)).toEqual({ error: 'bad item' });
-		for (const b of [B('b', { startMin: 400 }), B('b', { startMin: 545 }), B('b', { durMin: 15 }), B('b', { startMin: 1290, durMin: 60 }), B('b', { durMin: 0 })])
+		for (const b of [B('b', { startMin: 400 }), B('b', { startMin: 545 }), B('b', { durMin: 15 }), B('b', { startMin: 1410, durMin: 60 }), B('b', { startMin: 330 }), B('b', { durMin: 0 })])
 			expect(bad({ blocks: [b] }), JSON.stringify(b)).toEqual({ error: 'bad item' });
 	});
 	it('drops unknown fields', () => {

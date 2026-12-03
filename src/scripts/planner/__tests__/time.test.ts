@@ -28,8 +28,8 @@ describe('blockDuration', () => {
 		expect(blockDuration({ estMin: 0 }, true)).toBe(60);
 		expect(blockDuration({ estMin: 10 }, true)).toBe(30);
 	});
-	it('never exceeds the 15-hour day', () => {
-		expect(blockDuration({ estMin: 1440 }, true)).toBe(900);
+	it('never exceeds the 18-hour day', () => {
+		expect(blockDuration({ estMin: 1440 }, true)).toBe(1080);
 	});
 });
 
@@ -38,19 +38,19 @@ describe('findFreeStart', () => {
 		expect(findFreeStart([], 600, 60)).toBe(600);
 	});
 	it('clamps into the day', () => {
-		expect(findFreeStart([], 0, 60)).toBe(420);
-		expect(findFreeStart([], 1300, 60)).toBe(1260);
+		expect(findFreeStart([], 0, 60)).toBe(360);
+		expect(findFreeStart([], 1430, 60)).toBe(1380);
 	});
 	it('scans forward past an overlap', () => {
 		expect(findFreeStart([b(600, 60)], 600, 60)).toBe(660);
 		expect(findFreeStart([b(570, 60)], 600, 60)).toBe(630);
 	});
 	it('scans backward when nothing is free going forward', () => {
-		// 21:00-22:00 taken, wanting the last slot: falls back to the free slot before it
-		expect(findFreeStart([b(1260, 60)], 1260, 60)).toBe(1200);
+		// 23:00-24:00 taken, wanting the last slot: falls back to the free slot before it
+		expect(findFreeStart([b(1380, 60)], 1380, 60)).toBe(1320);
 	});
 	it('returns the clamped start when the whole day is full', () => {
-		const full = [b(420, 900)];
+		const full = [b(360, 1080)];
 		expect(findFreeStart(full, 600, 60)).toBe(600);
 	});
 });

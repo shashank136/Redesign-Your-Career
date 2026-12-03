@@ -36,7 +36,12 @@ describe('seed and validate', () => {
 		expect(validate({ ...s, day: 'today' })).toBeNull();
 		expect(validate({ ...s, tasks: [{ ...s.tasks[0], q: 'nope' }] })).toBeNull();
 		expect(validate({ ...s, blocks: [{ ...s.blocks[1], startMin: 400 }] })).toBeNull();
-		expect(validate({ ...s, blocks: [{ ...s.blocks[1], startMin: 1290, durMin: 60 }] })).toBeNull();
+		expect(validate({ ...s, blocks: [{ ...s.blocks[1], startMin: 1410, durMin: 60 }] })).toBeNull();
+		// the day runs 6:00-24:00: the first and last half hours are valid, 5:30 and 24:00 are not
+		expect(validate({ ...s, blocks: [{ ...s.blocks[1], startMin: 360, durMin: 30 }] })).not.toBeNull();
+		expect(validate({ ...s, blocks: [{ ...s.blocks[1], startMin: 1410, durMin: 30 }] })).not.toBeNull();
+		expect(validate({ ...s, blocks: [{ ...s.blocks[1], startMin: 330, durMin: 30 }] })).toBeNull();
+		expect(validate({ ...s, blocks: [{ ...s.blocks[1], startMin: 1440, durMin: 30 }] })).toBeNull();
 		expect(validate({ ...s, blocks: [{ ...s.blocks[1], durMin: 45 }] })).toBeNull();
 		expect(validate({ ...s, prefs: { ...s.prefs, font: 'Comic Sans' } })).toBeNull();
 		const fourStars = s.tasks.map((t) => ({ ...t, star: true }));

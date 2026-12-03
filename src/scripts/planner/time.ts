@@ -1,9 +1,9 @@
 import type { Block } from './types';
 
-export const DAY_START = 420; // 7:00
-export const DAY_END = 1320; // 22:00
+export const DAY_START = 360; // 6:00
+export const DAY_END = 1440; // 24:00, midnight
 export const SLOT = 30;
-export const DAY_MINUTES = DAY_END - DAY_START; // 900 = 15h
+export const DAY_MINUTES = DAY_END - DAY_START; // 1080 = 18h
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
