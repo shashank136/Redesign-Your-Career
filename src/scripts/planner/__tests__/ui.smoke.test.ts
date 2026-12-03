@@ -78,7 +78,7 @@ describe.skipIf(!hasBuild)('planner UI wiring', () => {
 		q('.pl-slot[data-m="570"]').click(); // 9:30 is taken by the seed block
 		const blocks = [...document.querySelectorAll<HTMLElement>('.pl-blk')];
 		expect(blocks.length).toBe(3);
-		expect(q('#pl-sum').textContent).toMatch(/Planned .* of 15h/);
+		expect(q('#pl-sum').textContent).toMatch(/Planned .* of 18h/);
 	});
 
 	it('writes a quick block, resizes and removes blocks', () => {

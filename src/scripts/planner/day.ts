@@ -18,7 +18,7 @@ import type { Store } from './store';
 import { uid } from './store';
 import { $, esc, keepFocus, toast } from './ui';
 
-const SLOTS = DAY_MINUTES / SLOT; // 30
+const SLOTS = DAY_MINUTES / SLOT; // 36
 
 export function initDay(store: Store, opts: { expeditions?: ExpeditionInfo[] } = {}): { refreshNow: () => void } {
 	const exps = opts.expeditions ?? [];
@@ -28,7 +28,7 @@ export function initDay(store: Store, opts: { expeditions?: ExpeditionInfo[] } =
 	let selected: string | null = null;
 	let rover = DAY_START; // the one slot in the tab order
 
-	// Static scaffold: 30 slot buttons and the hour labels. Only blocks are re-rendered.
+	// Static scaffold: one button per slot and the hour labels. Only blocks are re-rendered.
 	let scaffold = '';
 	for (let i = 0; i < SLOTS; i++) {
 		const m = DAY_START + i * SLOT;
@@ -43,7 +43,7 @@ export function initDay(store: Store, opts: { expeditions?: ExpeditionInfo[] } =
 
 	const top = (m: number) => `calc(var(--slot) * ${(m - DAY_START) / SLOT})`;
 
-	// The time line, past shading and "before 7:00 / after 22:00" notes only mean something on today's page.
+	// The time line, past shading and "before the start / after the end of the day" notes only mean something on today's page.
 	const refreshNow = () => {
 		const live = store.get().day === localDay(new Date());
 		const nm = minutesNow(new Date());

@@ -26,8 +26,8 @@ export interface Block {
 	id: string;
 	taskId?: string; // undefined = free-text block like "Lunch"
 	text: string;
-	startMin: number; // minutes from midnight, multiple of 30, 420..1290
-	durMin: number; // multiple of 30, >= 30, startMin + durMin <= 1320
+	startMin: number; // minutes from midnight, multiple of 30, DAY_START..DAY_END - 30 (time.ts)
+	durMin: number; // multiple of 30, >= 30, startMin + durMin <= DAY_END
 	/** Free-text blocks only; a block linked to a task follows the task's `done`. */
 	done?: boolean;
 	/** The expedition this block is a session of (signed-in planner). A done block with this set counts as a session. */

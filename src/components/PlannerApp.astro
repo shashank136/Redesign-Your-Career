@@ -1,4 +1,5 @@
 ---
+import { DAY_END, DAY_START, fmt } from '../scripts/planner/time';
 import { HAND_FONTS, INKS, QUADRANTS, QUADRANT_INFO } from '../scripts/planner/types';
 
 interface Props {
@@ -170,7 +171,7 @@ const { mode } = Astro.props;
 			<div class="pl-day">
 				<div class="pl-dayh">
 					<h2 id="pl-dayTitle">Today</h2>
-					<span>7:00 – 22:00 · 30-min slots</span>
+					<span>{fmt(DAY_START)} – {fmt(DAY_END)} · 30-min slots</span>
 					<span class="pl-nowmsg" id="pl-nowmsg" role="status"></span>
 				</div>
 				<div class="pl-grid" id="pl-grid" role="group" aria-label="Day schedule"></div>
