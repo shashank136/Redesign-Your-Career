@@ -194,7 +194,9 @@ retention window cannot be used. For history longer than that, keep exports and 
 
 ## Readers page (`/me/analytics/`)
 
-Shows visits, page views, device, operating system, a shaded world map and list by country, top pages and where visitors came from, from Cloudflare Web Analytics (real browsers only, bots left out). It needs two things:
+**The site's own counter (the main numbers).** Every public page loads `src/scripts/hit.ts`, which sends one `navigator.sendBeacon` to `/api/hit` once the page has been visible for 3 seconds, and another with the seconds visible each time the page is hidden. The Worker (`src/lib/hits.ts`) stores a row in D1 `page_views` (migration `0005_page_views.sql`): path, country, device, OS, referrer host, seconds. No address is stored; the visitor is a SHA-256 of address + browser + a random salt kept in `hit_salts` for the current UTC day only (older salts are deleted on the first view of a new day), so "visitors" means distinct people per day, summed over the range. Skipped: automated browsers (`navigator.webdriver`), bot user agents, views under 3 seconds, the 404 page (`count={false}` on `BaseLayout`), more than 100 views per visitor per day, and the owner: any signed-in `/me` page sets the `mt_owner` cookie for a year, so sign in once on each device and browser you use. No backfill: counting starts when the migration is applied and the code is deployed. Apply in production with `npx wrangler d1 migrations apply mindtrail-planner --remote`. Until then the page shows "The counter could not be read" and the Cloudflare numbers below still work.
+
+**Cloudflare, for comparison.** The page also shows visits, page views, device, operating system, a shaded world map and list by country, top pages and where visitors came from, from Cloudflare Web Analytics (real browsers only, bots left out). It needs two things:
 
 1. `CF_ACCOUNT_ID` in `wrangler.jsonc` (not a secret, already set).
 2. An API token with **Account · Account Analytics · Read**, stored as a secret: `npx wrangler secret put CF_ANALYTICS_TOKEN` (and in `.dev.vars` for local use). Without it the page says "Not connected yet".

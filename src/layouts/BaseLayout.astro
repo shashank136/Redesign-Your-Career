@@ -15,8 +15,10 @@ interface Props {
 	image?: ImageMetadata;
 	/** The yellow "Get the next issue" block above the footer (not shown under /me). */
 	backCover?: boolean;
+	/** false keeps the page out of the site's own page-view counter (the 404). */
+	count?: boolean;
 }
-const { backCover = true } = Astro.props;
+const { backCover = true, count = true } = Astro.props;
 const inMe = /^\/me(\/|$)/.test(Astro.url.pathname);
 ---
 
@@ -26,7 +28,7 @@ const inMe = /^\/me(\/|$)/.test(Astro.url.pathname);
 		<BaseHead {...Astro.props} />
 		<slot name="head" />
 	</head>
-	<body>
+	<body data-count={count ? undefined : 'off'}>
 		<div class="frame">
 			<Header />
 			<main>
@@ -35,5 +37,8 @@ const inMe = /^\/me(\/|$)/.test(Astro.url.pathname);
 			{!inMe && backCover && <BackCover />}
 			<Footer />
 		</div>
+		<script>
+			import '../scripts/hit';
+		</script>
 	</body>
 </html>

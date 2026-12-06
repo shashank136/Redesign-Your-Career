@@ -3,6 +3,7 @@
 // loaded the site's stylesheet (real browsers always do, scrapers mostly don't), is not an obvious bot, did not load
 // pages at a robot's pace, and is not the owner. Only totals leave this file: no address is shown or stored.
 import type { Row } from './analytics';
+import { isBot } from './hits';
 
 export interface VisitorsEnv {
 	CF_ANALYTICS_TOKEN?: string;
@@ -25,8 +26,6 @@ export interface PageHit {
 	loads: number;
 }
 
-// Names bots give themselves, an empty browser string, and the old "iPhone OS 13_2_3" string scrapers copy.
-const BOT_AGENT = /bot|crawl|spider|python|curl|headless|compatible|scrap|research|enricher|fetch|iPhone OS 13_2_3/i;
 /** More page loads per day than a person opens is a script. */
 const MAX_LOADS_PER_DAY = 40;
 
@@ -35,7 +34,7 @@ export function estimateVisitors(hits: PageHit[], styleIps: Set<string>, ownerIp
 	for (const h of hits) {
 		const v = byIp.get(h.ip) ?? { country: h.country, loads: 0, bot: false };
 		v.loads += h.loads;
-		v.bot ||= !h.userAgent || BOT_AGENT.test(h.userAgent);
+		v.bot ||= isBot(h.userAgent);
 		byIp.set(h.ip, v);
 	}
 	const countries = new Map<string, number>();
