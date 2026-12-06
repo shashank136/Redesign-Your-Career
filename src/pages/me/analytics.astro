@@ -5,6 +5,7 @@ import WorldMap from '../../components/WorldMap.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import map from '../../lib/world-map.json';
 import { fetchAnalytics, percent, type Analytics, type Row } from '../../lib/analytics';
+import { duration, readCounter, type Counter } from '../../lib/hits';
 import { fetchVisitors, type Visitors } from '../../lib/visitors';
 
 export const prerender = false;
@@ -23,28 +24,31 @@ const asked = Number(Astro.url.searchParams.get('days'));
 const range = RANGES.find((r) => r.days === asked) ?? RANGES[1]!;
 const days = range.days;
 const configured = Boolean(env.CF_ANALYTICS_TOKEN && env.CF_ACCOUNT_ID);
-let data: Analytics | undefined;
-let est: Visitors | undefined;
-let problem = '';
-let estProblem = '';
-if (configured) {
-	// Independent sources: if the visitor estimate fails (for example the token lacks the zone permission) the rest still shows.
-	const [a, v] = await Promise.allSettled([fetchAnalytics(env, days), fetchVisitors(env, days)]);
-	if (a.status === 'fulfilled') data = a.value;
-	else problem = a.reason instanceof Error ? a.reason.message : 'unknown error';
-	if (v.status === 'fulfilled') est = v.value;
-	else estProblem = v.reason instanceof Error ? v.reason.message : 'unknown error';
-}
+
+// Three independent sources: the site's own counter (the main numbers), and Cloudflare's two for comparison.
+// One failing never hides the others.
+const message = (r: PromiseRejectedResult) => (r.reason instanceof Error ? r.reason.message : 'unknown error');
+const [c, a, v] = await Promise.allSettled([
+	readCounter(env.DB, days),
+	configured ? fetchAnalytics(env, days) : Promise.reject(new Error('not configured')),
+	configured ? fetchVisitors(env, days) : Promise.reject(new Error('not configured')),
+]);
+const counter: Counter | undefined = c.status === 'fulfilled' ? c.value : undefined;
+const counterProblem = c.status === 'rejected' ? message(c) : '';
+const data: Analytics | undefined = a.status === 'fulfilled' ? a.value : undefined;
+const est: Visitors | undefined = v.status === 'fulfilled' ? v.value : undefined;
+const cfProblem = configured && a.status === 'rejected' ? message(a) : '';
+
 const countryName = (code: string) => (map.countries as Record<string, { n: string }>)[code]?.n ?? code;
 
-const sections: { title: string; rows: Row[]; total?: number }[] = data
+type Section = { title: string; rows: (Row & { note?: string })[] };
+const sections: Section[] = counter
 	? [
-			{ title: 'Device', rows: data.devices },
-			{ title: 'Operating system', rows: data.systems },
-			{ title: 'Country', rows: data.countries.slice(0, 12).map((r) => ({ ...r, name: countryName(r.name) })) },
-			...(est ? [{ title: 'Likely visitors by country', total: est.visitors, rows: est.countries.slice(0, 12).map((r) => ({ ...r, name: countryName(r.name) })) }] : []),
-			{ title: 'Pages', rows: data.pages },
-			{ title: 'Came from', rows: data.referrers },
+			{ title: 'Pages · average time on page', rows: counter.pages.map((p) => ({ ...p, note: duration(p.seconds) })) },
+			{ title: 'Country', rows: counter.countries.slice(0, 12).map((r) => ({ ...r, name: countryName(r.name) })) },
+			{ title: 'Device', rows: counter.devices },
+			{ title: 'Operating system', rows: counter.systems },
+			{ title: 'Came from', rows: counter.referrers },
 		]
 	: [];
 ---
@@ -53,7 +57,7 @@ const sections: { title: string; rows: Row[]; total?: number }[] = data
 	<section class="wrap head">
 		<p class="kicker">Private area</p>
 		<h1>Readers</h1>
-		<p class="deck">Real browsers only, bots left out. Your own visits to public pages are still counted.</p>
+		<p class="deck">Counted by the site itself: real browsers that kept a page open for a few seconds. Your own visits are left out.</p>
 		<p class="range">
 			{
 				RANGES.map((r) => (
@@ -66,64 +70,42 @@ const sections: { title: string; rows: Row[]; total?: number }[] = data
 	</section>
 
 	{
-		!configured && (
+		counterProblem && (
 			<section class="wrap note">
-				<h2>Not connected yet</h2>
-				<ol>
-					<li>In the Cloudflare dashboard create an API token with the permission <strong>Account · Account Analytics · Read</strong>.</li>
-					<li>Run <code>npx wrangler secret put CF_ANALYTICS_TOKEN</code> and paste it. For local use add the same line to <code>.dev.vars</code>.</li>
-					<li>Set <code>CF_ACCOUNT_ID</code> in <code>wrangler.jsonc</code> (and <code>.dev.vars</code>).</li>
-				</ol>
+				<h2>The counter could not be read</h2>
+				<p>The database said: {counterProblem}. If it mentions a missing table, the migration <code>0005_page_views.sql</code> has not been applied yet.</p>
 			</section>
 		)
 	}
 	{
-		estProblem && (
-			<section class="wrap note">
-				<h2>Visitor estimate not available</h2>
-				<p>Cloudflare said: {estProblem}. The token needs the permission Zone · Analytics · Read for this site.</p>
-			</section>
-		)
-	}
-	{
-		problem && (
-			<section class="wrap note">
-				<h2>Could not load the numbers</h2>
-				<p>Cloudflare said: {problem}</p>
-			</section>
-		)
-	}
-	{
-		data && (
+		counter && (
 			<>
 				<section class="wrap totals" aria-label="Totals">
 					<div class="tile tile--sun">
-						<p class="label">Visits</p>
-						<p class="big">{data.visits}</p>
-						<p class="small">Sessions in the last {range.label}</p>
+						<p class="label">Visitors</p>
+						<p class="big">{counter.visitors}</p>
+						<p class="small">People in the last {range.label}, each counted once per day</p>
 					</div>
-					{est && (
-						<div class="tile tile--pink">
-							<p class="label">Likely visitors</p>
-							<p class="big">{est.visitors}</p>
-							<p class="small">An estimate: {est.seen} addresses opened a page, the rest were bots or never loaded the styles</p>
-						</div>
-					)}
 					<div class="tile tile--mint">
 						<p class="label">Page views</p>
-						<p class="big">{data.loads}</p>
-						<p class="small">Pages opened</p>
+						<p class="big">{counter.views}</p>
+						<p class="small">Pages read for at least 3 seconds</p>
+					</div>
+					<div class="tile tile--pink">
+						<p class="label">Time on page</p>
+						<p class="big">{duration(counter.seconds)}</p>
+						<p class="small">Average time a page stayed open and visible</p>
 					</div>
 				</section>
-				{data.loads === 0 && (
+				{counter.views === 0 && (
 					<section class="wrap note">
-						<p>No visits in this period yet.</p>
+						<p>No visits counted in this period yet.</p>
 					</section>
 				)}
-				{data.countries.length > 0 && (
+				{counter.countries.length > 0 && (
 					<section class="wrap geo" aria-labelledby="geo-title">
 						<h2 id="geo-title" class="kicker">Page views by country</h2>
-						<WorldMap rows={data.countries} />
+						<WorldMap rows={counter.countries} />
 					</section>
 				)}
 				<section class="wrap lists">
@@ -136,9 +118,12 @@ const sections: { title: string; rows: Row[]; total?: number }[] = data
 								<ul>
 									{s.rows.map((r) => (
 										<li>
-											<span class="name">{r.name}</span>
+											<span class="name">
+												{r.name}
+												{r.note && <span class="small"> · {r.note}</span>}
+											</span>
 											<span class="bar" aria-hidden="true">
-												<i style={`width:${percent(r.loads, s.total ?? data.loads)}%`} />
+												<i style={`width:${percent(r.loads, counter.views)}%`} />
 											</span>
 											<span class="n">{r.loads}</span>
 										</li>
@@ -148,12 +133,37 @@ const sections: { title: string; rows: Row[]; total?: number }[] = data
 						</div>
 					))}
 				</section>
-				<section class="wrap foot">
-					<p class="small">Visits count sessions, not people. Likely visitors count network addresses that opened a page and loaded its styles, minus bots and you, so a person on two networks counts twice and a bot can slip through. Time spent on a page isn't measured.</p>
-				</section>
 			</>
 		)
 	}
+
+	<section class="wrap compare" aria-labelledby="compare-title">
+		<h2 id="compare-title" class="kicker">Cloudflare, for comparison</h2>
+		{!configured && <p class="small">Not connected: the CF_ANALYTICS_TOKEN secret or CF_ACCOUNT_ID is missing.</p>}
+		{cfProblem && <p class="small">Cloudflare said: {cfProblem}</p>}
+		{
+			(data || est) && (
+				<div class="cmp">
+					{data && (
+						<p>
+							<strong>{data.visits}</strong> visits and <strong>{data.loads}</strong> page views from Cloudflare Web Analytics. It misses anyone whose browser blocks its script, and counts your visits.
+						</p>
+					)}
+					{est && (
+						<p>
+							<strong>{est.visitors}</strong> likely visitors estimated from Cloudflare's request log ({est.seen} addresses opened a page). A guess from network addresses: it misses returning readers.
+						</p>
+					)}
+				</div>
+			)
+		}
+	</section>
+	<section class="wrap foot">
+		<p class="small">
+			No addresses are stored: a visitor is a code that changes every day and can't be traced back, so "visitors" over 7 or 30 days add up each day's visitors. Views under 3 seconds,
+			automated browsers and scripts that don't run JavaScript aren't counted; a bot running a real browser can still get in. Time on a page stops at 30 minutes.
+		</p>
+	</section>
 </BaseLayout>
 
 <style>
@@ -239,6 +249,17 @@ const sections: { title: string; rows: Row[]; total?: number }[] = data
 		text-align: right;
 		font-variant-numeric: tabular-nums;
 		font-weight: 800;
+	}
+	.compare {
+		padding-block: 8px 24px;
+		border-top: 3px solid var(--ink);
+	}
+	.compare h2 {
+		margin: 24px 0 8px;
+	}
+	.cmp p {
+		max-width: 72ch;
+		margin: 0 0 8px;
 	}
 	.foot {
 		padding-block: 0 56px;
