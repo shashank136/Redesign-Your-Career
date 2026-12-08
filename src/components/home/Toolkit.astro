@@ -1,5 +1,6 @@
 ---
 import { Image } from 'astro:assets';
+import defogCard from '../../assets/projects/defog-card-square.jpg';
 import shot from '../../assets/projects/planner.png';
 import ContentsList from '../ContentsList.astro';
 import Folio from '../Folio.astro';
@@ -34,18 +35,29 @@ const steps = [
 			</p>
 			<div class="also">
 				<p class="kicker">Also in the Toolkit</p>
-				<ContentsList
-					compact
-					items={[
-						{
-							num: department('toolkit').page,
-							kicker: 'Toolkit · Free to use',
-							title: 'Defog',
-							deck: 'Empty your mind, one page a night. Free · no account · saved on this device.',
-							href: '/defog/',
-						},
-					]}
-				/>
+				<div class="also-row">
+					<Image
+						src={defogCard}
+						alt="A brush-drawn head in profile, a tangle of blue lines where the thoughts are"
+						width={240}
+						height={240}
+						widths={[240, 480]}
+						sizes="120px"
+						loading="lazy"
+					/>
+					<ContentsList
+						compact
+						items={[
+							{
+								num: department('toolkit').page,
+								kicker: 'Toolkit · Free to use',
+								title: 'Defog',
+								deck: 'Empty your mind, one page a night. Free · no account · saved on this device.',
+								href: '/defog/',
+							},
+						]}
+					/>
+				</div>
 			</div>
 		</div>
 		<figure>
@@ -114,6 +126,18 @@ const steps = [
 	.also .kicker {
 		margin-bottom: 10px;
 	}
+	.also-row {
+		display: grid;
+		grid-template-columns: 120px 1fr;
+		gap: 18px;
+		align-items: center;
+	}
+	.also-row :global(img) {
+		display: block;
+		width: 120px;
+		height: 120px;
+		border: 3px solid var(--ink);
+	}
 	.note {
 		color: var(--grey);
 		font-size: 15px;
@@ -150,6 +174,14 @@ const steps = [
 		.sticker {
 			font-size: 20px;
 			right: 0;
+		}
+		.also-row {
+			grid-template-columns: 88px 1fr;
+			gap: 12px;
+		}
+		.also-row :global(img) {
+			width: 88px;
+			height: 88px;
 		}
 	}
 </style>
