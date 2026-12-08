@@ -1,7 +1,9 @@
 ---
 import { Image } from 'astro:assets';
 import shot from '../../assets/projects/planner.png';
+import ContentsList from '../ContentsList.astro';
 import Folio from '../Folio.astro';
+import { department } from '../../lib/departments';
 
 const steps = [
 	{ n: 1, text: 'Write each task into one of four boxes.', tone: 'sun' },
@@ -30,6 +32,21 @@ const steps = [
 				<a class="btn" href="/planner/">Open the free planner <span aria-hidden="true">&rarr;</span></a>
 				<span class="note">No account. Saved on this device.</span>
 			</p>
+			<div class="also">
+				<p class="kicker">Also in the Toolkit</p>
+				<ContentsList
+					compact
+					items={[
+						{
+							num: department('toolkit').page,
+							kicker: 'Toolkit · Free to use',
+							title: 'Defog',
+							deck: 'Empty your mind, one page a night. Free · no account · saved on this device.',
+							href: '/defog/',
+						},
+					]}
+				/>
+			</div>
 		</div>
 		<figure>
 			<Image
@@ -90,6 +107,12 @@ const steps = [
 		align-items: center;
 		gap: 14px;
 		margin: 28px 0 0;
+	}
+	.also {
+		margin-top: 36px;
+	}
+	.also .kicker {
+		margin-bottom: 10px;
 	}
 	.note {
 		color: var(--grey);

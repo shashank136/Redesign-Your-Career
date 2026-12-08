@@ -140,6 +140,10 @@ const { mode } = Astro.props;
 			}
 		</div>
 		<p class="pl-seednote" id="pl-seednote" hidden>Example tasks — delete them and add your own.</p>
+		<p class="pl-seednote pl-defog" id="pl-defog" hidden>
+			<a href={mode === 'me' ? '/me/defog/' : '/defog/'}>Head foggy? Empty it first in Defog <span aria-hidden="true">→</span></a>
+			<button type="button" id="pl-defog-x" aria-label="Hide this tip">×</button>
+		</p>
 		<p class="pl-pfoot">The Mindtrail · themindtrail.com — Star up to three. Do now, plan it, hand off, drop it.</p>
 	</section>
 

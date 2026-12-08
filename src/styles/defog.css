@@ -1,0 +1,533 @@
+/* Defog page only (imported by src/pages/defog.astro and src/pages/me/defog/index.astro). Tokens come from global.css.
+   Sizes follow the "single sheet" design: a 760px column, a 19px/32px ruled page. Parts are built by script, so this
+   is a plain stylesheet rather than a scoped <style>. */
+
+.defog {
+	padding-block: 48px 72px;
+}
+.df-sheet {
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+	max-width: 712px;
+	margin-inline: auto;
+}
+.df-sheet .folio {
+	margin: 0;
+}
+/* the long label wraps on a phone; the page number stays whole */
+.df-sheet .folio > span:last-child {
+	white-space: nowrap;
+}
+:where(.defog) button {
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+.defog :focus-visible,
+.df-dlg :focus-visible {
+	outline: 3px solid var(--cobalt);
+	outline-offset: 2px;
+}
+.df-head h1 {
+	margin: 0;
+	font-size: clamp(56px, 9vw, 96px);
+	line-height: 0.95;
+	letter-spacing: -0.04em;
+}
+.df-head .deck {
+	margin-top: 8px;
+}
+
+/* first visit: one step, in the planner guide's colours */
+.df-guide {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 20px;
+	padding: 18px 22px;
+	background: var(--cobalt);
+	color: #fff;
+}
+.df-guide[hidden] {
+	display: none;
+}
+.df-guide p {
+	flex: 1 1 280px;
+	margin: 0;
+	font-size: 17px;
+	line-height: 1.4;
+}
+.defog .df-guide button {
+	min-height: 44px;
+	padding: 0 18px;
+	border: 3px solid var(--sun);
+	background: var(--sun);
+	color: var(--ink);
+	font-size: 16px;
+	font-weight: 800;
+}
+.defog .df-guide :focus-visible {
+	outline-color: #fff;
+}
+
+/* calm, one-line notice: storage blocked or full */
+.df-notice {
+	margin: 0;
+	padding: 10px 14px;
+	border: 3px dashed var(--ink);
+	background: var(--sun);
+	font-size: 15px;
+	font-weight: 600;
+}
+.df-notice[hidden] {
+	display: none;
+}
+
+/* ---------- date bar ---------- */
+.df-datebar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px 12px;
+	padding: 12px 0;
+	border-top: 3px solid var(--ink);
+	border-bottom: 1px solid var(--line);
+}
+.df-step {
+	min-height: 44px;
+	padding: 10px 0;
+	border: 0;
+	background: none;
+	font-size: 14px;
+	font-weight: 600;
+}
+.defog .df-step:disabled {
+	color: var(--grey-soon);
+	cursor: default;
+}
+.df-date {
+	min-height: 44px;
+	padding: 4px 2px;
+	border: 0;
+	border-bottom: 2px dotted var(--ink);
+	background: none;
+	font-family: var(--font-serif);
+	font-size: 26px;
+	line-height: 1.2;
+}
+.df-date[aria-expanded='true'] {
+	border-bottom: 2px solid var(--cobalt);
+}
+.df-caret {
+	font-family: var(--font-body);
+	font-size: 14px;
+}
+
+/* ---------- the page ---------- */
+.df-prompt {
+	margin-bottom: -16px;
+	color: var(--cobalt);
+	font-family: var(--font-sign);
+	font-size: 34px;
+	font-weight: 700;
+	line-height: 1;
+}
+/* 19px type on 32px lines; the rule sits at the bottom of every line and scrolls with the text */
+.df-text {
+	display: block;
+	width: 100%;
+	min-height: 420px;
+	padding: 0 2px;
+	border: 0;
+	background: repeating-linear-gradient(var(--paper) 0 31px, var(--line) 31px 32px);
+	background-attachment: local;
+	color: var(--ink);
+	font-family: var(--font-body);
+	font-size: 19px;
+	line-height: 32px;
+	resize: vertical;
+}
+.df-text::placeholder {
+	color: var(--grey-soon);
+	opacity: 1;
+}
+.defog .df-text:focus-visible {
+	outline-offset: 6px;
+}
+
+/* ---------- plan tomorrow ---------- */
+.df-nudge {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 18px 20px;
+	background: var(--sun);
+}
+.df-nudge[hidden] {
+	display: none;
+}
+.df-nudge p {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+}
+.df-nudge strong {
+	font-size: 17px;
+}
+.df-nudge span {
+	font-size: 15px;
+}
+.df-nudge a {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	padding: 0 18px;
+	background: var(--ink);
+	color: #fff;
+	font-weight: 800;
+	text-decoration: none;
+}
+.df-nudge a:hover {
+	background: var(--cobalt);
+}
+
+/* ---------- footer line ---------- */
+.df-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px 12px;
+	color: var(--grey);
+	font-size: 14px;
+}
+.df-foot-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 20px;
+}
+/* actions that read as links (they are buttons: they open or download, they don't go anywhere) */
+.df-link {
+	min-height: 44px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--cobalt);
+	font-size: 14px;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.defog .df-link {
+	color: var(--cobalt);
+}
+.defog .df-link:hover {
+	color: var(--ink);
+}
+.defog .df-link:disabled {
+	color: var(--grey-soon);
+	text-decoration: none;
+	cursor: default;
+}
+.df-hint {
+	margin: -24px 0 0;
+	color: var(--grey);
+	font-size: 13px;
+	text-align: right;
+}
+.df-hint[hidden],
+.df-link[hidden] {
+	display: none;
+}
+.df-delete-row {
+	margin: -16px 0 0;
+}
+.defog #df-delete {
+	color: var(--grey);
+}
+.defog #df-delete:hover {
+	color: var(--ink);
+}
+
+/* ---------- dialogs ---------- */
+.df-dlg {
+	width: min(440px, calc(100vw - 32px));
+	max-width: none;
+	margin: auto;
+	padding: 20px;
+	border: 3px solid var(--ink);
+	background: var(--paper);
+	color: var(--ink);
+	box-shadow: var(--hard);
+}
+.df-dlg::backdrop {
+	background: rgb(0 0 0 / 0.45);
+}
+.df-dlg h2 {
+	margin: 0 0 10px;
+	font-size: 30px;
+	letter-spacing: -0.03em;
+}
+.df-dlg p {
+	margin: 0 0 16px;
+}
+.df-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 10px;
+}
+.df-btn {
+	min-height: 44px;
+	padding: 10px 16px;
+	border: 1px solid var(--ink);
+	background: var(--ink);
+	color: #fff;
+	font: inherit;
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+}
+.df-dlg .df-btn {
+	color: #fff;
+}
+.df-dlg .df-ghost {
+	background: var(--paper);
+	color: var(--ink);
+	font-weight: 600;
+}
+.df-dlg .df-primary {
+	border-color: var(--cobalt);
+	background: var(--cobalt);
+	color: #fff;
+}
+.df-btn:disabled,
+.df-dlg .df-btn:disabled {
+	border-color: var(--line);
+	background: var(--paper);
+	color: var(--grey-soon);
+	cursor: default;
+}
+
+/* ---------- jump to a day ---------- */
+.df-jump[open] {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+.df-jump p {
+	margin: 0;
+}
+.df-month {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.df-jump .df-month h2 {
+	margin: 0;
+	font-family: var(--font-serif);
+	font-size: 30px;
+	font-weight: 400;
+	letter-spacing: 0;
+}
+.df-mbtn {
+	width: 44px;
+	height: 44px;
+	border: 1px solid var(--ink);
+	background: var(--paper);
+	color: var(--ink);
+	font: inherit;
+	font-size: 20px;
+	line-height: 1;
+	cursor: pointer;
+}
+.df-mbtn:disabled {
+	border-color: var(--line);
+	color: var(--grey-soon);
+	cursor: default;
+}
+.df-cal {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 4px;
+	text-align: center;
+}
+.df-dow {
+	padding: 4px 0;
+	color: var(--grey);
+	font-size: 12px;
+	font-weight: 600;
+}
+.df-day {
+	width: 100%;
+	height: 48px;
+	font: inherit;
+	font-size: 15px;
+	line-height: 48px;
+}
+button.df-day {
+	padding: 0;
+	cursor: pointer;
+}
+.df-day--written {
+	border: 0;
+	background: var(--cobalt);
+	color: #fff;
+	font-weight: 700;
+}
+.df-day--today {
+	border: 3px solid var(--ink);
+	background: var(--sun);
+	color: var(--ink);
+	font-weight: 700;
+	line-height: 42px;
+}
+.df-day--blank {
+	border: 1px solid var(--line);
+	background: var(--paper);
+	color: var(--grey);
+}
+.df-day--blank:hover {
+	border-color: var(--ink);
+}
+.df-day--future {
+	display: block;
+	color: var(--grey-soon);
+}
+/* the page that is open now */
+.df-day[aria-current='date'] {
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 4px;
+}
+.df-jump :focus-visible {
+	outline-offset: 2px;
+}
+.df-day--written:focus-visible {
+	outline-color: var(--ink);
+}
+.df-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	color: var(--grey);
+	font-size: 13px;
+}
+.df-legend span {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.df-key {
+	width: 14px;
+	height: 14px;
+	box-sizing: border-box;
+}
+.df-key--written {
+	background: var(--cobalt);
+}
+.df-key--blank {
+	border: 1px solid var(--rule);
+}
+.df-key--today {
+	border: 2px solid var(--ink);
+	background: var(--sun);
+}
+.df-typed {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 10px;
+	padding-top: 14px;
+	border-top: 1px solid var(--line);
+}
+.df-typed label {
+	display: flex;
+	flex: 1 1 180px;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 13px;
+	font-weight: 600;
+}
+.df-typed input {
+	min-height: 44px;
+	box-sizing: border-box;
+	padding: 8px 10px;
+	border: 1px solid var(--ink);
+	background: var(--paper);
+	color: var(--ink);
+	font: inherit;
+	font-size: 15px;
+}
+.df-error {
+	flex: 1 0 100%;
+	color: var(--ink);
+	font-size: 13px;
+	font-weight: 600;
+}
+.df-error[hidden] {
+	display: none;
+}
+
+.df-download {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding-top: 14px;
+	border-top: 1px solid var(--line);
+}
+.df-dl-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 13px;
+	font-weight: 600;
+}
+.df-small {
+	color: var(--grey);
+	font-size: 12px;
+	font-weight: 400;
+}
+.df-small[hidden] {
+	display: none;
+}
+.df-dl-btns {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.df-dl-btns .df-btn {
+	flex: 1 1 160px;
+}
+
+@media (max-width: 720px) {
+	.defog {
+		padding-block: 32px 56px;
+	}
+	/* the date gets its own line, previous and next sit under it at either end */
+	.df-datebar {
+		display: grid;
+		grid-template-columns: 1fr auto;
+	}
+	.df-date {
+		order: -1;
+		grid-column: 1 / -1;
+		justify-self: start;
+		text-align: left;
+		font-size: 24px;
+	}
+	.df-step {
+		justify-self: start;
+	}
+	#df-next {
+		justify-self: end;
+	}
+}

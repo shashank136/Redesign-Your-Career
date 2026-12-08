@@ -43,4 +43,25 @@ export function startPlanner(store: Store, opts: { expeditions?: ExpeditionInfo[
 
 	initRouter((v) => v === 'timeblock' && day.refreshNow());
 	setInterval(day.refreshNow, 60_000);
+	initDefogTip();
+}
+
+/** The one-line pointer to Defog under the tasks, shown until it is dismissed (remembered in this browser). */
+function initDefogTip(): void {
+	const KEY = 'mindtrail.planner.defog-tip.v1';
+	const tip = $('#pl-defog');
+	try {
+		if (localStorage.getItem(KEY) === 'hidden') return;
+	} catch {
+		/* storage blocked: show it; it can still be hidden for this visit */
+	}
+	tip.hidden = false;
+	$('#pl-defog-x', tip).addEventListener('click', () => {
+		tip.hidden = true;
+		try {
+			localStorage.setItem(KEY, 'hidden');
+		} catch {
+			/* nothing more to do */
+		}
+	});
 }

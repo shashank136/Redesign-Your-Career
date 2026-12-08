@@ -24,6 +24,13 @@ const rows: Array<ContentsItem | undefined> = [
 		href: '/planner/',
 		highlight: true,
 	},
+	{
+		num: page('toolkit'),
+		kicker: 'Toolkit · Free to use',
+		title: 'Defog',
+		deck: 'Empty your mind, one page a night. Free · no account · saved on this device.',
+		href: '/defog/',
+	},
 	note && {
 		num: page('features'),
 		kicker: `Feature · ${categoryLabel(note.data.category)} · ${readingMinutes(note.body)} min`,

@@ -1,0 +1,106 @@
+---
+import Folio from './Folio.astro';
+
+interface Props {
+	/** visitor: pages saved in this browser (/defog/). me: also synced to the owner's account (/me/defog/). */
+	mode: 'visitor' | 'me';
+}
+const { mode } = Astro.props;
+---
+
+<div class="wrap defog" id="defog" data-mode={mode}>
+	<div class="df-sheet">
+		<Folio dept="toolkit" label={mode === 'me' ? 'Toolkit · Defog · synced to your account' : 'Toolkit · Defog · free · saved on this device'} />
+
+		<header class="df-head">
+			<h1>Defog</h1>
+			<p class="deck">Empty your mind, one page a night.</p>
+		</header>
+
+		{
+			mode === 'visitor' && (
+				<aside class="df-guide" id="df-guide" aria-label="Before you start" hidden>
+					<p>Write whatever is on your mind tonight. Only you see it. Then plan tomorrow.</p>
+					<button type="button" id="df-guide-ok">Got it</button>
+				</aside>
+			)
+		}
+
+		<p class="df-notice" id="df-notice" role="status" hidden>Couldn't save on this device. Download your pages to keep a copy.</p>
+
+		<div class="df-datebar">
+			<button type="button" class="df-step" id="df-prev"></button>
+			<button type="button" class="df-date" id="df-date" aria-haspopup="dialog"></button>
+			<button type="button" class="df-step" id="df-next"></button>
+		</div>
+
+		<label for="df-text" class="df-prompt">What's on your mind?</label>
+		<textarea id="df-text" class="df-text" placeholder="Start anywhere. Nobody else reads this." maxlength="100000" autocomplete="off"></textarea>
+
+		<div class="df-nudge" id="df-nudge" hidden>
+			<p>
+				<strong>Head a little clearer?</strong>
+				<span>Decide tomorrow now, so you don't have to decide it then.</span>
+			</p>
+			<a id="df-plan" href={mode === 'me' ? '/me/planner/' : '/planner/'}>Plan tomorrow <span aria-hidden="true">→</span></a>
+		</div>
+
+		<div class="df-foot">
+			<span id="df-status" role="status">{mode === 'me' ? 'Saved · synced to your account' : 'Saved as you type · blank days are never kept'}</span>
+			<span class="df-foot-links">
+				<button type="button" class="df-link" id="df-all" aria-haspopup="dialog">All pages (<span data-count>0</span>)</button>
+				<button type="button" class="df-link" id="df-dl-all">Download all (.md)</button>
+			</span>
+		</div>
+		<p class="df-hint" data-empty-hint hidden>Nothing to download yet.</p>
+
+		<p class="df-delete-row">
+			<button type="button" class="df-link" id="df-delete" hidden>Delete this page</button>
+		</p>
+	</div>
+</div>
+
+<dialog id="df-jump" class="df-dlg df-jump" aria-label="Jump to a day">
+	<div class="df-month">
+		<button type="button" class="df-mbtn" id="df-month-prev" aria-label="Previous month">←</button>
+		<h2 id="df-month-title" aria-live="polite"></h2>
+		<button type="button" class="df-mbtn" id="df-month-next" aria-label="Next month">→</button>
+	</div>
+	<div class="df-cal" id="df-cal">
+		{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <span class="df-dow" aria-hidden="true">{d}</span>)}
+	</div>
+	<p class="df-legend" aria-hidden="true">
+		<span><i class="df-key df-key--written"></i>You wrote</span>
+		<span><i class="df-key df-key--blank"></i>Nothing written</span>
+		<span><i class="df-key df-key--today"></i>Today</span>
+	</p>
+	<form class="df-typed" id="df-typed" novalidate>
+		<label>Or type a date <input type="date" id="df-typed-day" required /></label>
+		<button type="submit" class="df-btn">Go</button>
+		<button type="button" class="df-btn df-ghost" id="df-today">Today</button>
+		<p class="df-error" id="df-typed-err" role="alert" hidden>Pick today or an earlier day.</p>
+	</form>
+	<div class="df-download">
+		<p class="df-dl-head">
+			<span>Download your pages</span>
+			<span class="df-small">Markdown · blank days skipped</span>
+		</p>
+		<div class="df-dl-btns">
+			<button type="button" class="df-btn df-primary" id="df-dl-all-2">All pages (<span data-count>0</span>)</button>
+			<button type="button" class="df-btn df-ghost" id="df-dl-month"></button>
+		</div>
+		<p class="df-small" data-empty-hint hidden>Nothing to download yet.</p>
+	</div>
+	<div class="df-actions">
+		<button type="button" class="df-btn df-ghost" id="df-jump-close">Close</button>
+	</div>
+</dialog>
+
+<dialog id="df-dlg-delete" class="df-dlg" aria-labelledby="df-t-delete">
+	<h2 id="df-t-delete">Delete this page?</h2>
+	<p id="df-delete-q"></p>
+	<div class="df-actions">
+		<button type="button" class="df-btn df-ghost" id="df-delete-no">Keep it</button>
+		<button type="button" class="df-btn" id="df-delete-yes">Delete</button>
+	</div>
+</dialog>

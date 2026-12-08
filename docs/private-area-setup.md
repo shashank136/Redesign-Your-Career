@@ -206,3 +206,16 @@ Limits: Web Analytics has no IP, so the owner's own visits to public pages are s
 The map shapes (`src/lib/world-map.json`) come from Natural Earth 110m (public domain, via the `world-atlas` package), simplified once into one path per country code; Antarctica is left out. Regenerating it needs a one-off script, not a project dependency.
 
 **Likely visitors** (an estimate from Cloudflare's request statistics, not the Web Analytics script, so ad blockers don't hide readers): one network address that opened a page and loaded the stylesheet, minus bots, robot-paced addresses and the owner (found as whoever called `/api/me/*`). It needs the token to also have **Zone · Analytics · Read** on the `themindtrail.com` zone, and `CF_ZONE_ID` (not a secret) in `wrangler.jsonc`. Without that permission the page shows the other numbers and a "Visitor estimate not available" note. Limits: a person on two networks counts twice, a returning reader with a cached stylesheet can be missed, and a bot running a real browser from a cloud server can slip through. Addresses are never shown or stored.
+
+## Defog (`/defog/`, `/me/defog/`)
+
+A page of free text per local day. Visitors (`/defog/`, prerendered) keep their pages only in the browser
+(`localStorage` `mindtrail.defog.v1`, `src/scripts/defog/pages.ts`); nothing is sent anywhere, and the download is a
+Blob built in the browser. The owner's `/me/defog/` is the same page and the same browser copy, plus sync
+(`src/scripts/defog/sync.ts`): on load, when the tab comes back and when the connection returns, it merges the browser
+copy with `GET /api/me/defog` (newest `updatedAt` wins per day) and sends what this browser has newer; each saved day is
+also sent right away (`PUT /api/me/defog/{day}`, `DELETE /api/me/defog/{day}?updatedAt=`). A deletion is kept as a
+marker row (`deleted = 1`, empty text), so a device with an old copy can't bring it back. Server side:
+`src/lib/defog-api.ts`, table `defog_pages` (migration `0006_defog_pages.sql`). Page text is never logged. Apply in
+production with `npx wrangler d1 migrations apply mindtrail-planner --remote`; until then `/me/defog/` still saves in
+the browser and its footer says it will sync later.

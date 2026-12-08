@@ -1,0 +1,16 @@
+---
+import DefogApp from '../components/DefogApp.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/defog.css';
+---
+
+<BaseLayout
+	title="Defog — The Mindtrail"
+	description="Defog: empty your mind onto one blank page a night, then plan tomorrow. Free, no account, saved on this device."
+>
+	<DefogApp mode="visitor" />
+
+	<script>
+		import '../scripts/defog/main';
+	</script>
+</BaseLayout>
