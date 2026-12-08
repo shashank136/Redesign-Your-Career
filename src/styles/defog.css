@@ -438,6 +438,39 @@ button.df-day {
 	display: none;
 }
 
+.df-download {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding-top: 14px;
+	border-top: 1px solid var(--line);
+}
+.df-dl-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 13px;
+	font-weight: 600;
+}
+.df-small {
+	color: var(--grey);
+	font-size: 12px;
+	font-weight: 400;
+}
+.df-small[hidden] {
+	display: none;
+}
+.df-dl-btns {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.df-dl-btns .df-btn {
+	flex: 1 1 160px;
+}
+
 @media (max-width: 720px) {
 	.defog {
 		padding-block: 32px 56px;

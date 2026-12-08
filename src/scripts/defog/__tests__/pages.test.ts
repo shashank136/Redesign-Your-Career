@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STORAGE_KEY, createDefogStore, isDay, longDate, parseDoc, type StorageLike } from '../pages';
+import { STORAGE_KEY, createDefogStore, fileName, isDay, longDate, parseDoc, toMarkdown, type StorageLike } from '../pages';
 
 class MemoryStorage implements StorageLike {
 	data = new Map<string, string>();
@@ -109,5 +109,27 @@ describe('the store', () => {
 		expect(doc).toEqual({ version: 1, pages: { '2026-12-08': { text: 'ok', updatedAt: '2026-12-08T22:41:03.120Z' } } });
 		expect(parseDoc('not json')).toBe('foreign');
 		expect(parseDoc(null)).toBeNull();
+	});
+});
+
+describe('download', () => {
+	it('is oldest first, with the text exactly as written', () => {
+		const md = toMarkdown(
+			[
+				['2026-12-08', 'tonight\n\n# not a heading *really*'],
+				['2026-12-02', 'earlier'],
+			],
+			'2026-12-08',
+		);
+		expect(md).toBe(
+			'# Defog — The Mindtrail\nExported 2026-12-08 · 2 pages\n' +
+				'\n## Wednesday, December 2, 2026\n<!-- 2026-12-02 -->\n\nearlier\n' +
+				'\n## Tuesday, December 8, 2026\n<!-- 2026-12-08 -->\n\ntonight\n\n# not a heading *really*\n',
+		);
+		expect(toMarkdown([['2026-12-08', 'x']], '2026-12-08')).toContain('· 1 page\n');
+	});
+	it('names the files', () => {
+		expect(fileName('2026-12-08')).toBe('defog-all-2026-12-08.md');
+		expect(fileName('2026-12-08', '2026-11')).toBe('defog-2026-11.md');
 	});
 });

@@ -38,7 +38,12 @@ const { mode } = Astro.props;
 
 		<div class="df-foot">
 			<span id="df-status" role="status">{mode === 'me' ? 'Saved · synced to your account' : 'Saved as you type · blank days are never kept'}</span>
+			<span class="df-foot-links">
+				<button type="button" class="df-link" id="df-all" aria-haspopup="dialog">All pages (<span data-count>0</span>)</button>
+				<button type="button" class="df-link" id="df-dl-all">Download all (.md)</button>
+			</span>
 		</div>
+		<p class="df-hint" data-empty-hint hidden>Nothing to download yet.</p>
 
 		<p class="df-delete-row">
 			<button type="button" class="df-link" id="df-delete" hidden>Delete this page</button>
@@ -66,6 +71,17 @@ const { mode } = Astro.props;
 		<button type="button" class="df-btn df-ghost" id="df-today">Today</button>
 		<p class="df-error" id="df-typed-err" role="alert" hidden>Pick today or an earlier day.</p>
 	</form>
+	<div class="df-download">
+		<p class="df-dl-head">
+			<span>Download your pages</span>
+			<span class="df-small">Markdown · blank days skipped</span>
+		</p>
+		<div class="df-dl-btns">
+			<button type="button" class="df-btn df-primary" id="df-dl-all-2">All pages (<span data-count>0</span>)</button>
+			<button type="button" class="df-btn df-ghost" id="df-dl-month"></button>
+		</div>
+		<p class="df-small" data-empty-hint hidden>Nothing to download yet.</p>
+	</div>
 	<div class="df-actions">
 		<button type="button" class="df-btn df-ghost" id="df-jump-close">Close</button>
 	</div>

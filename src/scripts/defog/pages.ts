@@ -163,3 +163,15 @@ export function createDefogStore(opts: { storage?: StorageLike | null; now?: () 
 		},
 	};
 }
+
+// ---------- download (built in the browser; nothing is sent anywhere) ----------
+
+/** One Markdown file, oldest day first, each page's text exactly as written. */
+export function toMarkdown(pages: ReadonlyArray<[day: string, text: string]>, exportedOn: string): string {
+	const sorted = [...pages].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+	const head = `# Defog — The Mindtrail\nExported ${exportedOn} · ${sorted.length} ${sorted.length === 1 ? 'page' : 'pages'}\n`;
+	return head + sorted.map(([day, text]) => `\n## ${longDate(day, true)}\n<!-- ${day} -->\n\n${text}\n`).join('');
+}
+
+/** defog-all-2026-12-08.md, or defog-2026-12.md for one month. */
+export const fileName = (exportedOn: string, month?: string) => (month ? `defog-${month}.md` : `defog-all-${exportedOn}.md`);
