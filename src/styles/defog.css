@@ -1,4 +1,4 @@
-/* Defog page only (imported by src/pages/defog.astro and src/pages/me/defog.astro). Site tokens come from global.css.
+/* Defog page only (imported by src/pages/defog.astro and src/pages/me/defog/index.astro). Tokens come from global.css.
    Sizes follow the "single sheet" design: a 760px column, a 19px/32px ruled page. Parts are built by script, so this
    is a plain stylesheet rather than a scoped <style>. */
 
@@ -14,6 +14,10 @@
 }
 .df-sheet .folio {
 	margin: 0;
+}
+/* the long label wraps on a phone; the page number stays whole */
+.df-sheet .folio > span:last-child {
+	white-space: nowrap;
 }
 :where(.defog) button {
 	font: inherit;
