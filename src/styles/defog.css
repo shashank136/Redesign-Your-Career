@@ -3,7 +3,7 @@
    is a plain stylesheet rather than a scoped <style>. */
 
 .defog {
-	padding-block: 48px 72px;
+	padding-block: 32px 72px;
 }
 .df-sheet {
 	display: flex;
@@ -139,8 +139,10 @@
 .df-text {
 	display: block;
 	width: 100%;
-	min-height: 420px;
+	/* six ruled lines to start; app.ts grows it with the text, a whole line at a time */
+	min-height: 192px;
 	padding: 0 2px;
+	overflow: hidden;
 	border: 0;
 	background: repeating-linear-gradient(var(--paper) 0 31px, var(--line) 31px 32px);
 	background-attachment: local;
@@ -148,7 +150,7 @@
 	font-family: var(--font-body);
 	font-size: 19px;
 	line-height: 32px;
-	resize: vertical;
+	resize: none;
 }
 .df-text::placeholder {
 	color: var(--grey-soon);

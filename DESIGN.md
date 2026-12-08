@@ -28,7 +28,7 @@ Square corners everywhere. Rules are `3px solid var(--ink)` between sections and
 ## Layout
 - Content sits in `.wrap` (max 1440px, `padding-inline: var(--pad)`, 32px, 16px under 720px). Full-width blocks (cover, promise bar, back cover) sit outside it.
 - A page spread: `.spread` (padding and a 3px rule below), a `Folio`, then `.cols` (two columns that stack on a phone).
-- Header: interior pages show the logo, the five departments and the issue line; the home page shows only a thin issue strip. Below 1100px a "Contents" button opens a full-screen contents overlay.
+- Header: interior pages show the logo, the five departments and the issue line; the home page shows only a thin issue strip. From 768 to 1099px the nav sits on its own row under the logo; below 768px a "Contents" button opens a full-screen contents overlay.
 - Departments, and their fixed decorative page numbers: Toolkit · Planner 04, Features · Notes 10, Workshop · Projects 22, Field log · Expeditions 30, Editor · About 36 (`src/lib/departments.ts`).
 - Every page ends with the sun `BackCover` ("Get the next issue, free."), except `/me/*` and the 404.
 

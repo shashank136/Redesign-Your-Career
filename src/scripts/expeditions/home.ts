@@ -17,7 +17,8 @@ if (target) {
 	};
 
 	// Same markup as components/expeditions/ExpGrid.astro (year kind).
-	const grid = (columns: Column[]) => {
+	// One summary label for the whole grid; the squares themselves are decoration.
+	const grid = (columns: Column[], summary: string) => {
 		const box = el('div', 'xg fill');
 		box.style.setProperty('--cols', String(columns.length));
 		const scroll = el('div', 'xg-scroll');
@@ -32,18 +33,9 @@ if (target) {
 		});
 		inner.append(q);
 		const g = el('div', 'xg-grid');
-		g.setAttribute('role', 'group');
-		g.setAttribute('aria-label', `Activity in ${year}, one square per day`);
-		for (const col of columns)
-			for (const cell of col) {
-				const sq = el('span', cell ? `sq ${cell.future ? 'fut' : `s${Math.min(3, cell.count)}`}` : 'sq blank');
-				if (cell) {
-					sq.setAttribute('role', 'img');
-					sq.setAttribute('aria-label', cell.label);
-					sq.title = cell.label;
-				} else sq.setAttribute('aria-hidden', 'true');
-				g.append(sq);
-			}
+		g.setAttribute('role', 'img');
+		g.setAttribute('aria-label', summary);
+		for (const col of columns) for (const cell of col) g.append(el('span', cell ? `sq ${cell.future ? 'fut' : `s${Math.min(3, cell.count)}`}` : 'sq blank'));
 		inner.append(g);
 		scroll.append(inner);
 		box.append(scroll);
@@ -57,9 +49,9 @@ if (target) {
 		.then(([rows, data]: [Array<{ date: string; count: number }>, { running: number; expeditions: unknown[] }]) => {
 			const counts = new Map(rows.map((r) => [r.date, r.count]));
 			const columns = yearColumns(year, counts, day);
-			const { box, scroll } = grid(columns);
-			target.replaceChildren(box);
 			const days = activeDays(counts);
+			const { box, scroll } = grid(columns, `Expedition activity in ${year}: ${days ? `${days} active ${days === 1 ? 'day' : 'days'}` : 'none yet'}`);
+			target.replaceChildren(box);
 			const note = document.querySelector<HTMLElement>('#home-exp-note');
 			if (note && (days || data.running)) {
 				note.textContent = `${days} active ${days === 1 ? 'day' : 'days'} this year${data.running ? ` · ${data.running} in progress` : ''} · activity only, no names`;

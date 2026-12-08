@@ -3,7 +3,7 @@ import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import ContentsList, { type ContentsItem } from '../ContentsList.astro';
 import { categoryLabel } from '../../lib/categories';
-import { department } from '../../lib/departments';
+import { DEFOG, department } from '../../lib/departments';
 import { readingMinutes } from '../../lib/notes';
 
 interface Props {
@@ -25,7 +25,7 @@ const rows: Array<ContentsItem | undefined> = [
 		highlight: true,
 	},
 	{
-		num: page('toolkit'),
+		num: DEFOG.page,
 		kicker: 'Toolkit · Free to use',
 		title: 'Defog',
 		deck: 'Empty your mind, one page a night. Free · no account · saved on this device.',

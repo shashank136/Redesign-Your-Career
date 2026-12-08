@@ -1,5 +1,6 @@
 ---
 import Folio from './Folio.astro';
+import { DEFOG } from '../lib/departments';
 
 interface Props {
 	/** visitor: pages saved in this browser (/defog/). me: also synced to the owner's account (/me/defog/). */
@@ -10,7 +11,7 @@ const { mode } = Astro.props;
 
 <div class="wrap defog" id="defog" data-mode={mode}>
 	<div class="df-sheet">
-		<Folio dept="toolkit" label={mode === 'me' ? 'Toolkit · Defog · synced to your account' : 'Toolkit · Defog · free · saved on this device'} />
+		<Folio dept="toolkit" page={DEFOG.page} label={mode === 'me' ? 'Toolkit · Defog · synced to your account' : 'Toolkit · Defog · free · saved on this device'} />
 
 		<header class="df-head">
 			<h1>Defog</h1>

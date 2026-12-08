@@ -26,9 +26,9 @@ const columns = yearColumns(now.getFullYear(), new Map(), today);
 		<div class="panel">
 			<p class="kicker">This year, one square per day</p>
 			<div id="home-exp-grid">
-				<ExpGrid columns={columns} kind="year" label={`Activity in ${now.getFullYear()}, one square per day`} quarters={quarterStarts(columns)} />
+				<ExpGrid columns={columns} kind="year" summary label={`Expedition activity in ${now.getFullYear()}`} quarters={quarterStarts(columns)} />
 			</div>
-			<Legend kind="year" />
+			<Legend kind="year" future />
 			<p class="activity" id="home-exp-note" hidden></p>
 			<p class="empty deck" id="home-exp-empty">The first story arrives when the first expedition ends.</p>
 		</div>
@@ -65,6 +65,11 @@ const columns = yearColumns(now.getFullYear(), new Map(), today);
 	}
 	.empty {
 		margin-top: 14px;
+	}
+	/* days still to come: an outline that reads on the pink panel, unlike the grey "nothing done" fill */
+	.panel :global(.sq.fut) {
+		border-color: var(--ink);
+		opacity: 0.35;
 	}
 	@media (max-width: 720px) {
 		.panel {

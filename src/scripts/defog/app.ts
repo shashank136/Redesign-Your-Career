@@ -32,6 +32,13 @@ export function startDefog(store: DefogStore, opts: { planHref?: (tomorrow: stri
 	const del = $<HTMLButtonElement>('#df-delete');
 	const delDlg = $<HTMLDialogElement>('#df-dlg-delete');
 
+	/** Fit the page to its text, in whole 32px lines, never fewer than the six the stylesheet starts with. */
+	const LINE = 32;
+	const fit = () => {
+		text.style.height = 'auto';
+		text.style.height = `${Math.ceil(text.scrollHeight / LINE) * LINE}px`;
+	};
+
 	let day = today();
 	let dirty = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -75,10 +82,12 @@ export function startDefog(store: DefogStore, opts: { planHref?: (tomorrow: stri
 		save();
 		day = isDay(to) && to <= today() ? to : today();
 		text.value = store.text(day);
+		fit();
 		render();
 	}
 
 	text.addEventListener('input', () => {
+		fit();
 		dirty = true;
 		clearTimeout(timer);
 		timer = setTimeout(save, SAVE_DELAY_MS);
@@ -89,6 +98,7 @@ export function startDefog(store: DefogStore, opts: { planHref?: (tomorrow: stri
 	setInterval(render, 60_000); // after midnight "next day" opens up; the page shown doesn't change
 	addEventListener('storage', (e) => {
 		if ((e.key === null || e.key === STORAGE_KEY) && store.reload() && !dirty) text.value = store.text(day);
+		fit();
 		render();
 	});
 
@@ -102,12 +112,15 @@ export function startDefog(store: DefogStore, opts: { planHref?: (tomorrow: stri
 	$('#df-delete-no').addEventListener('click', () => delDlg.close());
 	$('#df-delete-yes').addEventListener('click', () => {
 		text.value = '';
+		fit();
 		dirty = true;
 		save();
 		delDlg.close();
 		text.focus();
 	});
 
+	addEventListener('resize', fit); // a narrower page wraps into more lines
+	void document.fonts?.ready.then(fit); // the web font can wrap lines differently from the fallback
 	go(day);
 	return {
 		get day() {
@@ -117,6 +130,7 @@ export function startDefog(store: DefogStore, opts: { planHref?: (tomorrow: stri
 		save,
 		refresh() {
 			if (!dirty) text.value = store.text(day);
+			fit();
 			render();
 		},
 		onSaved: (fn) => void saved.push(fn),

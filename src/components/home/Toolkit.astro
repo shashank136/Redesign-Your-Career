@@ -4,7 +4,7 @@ import defogCard from '../../assets/projects/defog-card-square.jpg';
 import shot from '../../assets/projects/planner.png';
 import ContentsList from '../ContentsList.astro';
 import Folio from '../Folio.astro';
-import { department } from '../../lib/departments';
+import { DEFOG } from '../../lib/departments';
 
 const steps = [
 	{ n: 1, text: 'Write each task into one of four boxes.', tone: 'sun' },
@@ -49,7 +49,7 @@ const steps = [
 						compact
 						items={[
 							{
-								num: department('toolkit').page,
+								num: DEFOG.page,
 								kicker: 'Toolkit · Free to use',
 								title: 'Defog',
 								deck: 'Empty your mind, one page a night. Free · no account · saved on this device.',

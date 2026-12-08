@@ -35,7 +35,7 @@ const overlayItems = DEPARTMENTS.flatMap((d) => [
 		href: d.href,
 		highlight: d.key === 'toolkit',
 	},
-	...(d.more ?? []).map((m) => ({ num: d.page, kicker: `${d.dept} \u00b7 Free`, title: m.name, href: m.href })),
+	...(d.more ?? []).map((m) => ({ num: m.page, kicker: `${d.dept} \u00b7 Free`, title: m.name, href: m.href })),
 ]);
 ---
 
@@ -135,7 +135,7 @@ const overlayItems = DEPARTMENTS.flatMap((d) => [
 		if ((e.target as Element).closest('a')) menu.close();
 	});
 	// Growing past the breakpoint while open would leave an invisible overlay.
-	matchMedia('(min-width: 1100px)').addEventListener('change', (e) => e.matches && menu.close());
+	matchMedia('(min-width: 768px)').addEventListener('change', (e) => e.matches && menu.close());
 
 	// Anchor links keep headings clear of the header: --header-h is its real height (it includes the safe area).
 	const setHeight = () => root.style.setProperty('--header-h', `${header.offsetHeight}px`);
@@ -265,13 +265,37 @@ const overlayItems = DEPARTMENTS.flatMap((d) => [
 	.desktop a[aria-current='page'] {
 		border-bottom-color: var(--cobalt);
 	}
-	@media (min-width: 1100px) {
+	/* Tablets and small laptops: the full nav on its own row under the logo. */
+	@media (min-width: 768px) {
+		.bar {
+			flex-wrap: wrap;
+		}
 		.desktop {
 			display: flex;
-			gap: 20px;
+			flex-wrap: wrap;
+			gap: 0 14px;
 		}
 		.btn-menu {
 			display: none;
+		}
+	}
+	@media (min-width: 768px) and (max-width: 1099px) {
+		.bar {
+			padding-bottom: 0;
+		}
+		.desktop {
+			flex: 1 0 100%;
+		}
+		.desktop .sub {
+			margin-left: -8px;
+		}
+	}
+	@media (min-width: 1100px) {
+		.bar {
+			flex-wrap: nowrap;
+		}
+		.desktop {
+			gap: 20px;
 		}
 		/* Home: only a thin issue strip; the cover masthead is the brand. */
 		.home .brand {

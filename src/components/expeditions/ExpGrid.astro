@@ -14,8 +14,10 @@ interface Props {
 	/** first column of each quarter, for JAN-MAR labels above the year grid */
 	quarters?: number[];
 	small?: boolean;
+	/** One label for the whole grid (role img) instead of a label per day: for a summary like the home page's. */
+	summary?: boolean;
 }
-const { columns, kind, label, scrollTo = 0, quarters, small = false } = Astro.props;
+const { columns, kind, label, scrollTo = 0, quarters, small = false, summary = false } = Astro.props;
 const names = ['JAN – MAR', 'APR – JUN', 'JUL – SEP', 'OCT – DEC'];
 const shade = (n: number) => (kind === 'year' ? `s${Math.min(3, n)}` : n > 0 ? 's2' : 's0');
 ---
@@ -30,11 +32,13 @@ const shade = (n: number) => (kind === 'year' ? `s${Math.min(3, n)}` : n > 0 ? '
 					</div>
 				)
 			}
-			<div class="xg-grid" role="group" aria-label={label}>
+			<div class="xg-grid" role={summary ? 'img' : 'group'} aria-label={label}>
 				{
 					columns.flatMap((col) =>
 						col.map((cell) =>
-							cell ? (
+							cell && summary ? (
+								<span class:list={['sq', cell.future ? 'fut' : shade(cell.count)]} />
+							) : cell ? (
 								<span class:list={['sq', cell.future ? 'fut' : shade(cell.count)]} role="img" aria-label={cell.label} title={cell.label} />
 							) : (
 								<span class="sq blank" aria-hidden="true" />
