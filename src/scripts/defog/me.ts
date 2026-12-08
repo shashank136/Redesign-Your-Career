@@ -2,6 +2,7 @@
 import { startDefog } from './app';
 import { initDownload } from './download';
 import { initJump } from './jump';
+import { initMonth } from './month';
 import { createDefogStore } from './pages';
 import { startSync, type SyncStatus } from './sync';
 import { $ } from '../planner/ui';
@@ -10,6 +11,7 @@ const store = createDefogStore();
 // The signed-in planner opens any day (?day=), so "Plan tomorrow" goes straight to tomorrow's page.
 const page = startDefog(store, { planHref: (tomorrow) => `/me/planner/?day=${tomorrow}` });
 initDownload(store, page, initJump(store, page));
+initMonth(store, page);
 
 const status = $('#df-status');
 const TEXT: Record<Exclude<SyncStatus, 'signin'>, string> = {

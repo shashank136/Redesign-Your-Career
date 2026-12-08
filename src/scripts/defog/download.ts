@@ -7,7 +7,7 @@ import { fileName, toMarkdown, type DefogStore } from './pages';
 import type { Jump } from './jump';
 
 export function initDownload(store: DefogStore, page: DefogPage, jump: Jump): void {
-	const allBtns = [$<HTMLButtonElement>('#df-dl-all'), $<HTMLButtonElement>('#df-dl-all-2')];
+	const allBtns = [...document.querySelectorAll<HTMLButtonElement>('[data-dl-all]')];
 	const monthBtn = $<HTMLButtonElement>('#df-dl-month');
 
 	/** Pages up to today (a page dated later can only come from a changed clock or hand-edited storage). */
