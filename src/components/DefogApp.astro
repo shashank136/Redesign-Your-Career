@@ -1,4 +1,6 @@
 ---
+import { Image } from 'astro:assets';
+import card from '../assets/projects/defog-card-square.jpg';
 import Folio from './Folio.astro';
 import { DEFOG } from '../lib/departments';
 
@@ -10,6 +12,12 @@ const { mode } = Astro.props;
 ---
 
 <div class="wrap defog" id="defog" data-mode={mode}>
+	{/* wide screens only (1100px and up), like the article's left rail and right margin */}
+	<figure class="df-rail df-rail--left">
+		<Image src={card} alt="A brush-drawn head in profile, a tangle of blue lines where the thoughts are" width={200} height={200} widths={[200, 400]} sizes="200px" loading="lazy" />
+		<figcaption>Fog in, clarity out.</figcaption>
+	</figure>
+
 	<div class="df-sheet">
 		<Folio dept="toolkit" page={DEFOG.page} label={mode === 'me' ? 'Toolkit · Defog · synced to your account' : 'Toolkit · Defog · free · saved on this device'} />
 
@@ -50,7 +58,7 @@ const { mode } = Astro.props;
 			<span id="df-status" role="status">{mode === 'me' ? 'Saved · synced to your account' : 'Saved as you type · blank days are never kept'}</span>
 			<span class="df-foot-links">
 				<button type="button" class="df-link" id="df-all" aria-haspopup="dialog">All pages (<span data-count>0</span>)</button>
-				<button type="button" class="df-link" id="df-dl-all">Download all (.md)</button>
+				<button type="button" class="df-link" id="df-dl-all" data-dl-all>Download all (.md)</button>
 			</span>
 		</div>
 		<p class="df-hint" data-empty-hint hidden>Nothing to download yet.</p>
@@ -59,6 +67,15 @@ const { mode } = Astro.props;
 			<button type="button" class="df-link" id="df-delete" hidden>Delete this page</button>
 		</p>
 	</div>
+
+	<aside class="df-rail df-rail--right" aria-labelledby="df-mini-title">
+		<p class="kicker" id="df-mini-title">This month</p>
+		<p class="df-mini-month" id="df-mini-month"></p>
+		<div class="df-cal df-cal--mini" id="df-mini">
+			{['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => <span class="df-dow" aria-hidden="true">{d}</span>)}
+		</div>
+		<button type="button" class="df-link" data-dl-all>Download all (.md)</button>
+	</aside>
 </div>
 
 <dialog id="df-jump" class="df-dlg df-jump" aria-label="Jump to a day">
@@ -87,7 +104,7 @@ const { mode } = Astro.props;
 			<span class="df-small">Markdown · blank days skipped</span>
 		</p>
 		<div class="df-dl-btns">
-			<button type="button" class="df-btn df-primary" id="df-dl-all-2">All pages (<span data-count>0</span>)</button>
+			<button type="button" class="df-btn df-primary" id="df-dl-all-2" data-dl-all>All pages (<span data-count>0</span>)</button>
 			<button type="button" class="df-btn df-ghost" id="df-dl-month"></button>
 		</div>
 		<p class="df-small" data-empty-hint hidden>Nothing to download yet.</p>

@@ -15,6 +15,28 @@ export interface Jump {
 	onRender(fn: () => void): void;
 }
 
+/**
+ * Draw a month's day cells into a calendar grid (after its weekday headings): written, today, blank and future days,
+ * each past day a button carrying its date in data-day. Shared by the Jump dialog and the wide-screen "This month".
+ */
+export function fillMonth(cal: HTMLElement, month: string, store: DefogStore, openDay: string): void {
+	const { lead, cells } = monthCells(month, today(), new Set(store.days()));
+	cal.querySelectorAll('.df-cell').forEach((c) => c.remove());
+	for (let i = 0; i < lead; i++) cal.append(Object.assign(document.createElement('span'), { className: 'df-cell' }));
+	for (const c of cells) {
+		const el = document.createElement(c.state === 'future' ? 'span' : 'button');
+		el.className = `df-cell df-day df-day--${c.state}`;
+		el.textContent = String(c.n);
+		if (el instanceof HTMLButtonElement) {
+			el.type = 'button';
+			el.dataset.day = c.day;
+			el.setAttribute('aria-label', c.label);
+			if (c.day === openDay) el.setAttribute('aria-current', 'date');
+		}
+		cal.append(el);
+	}
+}
+
 export function initJump(store: DefogStore, page: DefogPage): Jump {
 	const dlg = $<HTMLDialogElement>('#df-jump');
 	const dateBtn = $<HTMLButtonElement>('#df-date');
@@ -32,21 +54,7 @@ export function initJump(store: DefogStore, page: DefogPage): Jump {
 		if (month > now.slice(0, 7)) month = now.slice(0, 7);
 		title.textContent = monthTitle(month);
 		nextM.disabled = month >= now.slice(0, 7);
-		const { lead, cells } = monthCells(month, now, new Set(store.days()));
-		cal.querySelectorAll('.df-cell').forEach((c) => c.remove());
-		for (let i = 0; i < lead; i++) cal.append(Object.assign(document.createElement('span'), { className: 'df-cell' }));
-		for (const c of cells) {
-			const el = document.createElement(c.state === 'future' ? 'span' : 'button');
-			el.className = `df-cell df-day df-day--${c.state}`;
-			el.textContent = String(c.n);
-			if (el instanceof HTMLButtonElement) {
-				el.type = 'button';
-				el.dataset.day = c.day;
-				el.setAttribute('aria-label', c.label);
-				if (c.day === page.day) el.setAttribute('aria-current', 'date');
-			}
-			cal.append(el);
-		}
+		fillMonth(cal, month, store, page.day);
 		typed.max = now;
 		rendered.forEach((fn) => fn());
 	}
