@@ -1,8 +1,10 @@
 ---
 interface Props {
 	kind: 'year' | 'expedition';
+	/** Also show the "still to come" square (the home page's year grid). */
+	future?: boolean;
 }
-const { kind } = Astro.props;
+const { kind, future = false } = Astro.props;
 ---
 
 <p class="xg-legend">
@@ -14,6 +16,7 @@ const { kind } = Astro.props;
 				<span class="sq s1" aria-hidden="true" />1
 				<span class="sq s2" aria-hidden="true" />2
 				<span class="sq s3" aria-hidden="true" />3
+				{future && <><span class="sq fut" aria-hidden="true" />Still to come</>}
 			</>
 		) : (
 			<>

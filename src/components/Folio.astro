@@ -5,16 +5,18 @@ interface Props {
 	dept: Department['key'];
 	/** Replaces the department name on the left, e.g. "Feature · Career". */
 	label?: string;
+	/** Replaces the department's page number (a page with its own folio, like Defog's 05). */
+	page?: string;
 	class?: string;
 }
 
-const { dept, label, class: className } = Astro.props;
+const { dept, label, page, class: className } = Astro.props;
 const d = department(dept);
 ---
 
 <p class:list={['folio', className]}>
 	<span>{label ?? d.dept}</span>
-	<span>P. {d.page}</span>
+	<span>P. {page ?? d.page}</span>
 </p>
 
 <style>

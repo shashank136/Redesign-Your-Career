@@ -7,12 +7,20 @@ export interface Department {
 	name: string;
 	href: string;
 	page: string;
-	/** More pages of the same department, listed after the main one: Toolkit · Planner · Defog. */
-	more?: Array<{ name: string; href: string }>;
+	/** More pages of the same department, listed after the main one (Toolkit · Planner · Defog), each with its own folio. */
+	more?: SubPage[];
+}
+export interface SubPage {
+	name: string;
+	href: string;
+	page: string;
 }
 
+/** Defog: in the Toolkit beside the planner, on its own folio page. */
+export const DEFOG: SubPage = { name: 'Defog', href: '/defog/', page: '05' };
+
 export const DEPARTMENTS: Department[] = [
-	{ key: 'toolkit', dept: 'Toolkit', name: 'Planner', href: '/planner/', page: '04', more: [{ name: 'Defog', href: '/defog/' }] },
+	{ key: 'toolkit', dept: 'Toolkit', name: 'Planner', href: '/planner/', page: '04', more: [DEFOG] },
 	{ key: 'features', dept: 'Features', name: 'Notes', href: '/blog/', page: '10' },
 	{ key: 'workshop', dept: 'Workshop', name: 'Projects', href: '/projects/', page: '22' },
 	{ key: 'field-log', dept: 'Field log', name: 'Expeditions', href: '/expeditions/', page: '30' },
