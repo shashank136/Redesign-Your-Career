@@ -17,6 +17,15 @@ const { mode } = Astro.props;
 			<p class="deck">Empty your mind, one page a night.</p>
 		</header>
 
+		{
+			mode === 'visitor' && (
+				<aside class="df-guide" id="df-guide" aria-label="Before you start" hidden>
+					<p>Write whatever is on your mind tonight. Only you see it. Then plan tomorrow.</p>
+					<button type="button" id="df-guide-ok">Got it</button>
+				</aside>
+			)
+		}
+
 		<p class="df-notice" id="df-notice" role="status" hidden>Couldn't save on this device. Download your pages to keep a copy.</p>
 
 		<div class="df-datebar">

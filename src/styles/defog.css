@@ -35,6 +35,39 @@
 	margin-top: 8px;
 }
 
+/* first visit: one step, in the planner guide's colours */
+.df-guide {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 20px;
+	padding: 18px 22px;
+	background: var(--cobalt);
+	color: #fff;
+}
+.df-guide[hidden] {
+	display: none;
+}
+.df-guide p {
+	flex: 1 1 280px;
+	margin: 0;
+	font-size: 17px;
+	line-height: 1.4;
+}
+.defog .df-guide button {
+	min-height: 44px;
+	padding: 0 18px;
+	border: 3px solid var(--sun);
+	background: var(--sun);
+	color: var(--ink);
+	font-size: 16px;
+	font-weight: 800;
+}
+.defog .df-guide :focus-visible {
+	outline-color: #fff;
+}
+
 /* calm, one-line notice: storage blocked or full */
 .df-notice {
 	margin: 0;

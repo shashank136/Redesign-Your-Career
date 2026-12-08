@@ -584,6 +584,31 @@
 .pl-seednote[hidden] {
 	display: none;
 }
+/* the dismissible pointer to Defog: the seed note's look, with a link and a close button */
+.pl-defog {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 0;
+}
+.pl-defog a {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3em;
+	min-height: 44px;
+	color: var(--grey);
+}
+.pl-defog a:hover {
+	color: var(--ink);
+}
+.planner #pl-defog-x {
+	width: 44px;
+	height: 44px;
+	border: 0;
+	background: none;
+	color: var(--grey);
+	font-size: 18px;
+}
 
 /* ---------- time-block ---------- */
 .pl-tb {
@@ -1143,6 +1168,7 @@
 	.pl-mv,
 	.pl-ctl,
 	.pl-seednote,
+	.pl-defog,
 	.pl-ic[data-act='del'],
 	.pl-ic[data-act='edit'],
 	.pl-opts,

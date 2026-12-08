@@ -12,6 +12,7 @@ const isHome = path === '/';
 const ownerLinks = [
 	{ href: '/me/', label: 'Home' },
 	{ href: '/me/planner/', label: 'Planner' },
+	{ href: '/me/defog/', label: 'Defog' },
 	{ href: '/me/expeditions/', label: 'Expeditions' },
 	{ href: '/', label: 'Public site' },
 	{ href: '/cdn-cgi/access/logout', label: 'Sign out' },
@@ -22,14 +23,20 @@ const here = (href: string) => (href === '/me/' ? /^\/me\/?$/.test(path) : href.
 const activeDept = inMe ? undefined : departmentFor(path);
 const issue = `No. ${ISSUE_NUMBER} \u00b7 ${issueDate()}`;
 
+// On a page listed under a department's `more` (Defog), that link is the current one rather than the department's.
+const subPage = (d: (typeof DEPARTMENTS)[number]) => d.more?.find((m) => path.startsWith(m.href.replace(/\/$/, '')));
+
 // Phone and tablet contents list: the same numbers as the folios.
-const overlayItems = DEPARTMENTS.map((d) => ({
-	num: d.page,
-	kicker: d.key === 'toolkit' ? `${d.dept} \u00b7 Free` : d.dept,
-	title: d.name,
-	href: d.href,
-	highlight: d.key === 'toolkit',
-}));
+const overlayItems = DEPARTMENTS.flatMap((d) => [
+	{
+		num: d.page,
+		kicker: d.key === 'toolkit' ? `${d.dept} \u00b7 Free` : d.dept,
+		title: d.name,
+		href: d.href,
+		highlight: d.key === 'toolkit',
+	},
+	...(d.more ?? []).map((m) => ({ num: d.page, kicker: `${d.dept} \u00b7 Free`, title: m.name, href: m.href })),
+]);
 ---
 
 <header class:list={['section', 'site', { home: isHome }]}>
@@ -51,9 +58,16 @@ const overlayItems = DEPARTMENTS.map((d) => ({
 							</a>
 						))
 					: DEPARTMENTS.map((d) => (
-							<a href={d.href} aria-current={d.key === activeDept ? 'page' : undefined}>
-								{d.dept} <span class="n">&middot; {d.name}</span>
-							</a>
+							<>
+								<a href={d.href} aria-current={d.key === activeDept && !subPage(d) ? 'page' : undefined}>
+									{d.dept} <span class="n">&middot; {d.name}</span>
+								</a>
+								{d.more?.map((m) => (
+									<a class="sub" href={m.href} aria-current={subPage(d) === m ? 'page' : undefined}>
+										<span class="n">&middot; {m.name}</span>
+									</a>
+								))}
+							</>
 						))
 			}
 		</nav>
@@ -242,6 +256,10 @@ const overlayItems = DEPARTMENTS.map((d) => ({
 	}
 	.desktop .n {
 		color: var(--cobalt);
+	}
+	/* "· Defog" sits right after "Toolkit · Planner", as part of the same department */
+	.desktop .sub {
+		margin-left: -14px;
 	}
 	.desktop a:hover,
 	.desktop a[aria-current='page'] {
