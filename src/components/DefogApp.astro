@@ -46,6 +46,31 @@ const { mode } = Astro.props;
 	</div>
 </div>
 
+<dialog id="df-jump" class="df-dlg df-jump" aria-label="Jump to a day">
+	<div class="df-month">
+		<button type="button" class="df-mbtn" id="df-month-prev" aria-label="Previous month">←</button>
+		<h2 id="df-month-title" aria-live="polite"></h2>
+		<button type="button" class="df-mbtn" id="df-month-next" aria-label="Next month">→</button>
+	</div>
+	<div class="df-cal" id="df-cal">
+		{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <span class="df-dow" aria-hidden="true">{d}</span>)}
+	</div>
+	<p class="df-legend" aria-hidden="true">
+		<span><i class="df-key df-key--written"></i>You wrote</span>
+		<span><i class="df-key df-key--blank"></i>Nothing written</span>
+		<span><i class="df-key df-key--today"></i>Today</span>
+	</p>
+	<form class="df-typed" id="df-typed" novalidate>
+		<label>Or type a date <input type="date" id="df-typed-day" required /></label>
+		<button type="submit" class="df-btn">Go</button>
+		<button type="button" class="df-btn df-ghost" id="df-today">Today</button>
+		<p class="df-error" id="df-typed-err" role="alert" hidden>Pick today or an earlier day.</p>
+	</form>
+	<div class="df-actions">
+		<button type="button" class="df-btn df-ghost" id="df-jump-close">Close</button>
+	</div>
+</dialog>
+
 <dialog id="df-dlg-delete" class="df-dlg" aria-labelledby="df-t-delete">
 	<h2 id="df-t-delete">Delete this page?</h2>
 	<p id="df-delete-q"></p>

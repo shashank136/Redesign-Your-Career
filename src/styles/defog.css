@@ -15,7 +15,7 @@
 .df-sheet .folio {
 	margin: 0;
 }
-.defog button {
+:where(.defog) button {
 	font: inherit;
 	color: inherit;
 	cursor: pointer;
@@ -276,6 +276,166 @@
 	background: var(--paper);
 	color: var(--grey-soon);
 	cursor: default;
+}
+
+/* ---------- jump to a day ---------- */
+.df-jump[open] {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+.df-jump p {
+	margin: 0;
+}
+.df-month {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.df-jump .df-month h2 {
+	margin: 0;
+	font-family: var(--font-serif);
+	font-size: 30px;
+	font-weight: 400;
+	letter-spacing: 0;
+}
+.df-mbtn {
+	width: 44px;
+	height: 44px;
+	border: 1px solid var(--ink);
+	background: var(--paper);
+	color: var(--ink);
+	font: inherit;
+	font-size: 20px;
+	line-height: 1;
+	cursor: pointer;
+}
+.df-mbtn:disabled {
+	border-color: var(--line);
+	color: var(--grey-soon);
+	cursor: default;
+}
+.df-cal {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 4px;
+	text-align: center;
+}
+.df-dow {
+	padding: 4px 0;
+	color: var(--grey);
+	font-size: 12px;
+	font-weight: 600;
+}
+.df-day {
+	width: 100%;
+	height: 48px;
+	font: inherit;
+	font-size: 15px;
+	line-height: 48px;
+}
+button.df-day {
+	padding: 0;
+	cursor: pointer;
+}
+.df-day--written {
+	border: 0;
+	background: var(--cobalt);
+	color: #fff;
+	font-weight: 700;
+}
+.df-day--today {
+	border: 3px solid var(--ink);
+	background: var(--sun);
+	color: var(--ink);
+	font-weight: 700;
+	line-height: 42px;
+}
+.df-day--blank {
+	border: 1px solid var(--line);
+	background: var(--paper);
+	color: var(--grey);
+}
+.df-day--blank:hover {
+	border-color: var(--ink);
+}
+.df-day--future {
+	display: block;
+	color: var(--grey-soon);
+}
+/* the page that is open now */
+.df-day[aria-current='date'] {
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 4px;
+}
+.df-jump :focus-visible {
+	outline-offset: 2px;
+}
+.df-day--written:focus-visible {
+	outline-color: var(--ink);
+}
+.df-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	color: var(--grey);
+	font-size: 13px;
+}
+.df-legend span {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.df-key {
+	width: 14px;
+	height: 14px;
+	box-sizing: border-box;
+}
+.df-key--written {
+	background: var(--cobalt);
+}
+.df-key--blank {
+	border: 1px solid var(--rule);
+}
+.df-key--today {
+	border: 2px solid var(--ink);
+	background: var(--sun);
+}
+.df-typed {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 10px;
+	padding-top: 14px;
+	border-top: 1px solid var(--line);
+}
+.df-typed label {
+	display: flex;
+	flex: 1 1 180px;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 13px;
+	font-weight: 600;
+}
+.df-typed input {
+	min-height: 44px;
+	box-sizing: border-box;
+	padding: 8px 10px;
+	border: 1px solid var(--ink);
+	background: var(--paper);
+	color: var(--ink);
+	font: inherit;
+	font-size: 15px;
+}
+.df-error {
+	flex: 1 0 100%;
+	color: var(--ink);
+	font-size: 13px;
+	font-weight: 600;
+}
+.df-error[hidden] {
+	display: none;
 }
 
 @media (max-width: 720px) {

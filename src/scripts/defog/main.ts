@@ -1,5 +1,8 @@
 // Entry of the public Defog page (/defog/): pages are kept in this browser only.
 import { startDefog } from './app';
+import { initJump } from './jump';
 import { createDefogStore } from './pages';
 
-startDefog(createDefogStore());
+const store = createDefogStore();
+const page = startDefog(store);
+initJump(store, page);
