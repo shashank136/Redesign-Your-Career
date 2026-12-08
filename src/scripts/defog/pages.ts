@@ -175,3 +175,50 @@ export function toMarkdown(pages: ReadonlyArray<[day: string, text: string]>, ex
 
 /** defog-all-2026-12-08.md, or defog-2026-12.md for one month. */
 export const fileName = (exportedOn: string, month?: string) => (month ? `defog-${month}.md` : `defog-all-${exportedOn}.md`);
+
+// ---------- owner sync (used by me.ts; visitors never sync) ----------
+
+/** A page as the server sends and takes it: `deleted` marks a removal (empty text). */
+export interface WirePage {
+	day: string;
+	text: string;
+	updatedAt: string;
+	deleted?: true;
+}
+
+/** This browser's version of a day for the server: the page, or its deletion marker. null = nothing to say. */
+export function localEntry(doc: Doc, day: string): WirePage | null {
+	const page = doc.pages[day];
+	if (page) return { day, text: page.text, updatedAt: page.updatedAt };
+	const gone = doc.deleted?.[day];
+	return gone ? { day, text: '', updatedAt: gone, deleted: true } : null;
+}
+
+/**
+ * Merge this browser's copy with the server's, per day: the newer updatedAt wins (a tie keeps both as they are).
+ * Returns the merged copy for this browser, and what the server should be sent (days this browser has newer).
+ */
+export function mergeWithServer(local: Doc, server: readonly WirePage[]): { doc: Doc; push: WirePage[] } {
+	const pages = { ...local.pages };
+	const deleted = { ...local.deleted };
+	const theirs = new Map<string, WirePage>();
+	for (const s of server) if (isDay(s.day) && isIso(s.updatedAt)) theirs.set(s.day, s);
+	const push: WirePage[] = [];
+	for (const day of new Set([...Object.keys(pages), ...Object.keys(deleted)])) {
+		const mine = localEntry(local, day)!;
+		const s = theirs.get(day);
+		if (!s || mine.updatedAt > s.updatedAt) push.push(mine);
+	}
+	for (const s of theirs.values()) {
+		const mine = localEntry(local, s.day);
+		if (mine && mine.updatedAt >= s.updatedAt) continue;
+		if (s.deleted || isBlank(s.text)) {
+			delete pages[s.day];
+			deleted[s.day] = s.updatedAt;
+		} else {
+			pages[s.day] = { text: s.text, updatedAt: s.updatedAt };
+			delete deleted[s.day];
+		}
+	}
+	return { doc: { version: 1, pages, ...(Object.keys(deleted).length ? { deleted } : {}) }, push: push.sort((a, b) => (a.day < b.day ? -1 : 1)) };
+}

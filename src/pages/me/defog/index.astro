@@ -1,0 +1,19 @@
+---
+import DefogApp from '../../../components/DefogApp.astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import '../../../styles/defog.css';
+
+export const prerender = false;
+
+// src/middleware.ts has already checked the sign-in; refuse here too if it somehow did not run.
+if (!Astro.locals.user) return new Response('Sign-in required.', { status: 401, headers: { 'cache-control': 'no-store' } });
+Astro.response.headers.set('cache-control', 'private, no-store');
+---
+
+<BaseLayout title="Defog · Private" description="Signed-in Defog." noindex>
+	<DefogApp mode="me" />
+
+	<script>
+		import '../../../scripts/defog/me';
+	</script>
+</BaseLayout>

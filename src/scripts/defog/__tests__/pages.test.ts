@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STORAGE_KEY, createDefogStore, fileName, isDay, longDate, parseDoc, toMarkdown, type StorageLike } from '../pages';
+import { STORAGE_KEY, createDefogStore, fileName, isDay, longDate, mergeWithServer, parseDoc, toMarkdown, type StorageLike } from '../pages';
 
 class MemoryStorage implements StorageLike {
 	data = new Map<string, string>();
@@ -131,5 +131,40 @@ describe('download', () => {
 	it('names the files', () => {
 		expect(fileName('2026-12-08')).toBe('defog-all-2026-12-08.md');
 		expect(fileName('2026-12-08', '2026-11')).toBe('defog-2026-11.md');
+	});
+});
+
+describe('owner sync merge', () => {
+	const A = '2026-12-08T20:00:00.000Z';
+	const B = '2026-12-08T21:00:00.000Z';
+	it('newest wins per day, both ways, and says what to send', () => {
+		const local = {
+			version: 1 as const,
+			pages: { '2026-12-01': { text: 'local newer', updatedAt: B }, '2026-12-02': { text: 'local older', updatedAt: A }, '2026-12-03': { text: 'only here', updatedAt: A } },
+		};
+		const { doc, push } = mergeWithServer(local, [
+			{ day: '2026-12-01', text: 'server older', updatedAt: A },
+			{ day: '2026-12-02', text: 'server newer', updatedAt: B },
+			{ day: '2026-12-04', text: 'only there', updatedAt: A },
+		]);
+		expect(doc.pages).toEqual({
+			'2026-12-01': { text: 'local newer', updatedAt: B },
+			'2026-12-02': { text: 'server newer', updatedAt: B },
+			'2026-12-03': { text: 'only here', updatedAt: A },
+			'2026-12-04': { text: 'only there', updatedAt: A },
+		});
+		expect(push.map((p) => p.day)).toEqual(['2026-12-01', '2026-12-03']);
+	});
+	it("a deletion elsewhere removes the page here; a stale page here doesn't come back", () => {
+		const { doc, push } = mergeWithServer({ version: 1, pages: { '2026-12-08': { text: 'old', updatedAt: A } } }, [
+			{ day: '2026-12-08', text: '', updatedAt: B, deleted: true },
+		]);
+		expect(doc).toEqual({ version: 1, pages: {}, deleted: { '2026-12-08': B } });
+		expect(push).toEqual([]);
+	});
+	it('a deletion here is sent, and wins over an older page there', () => {
+		const { doc, push } = mergeWithServer({ version: 1, pages: {}, deleted: { '2026-12-08': B } }, [{ day: '2026-12-08', text: 'old', updatedAt: A }]);
+		expect(doc.pages).toEqual({});
+		expect(push).toEqual([{ day: '2026-12-08', text: '', updatedAt: B, deleted: true }]);
 	});
 });
