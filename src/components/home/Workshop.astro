@@ -14,14 +14,23 @@ const { project } = Astro.props;
 ---
 
 <section class="wrap spread" aria-labelledby="workshop-title">
-	<Folio dept="workshop" label={"Workshop \u00b7 Building in public"} />
+	<Folio dept="workshop" label={project.data.tryUrl ? "Workshop \u00b7 Now on the App Store" : "Workshop \u00b7 Building in public"} />
 	<div class="cols">
 		<div>
 			<h2 id="workshop-title" class="display">{project.data.title}</h2>
 			<p class="deck">{project.data.tagline}</p>
-			<p class="body">A {project.data.kind} I'm building in the open. Status: {statusLabel(project)}.</p>
+			<p class="body">A {project.data.kind} built in the open. Status: {statusLabel(project)}.</p>
 			<p class="actions">
-				<a class="btn btn--ink" href={`/projects/${project.id}/`}>Follow the build <span aria-hidden="true">&rarr;</span></a>
+				{
+					project.data.tryUrl ? (
+						<>
+							<a class="btn btn--ink" href={project.data.tryUrl} rel="noopener">Get the app free <span aria-hidden="true">&rarr;</span></a>
+							<a class="text-link" href={`/projects/${project.id}/`}>How it works <span aria-hidden="true">&rarr;</span></a>
+						</>
+					) : (
+						<a class="btn btn--ink" href={`/projects/${project.id}/`}>Follow the build <span aria-hidden="true">&rarr;</span></a>
+					)
+				}
 				<a class="text-link" href="/projects/">All projects <span aria-hidden="true">&rarr;</span></a>
 			</p>
 		</div>

@@ -5,6 +5,7 @@ import overview from '../../assets/focus/town-overview.png';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 const REPO = 'https://github.com/shashank136/FocusTown';
+const APP_STORE = 'https://apps.apple.com/app/id6835179040';
 
 const steps = [
 	{
@@ -69,18 +70,20 @@ const done = [
 	'A focus trends screen',
 	'A world that grows, with a rotatable globe',
 	'Android',
+	'Error handling, release assets and TestFlight',
+	'Released on the App Store (iPhone)',
 ];
-const next = ['Error handling, release assets and TestFlight'];
+const next = ['Updates from what players tell me'];
 ---
 
 <BaseLayout
 	title="Focus Worldbuilder · The Mindtrail"
-	description="Stay off your phone and a block-style town builds itself. A focus app I'm building in public."
+	description="Stay off your phone and a block-style town builds itself. A focus app for iPhone, on the App Store and built in public."
 	image={overview}
 >
 	<article class="fw">
 		<section class="hero">
-			<p class="badge">Building in public · Flutter app</p>
+			<p class="badge">Free on the App Store · Built in public</p>
 			<h1>Stay off your phone.<br />Build a <em>town.</em></h1>
 			<p class="lede">
 				Focus Worldbuilder is a mobile app where little blocky workers build a hut, a house, a
@@ -88,8 +91,8 @@ const next = ['Error handling, release assets and TestFlight'];
 				and your town grows.
 			</p>
 			<div class="cta">
-				<a class="btn-fw btn-fw--navy" href={REPO} rel="noopener">Follow the build on GitHub <span aria-hidden="true">&rarr;</span></a>
-				<a class="btn-fw btn-fw--sun" href="#how">See how it works</a>
+				<a class="btn-fw btn-fw--navy" href={APP_STORE} rel="noopener">Get it free on the App Store <span aria-hidden="true">&rarr;</span></a>
+				<a class="btn-fw btn-fw--sun" href={REPO} rel="noopener">Follow the build on GitHub</a>
 			</div>
 			<div class="shot">
 				<Image
@@ -189,7 +192,8 @@ const next = ['Error handling, release assets and TestFlight'];
 			<h2>Follow along</h2>
 			<p>Watch the code, star the repo, or get the next update in your reader.</p>
 			<div class="cta">
-				<a class="btn-fw btn-fw--navy" href={REPO} rel="noopener">View on GitHub <span aria-hidden="true">&rarr;</span></a>
+				<a class="btn-fw btn-fw--navy" href={APP_STORE} rel="noopener">Get it free on the App Store <span aria-hidden="true">&rarr;</span></a>
+				<a class="btn-fw btn-fw--white" href={REPO} rel="noopener">View on GitHub</a>
 				<a class="btn-fw btn-fw--white" href="/rss.xml">Follow via RSS</a>
 				<a class="btn-fw btn-fw--white" href="/projects/">More projects &rarr;</a>
 			</div>
