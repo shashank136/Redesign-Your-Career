@@ -9,12 +9,21 @@ interface Props {
 	mode: 'visitor' | 'me';
 }
 const { mode } = Astro.props;
+const alt = 'A brush-drawn head in profile, a tangle of blue lines where the thoughts are';
 ---
 
 <div class="wrap defog" id="defog" data-mode={mode}>
 	{/* wide screens only (1100px and up), like the article's left rail and right margin */}
 	<figure class="df-rail df-rail--left">
-		<Image src={card} alt="A brush-drawn head in profile, a tangle of blue lines where the thoughts are" width={200} height={200} widths={[200, 400]} sizes="200px" loading="lazy" />
+		{
+			/* /me/defog/ is rendered on request, where <Image> would point at the /_image service this site doesn't run
+			   (404): the owner's page uses the original file, which the build copies to /_astro/ as it is. */
+			mode === 'me' ? (
+				<img src={card.src} alt={alt} width={200} height={200} loading="lazy" />
+			) : (
+				<Image src={card} alt={alt} width={200} height={200} widths={[200, 400]} sizes="200px" loading="lazy" />
+			)
+		}
 		<figcaption>Fog in, clarity out.</figcaption>
 	</figure>
 
