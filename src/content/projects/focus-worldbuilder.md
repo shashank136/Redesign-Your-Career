@@ -11,7 +11,7 @@ cover: ../../assets/focus/town-overview.png
 images:
   - ../../assets/focus/town-closeup.png
 tryUrl: https://apps.apple.com/app/id6835179040
-tryLabel: Get it on the App Store
+tryLabel: Get it free on the App Store
 repoUrl: https://github.com/shashank136/FocusTown
 customPage: true
 ---
