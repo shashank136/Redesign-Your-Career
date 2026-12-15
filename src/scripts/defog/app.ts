@@ -15,6 +15,8 @@ export interface DefogPage {
 	save(): void;
 	/** Redraw everything around the text (after a sync changed the store). */
 	refresh(): void;
+	/** Fit the page's height to its text again (after its type size changed). */
+	fit(): void;
 	onSaved(fn: (day: string) => void): void;
 	onRender(fn: () => void): void;
 }
@@ -32,11 +34,12 @@ export function startDefog(store: DefogStore, opts: { planHref?: (tomorrow: stri
 	const del = $<HTMLButtonElement>('#df-delete');
 	const delDlg = $<HTMLDialogElement>('#df-dlg-delete');
 
-	/** Fit the page to its text, in whole 32px lines, never fewer than the six the stylesheet starts with. */
-	const LINE = 32;
+	/** Fit the page to its text in whole ruled lines (32px, 38px in focus mode), never shorter than the stylesheet's
+	 *  minimum height. */
 	const fit = () => {
+		const line = parseFloat(getComputedStyle(text).lineHeight) || 32;
 		text.style.height = 'auto';
-		text.style.height = `${Math.ceil(text.scrollHeight / LINE) * LINE}px`;
+		text.style.height = `${Math.ceil(text.scrollHeight / line) * line}px`;
 	};
 
 	let day = today();
@@ -133,6 +136,7 @@ export function startDefog(store: DefogStore, opts: { planHref?: (tomorrow: stri
 			fit();
 			render();
 		},
+		fit,
 		onSaved: (fn) => void saved.push(fn),
 		onRender: (fn) => void rendered.push(fn),
 	};

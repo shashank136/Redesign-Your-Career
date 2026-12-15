@@ -12,6 +12,15 @@ const { mode } = Astro.props;
 const alt = 'A brush-drawn head in profile, a tangle of blue lines where the thoughts are';
 ---
 
+{/* Focus mode's top bar (focus.ts): hidden until <body> has .defog-focus */}
+<div class="df-fbar" id="df-fbar">
+	<p class="df-fbar-title"><strong>Defog</strong> <span class="df-fbar-date" id="df-fbar-date"></span><span class="df-fbar-date df-fbar-date--short" id="df-fbar-short"></span></p>
+	<p class="df-fbar-status" id="df-fbar-status"></p>
+	<button type="button" class="df-fbtn df-fbtn--exit" id="df-focus-exit" aria-label="Exit focus" aria-keyshortcuts="Escape">
+		<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5" /></svg><span>Exit focus</span><kbd aria-hidden="true">Esc</kbd>
+	</button>
+</div>
+
 <div class="wrap defog" id="defog" data-mode={mode}>
 	{/* wide screens only (1100px and up), like the article's left rail and right margin */}
 	<figure class="df-rail df-rail--left">
@@ -52,7 +61,12 @@ const alt = 'A brush-drawn head in profile, a tangle of blue lines where the tho
 			<button type="button" class="df-step" id="df-next"></button>
 		</div>
 
-		<label for="df-text" class="df-prompt">What's on your mind?</label>
+		<div class="df-prompt-row">
+			<label for="df-text" class="df-prompt">What's on your mind?</label>
+			<button type="button" class="df-fbtn df-fbtn--on" id="df-focus" aria-pressed="false" aria-label="Focus mode" aria-keyshortcuts="F">
+				<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg><span>Focus</span><kbd aria-hidden="true">F</kbd>
+			</button>
+		</div>
 		<textarea id="df-text" class="df-text" placeholder="Start anywhere. Nobody else reads this." maxlength="100000" autocomplete="off"></textarea>
 
 		<div class="df-nudge" id="df-nudge" hidden>

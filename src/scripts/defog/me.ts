@@ -1,6 +1,7 @@
 // Entry of the signed-in Defog page (/me/defog/): the same page and browser copy as /defog/, synced with the account.
 import { startDefog } from './app';
 import { initDownload } from './download';
+import { initFocus } from './focus';
 import { initJump } from './jump';
 import { initMonth } from './month';
 import { createDefogStore } from './pages';
@@ -12,6 +13,7 @@ const store = createDefogStore();
 const page = startDefog(store, { planHref: (tomorrow) => `/me/planner/?day=${tomorrow}` });
 initDownload(store, page, initJump(store, page));
 initMonth(store, page);
+initFocus(page);
 
 const status = $('#df-status');
 const TEXT: Record<Exclude<SyncStatus, 'signin'>, string> = {
