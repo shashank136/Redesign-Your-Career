@@ -127,8 +127,15 @@
 }
 
 /* ---------- the page ---------- */
-.df-prompt {
+/* the label, with the Focus button at the right end */
+.df-prompt-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
 	margin-bottom: -16px;
+}
+.df-prompt {
 	color: var(--cobalt);
 	font-family: var(--font-sign);
 	font-size: 34px;
@@ -602,5 +609,165 @@ button.df-day {
 	}
 	#df-next {
 		justify-self: end;
+	}
+}
+
+/* ---------- focus mode ("clean sheet", focus.ts): <body class="defog-focus"> ---------- */
+.df-fbtn {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 0 14px;
+	border: 2px solid var(--ink);
+	background: var(--paper);
+	color: var(--ink);
+	font: inherit;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1;
+	cursor: pointer;
+}
+.defog .df-fbtn--on {
+	background: var(--sun);
+	box-shadow: 4px 4px 0 var(--ink);
+}
+.df-fbtn svg {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	fill: none;
+	stroke: var(--ink);
+	stroke-width: 2;
+	stroke-linecap: square;
+}
+.df-fbtn kbd {
+	padding: 3px 5px;
+	border: 1px solid var(--ink);
+	font-family: inherit;
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 1;
+}
+.df-fbar {
+	display: none;
+}
+@media screen {
+	.defog-focus header.site,
+	.defog-focus .frame > footer,
+	.defog-focus .back,
+	.defog-focus .df-rail,
+	.defog-focus .df-sheet > .folio,
+	.defog-focus .df-head,
+	.defog-focus .df-guide,
+	.defog-focus .df-datebar,
+	.defog-focus .df-nudge,
+	.defog-focus .df-foot-links,
+	.defog-focus .df-hint,
+	.defog-focus .df-delete-row,
+	.defog-focus #df-focus {
+		display: none;
+	}
+	/* the status line stays for screen readers (it announces the switch); its text shows in the bar */
+	.defog-focus .df-foot {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.defog-focus .df-fbar {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		gap: 16px;
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		height: 56px;
+		padding: 0 32px;
+		border-bottom: 1px solid var(--line);
+		background: var(--paper);
+	}
+	.df-fbar p {
+		margin: 0;
+	}
+	.df-fbar-title {
+		display: flex;
+		align-items: baseline;
+		gap: 12px;
+		min-width: 0;
+		white-space: nowrap;
+	}
+	.df-fbar-date {
+		overflow: hidden;
+		font-family: var(--font-serif);
+		font-size: 20px;
+		text-overflow: ellipsis;
+	}
+	.df-fbar-date--short {
+		display: none;
+	}
+	.df-fbar-status {
+		color: var(--grey);
+		font-size: 14px;
+		white-space: nowrap;
+	}
+	.df-fbtn--exit {
+		justify-self: end;
+	}
+	.defog-focus .defog {
+		display: block;
+		max-width: none;
+		padding: 56px 0 48px;
+	}
+	.defog-focus .df-sheet {
+		width: min(860px, calc(100% - 48px));
+		max-width: none;
+	}
+	/* 22px type on 38px ruled lines, at least down to the bottom of the screen (bar 56 + gap 56 + label 34 + 12 + 48 below) */
+	.defog-focus .df-text {
+		min-height: calc(100vh - 206px);
+		min-height: calc(100dvh - 206px);
+		background-image: repeating-linear-gradient(var(--paper) 0 37px, var(--line) 37px 38px);
+		font-size: 22px;
+		line-height: 38px;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.defog-focus .df-fbar,
+		.defog-focus .df-sheet {
+			animation: df-fade 150ms ease-out;
+		}
+	}
+	@media (max-width: 639px) {
+		.df-fbtn span,
+		.df-fbtn kbd,
+		.df-fbar-title strong {
+			display: none;
+		}
+		.df-fbtn {
+			justify-content: center;
+			width: 44px;
+			padding: 0;
+		}
+		.defog-focus .df-fbar {
+			grid-template-columns: minmax(0, 1fr) auto auto;
+			gap: 12px;
+			padding: 0 16px;
+		}
+		.df-fbar-date {
+			display: none;
+		}
+		.df-fbar-date--short {
+			display: inline;
+			font-size: 18px;
+		}
+	}
+}
+@keyframes df-fade {
+	from {
+		opacity: 0;
 	}
 }
