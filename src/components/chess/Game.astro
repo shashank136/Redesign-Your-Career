@@ -1,0 +1,54 @@
+---
+// A short game in a note: <Game pgn="1. e4 e5 …" caption="…" />. Every position is worked out at build time;
+// the browser only swaps pieces (src/scripts/chess-game.ts). Without JavaScript the final position shows.
+import { Chess } from 'chess.js';
+import { describeBoard } from '../../lib/chess-board';
+import BoardSvg from './BoardSvg.astro';
+
+interface Props {
+	pgn: string;
+	caption?: string;
+}
+const { pgn, caption } = Astro.props;
+const game = new Chess();
+game.loadPgn(pgn); // throws on an illegal move, so a typo fails the build
+const moves = game.history({ verbose: true });
+const steps = [
+	{ fen: moves[0]?.before ?? game.fen(), marks: [] as string[], label: 'Start position' },
+	...moves.map((m, i) => ({
+		fen: m.after,
+		marks: [m.from, m.to],
+		label: `After ${Math.floor(i / 2) + 1}.${i % 2 ? '..' : ''} ${m.san}`,
+	})),
+];
+const last = steps.length - 1;
+const id = `game-${[...pgn].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)}`;
+const data = JSON.stringify(steps.map((s) => ({ fen: s.fen, marks: s.marks, label: s.label, text: describeBoard(s.fen) })));
+---
+
+<figure class="chess chess-game" data-steps={data} data-at={last}>
+	<BoardSvg fen={steps[last].fen} marks={steps[last].marks} describedBy={`${id}-desc`} label="Chess game viewer" />
+	<p class="sr-only" id={`${id}-desc`} data-role="desc">{describeBoard(steps[last].fen)}</p>
+	<div class="chess-ui" hidden>
+		<div class="chess-controls" role="group" aria-label="Step through the game">
+			<button type="button" data-go="start" aria-label="Start position">⏮</button>
+			<button type="button" data-go="back" aria-label="Previous move" aria-keyshortcuts="ArrowLeft">◀</button>
+			<button type="button" data-go="next" aria-label="Next move" aria-keyshortcuts="ArrowRight">▶</button>
+			<button type="button" data-go="end" aria-label="Last move">⏭</button>
+		</div>
+		<ol class="chess-moves" aria-label="Moves">
+			{moves.map((m, i) => (
+				<li>
+					{i % 2 === 0 && <span class="num" aria-hidden="true">{i / 2 + 1}.</span>}
+					<button type="button" data-step={i + 1} aria-label={steps[i + 1].label} aria-current={i + 1 === last ? 'step' : undefined}>{m.san}</button>
+				</li>
+			))}
+		</ol>
+	</div>
+	<figcaption><span class="chess-turn-status" data-role="status" aria-live="polite">{steps[last].label}</span>{caption && <> · {caption}</>}</figcaption>
+</figure>
+
+<script>
+	import { initGames } from '../../scripts/chess-game';
+	initGames();
+</script>

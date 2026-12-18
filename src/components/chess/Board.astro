@@ -1,0 +1,21 @@
+---
+// A chess position in a note: <Board fen="…" caption="…" />. The caption says who is to move;
+// a hidden list of the pieces stands in for the picture for screen readers.
+import { describeBoard, toMove } from '../../lib/chess-board';
+import BoardSvg from './BoardSvg.astro';
+
+interface Props {
+	fen: string;
+	caption?: string;
+}
+const { fen, caption } = Astro.props;
+// stable id from the position, so builds stay the same
+const id = `board-${[...fen].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)}`;
+const side = toMove(fen);
+---
+
+<figure class="chess">
+	<BoardSvg fen={fen} describedBy={id} label={`Chess position, ${side} to move`} />
+	<p class="sr-only" id={id}>{describeBoard(fen)}</p>
+	<figcaption><span class="chess-turn" data-side={side}>{side} to move</span>{caption && <> · {caption}</>}</figcaption>
+</figure>

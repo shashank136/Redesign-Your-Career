@@ -1,0 +1,33 @@
+---
+// The board picture shared by <Board> and <Game>: 8x8 squares, coordinates, pieces from /chess/pieces.svg.
+// White is always at the bottom. `marks` lights up squares (the last move in a game).
+import { parseBoard, square } from '../../lib/chess-board';
+
+interface Props {
+	fen: string;
+	marks?: string[];
+	describedBy: string;
+	label: string;
+}
+const { fen, marks = [], describedBy, label } = Astro.props;
+const S = 45;
+const cells = Array.from({ length: 64 }, (_, i) => ({ file: i % 8, row: Math.floor(i / 8) }));
+---
+
+<svg class="chess-board" viewBox="0 0 360 360" role="img" aria-label={label} aria-describedby={describedBy} focusable="false">
+	{cells.map(({ file, row }) => <rect class={(file + row) % 2 ? 'dark' : 'light'} x={file * S} y={row * S} width={S} height={S} />)}
+	<g class="marks">
+		{marks.map((sq) => {
+			const file = sq.charCodeAt(0) - 97;
+			const row = 8 - Number(sq[1]);
+			return <rect class="mark" x={file * S} y={row * S} width={S} height={S} />;
+		})}
+	</g>
+	<g class="coords" aria-hidden="true">
+		{[...'abcdefgh'].map((f, i) => <text x={i * S + S - 3} y={360 - 3} text-anchor="end">{f}</text>)}
+		{[8, 7, 6, 5, 4, 3, 2, 1].map((r, i) => <text x="3" y={i * S + 11}>{r}</text>)}
+	</g>
+	<g class="pieces">
+		{parseBoard(fen).map((p) => <use href={`/chess/pieces.svg#${p.piece}`} x={p.file * S} y={p.row * S} width={S} height={S} data-square={square(p.file, p.row)} />)}
+	</g>
+</svg>

@@ -1,0 +1,143 @@
+---
+title: "Reading The Amateur's Mind: learning to see imbalances"
+description: "My notes from Jeremy Silman's book: spot what's different about a position, then make a plan around it. Six positions, worked through."
+pubDate: 'Oct 18 2025'
+updatedDate: 'Dec 17 2026'
+category: 'mind'
+accent: 'imbalances'
+marginNote: "Use the arrows under the last board to step through the game."
+---
+
+import Board from '../../components/chess/Board.astro';
+import Game from '../../components/chess/Game.astro';
+
+I wrote these notes while working through Jeremy Silman's *The Amateur's Mind*. The book changed how I look at a position: I stopped hunting for the "best move" and started asking what is different between the two sides, then made a plan around that difference.
+
+**About this note.** These are my own notes and analysis, first posted on my [chess.com blog](https://www.chess.com/blog/fantom136/road-to-a-fida-title) and corrected here. The ideas come from Jeremy Silman's *The Amateur's Mind* (Siles Press); the wording is mine. It is not a summary of the book or a substitute for it. If you want the real thing, with Silman's explanations and his students' games, buy the book.
+
+## Imbalances
+
+An imbalance is any difference between White's and Black's positions. Silman's point is that your plan should come from these differences, not from a list of opening moves. The ones I learned to look for:
+
+1. **Minor pieces:** bishops against knights, and making yours the better one.
+2. **Pawn structure:** doubled, isolated, backward, hanging and passed pawns.
+3. **Space:** who controls more of the board.
+4. **Material:** who has more, or more valuable, pieces.
+5. **Files and squares:** owning an open file, or a weak square in the other camp.
+6. **Development:** who has more pieces in play.
+7. **Initiative:** who is setting the pace.
+
+<Board fen="rn2k2r/pppbqpb1/4p1pp/4P3/8/2NB1N2/PPP2PPP/R2Q1RK1 w kq - 0 1" caption="Position 1: list the imbalances." />
+
+What are the imbalances here, with White to play?
+
+- **Minor pieces:** Black has the bishop pair; White has two knights and the light-squared bishop. White's knights need strong squares. f6 is ideal, because no black pawn can ever attack it. e4 is good too, at least until Black plays ...f5.
+- **Pawn structure:** Black's pawns are healthy. White's e5 pawn is not isolated (the f2 pawn is still there), but it stands alone in the centre and Black will aim at it with ...Nd7 and the g7 bishop.
+- **Space:** White has more, thanks to e5, but Black can catch up.
+- **Material:** equal.
+- **Files and squares:** White wants knights on f6 or e4. Black wants more pressure on e5, and to keep the knights out of those squares.
+- **Development:** White is ahead. White has castled and the minor pieces are out; Black's king is still in the centre and the b8 knight and a8 rook haven't moved.
+- **Initiative:** because of that lead, White has to act now, before Black castles and untangles.
+
+## The battle between bishops and knights
+
+Both are worth about three pawns, but they want very different positions. My summary of the chapter:
+
+- **Bishops** like open positions with long, clear diagonals, and endgames with passed pawns on both wings, where range beats speed.
+- A **"bad" bishop** is blocked by its own centre pawns standing on its colour. Fix it by trading it, by moving the pawns to the other colour, or by getting it outside the pawn chain, where it can still be useful.
+- A bishop only ever sees one colour of squares. That's why **two bishops** together are so strong.
+- **Knights** like closed positions and locked pawns, because they can jump. They want the centre, and a secure square deep in enemy territory that no pawn can attack. A knight gets stronger the further up the board it sits, up to about the sixth rank.
+- Knights are better in endgames where all the pawns are on one side of the board.
+- **To beat a knight,** take away its secure squares.
+
+<Board fen="r4rk1/pp2qppp/1n3n2/4p3/4P3/2N3P1/PP2QPKP/R1BR4 w - - 0 1" caption="Position 2: White's bishop against Black's second knight." />
+
+The imbalance is bishop against knight; everything else is close to equal. White should make the bishop the better piece and leave Black's knights without good squares. White's options:
+
+- **b2-b3**, taking the c4 square away from the b6 knight. Later a2-a4-a5 can kick the knight back to the back ranks.
+- **Be3**, developing the bishop to a good diagonal, where it also eyes the knight on b6.
+- **Qb5**, putting pressure on e5, and on b7 once the knight leaves b6.
+
+<Board fen="1r4k1/5p1p/1p3np1/pR6/P1Pr3P/2R2B2/1P4P1/7K w - - 0 1" caption="Position 3: an endgame, bishop against knight." />
+
+An endgame with bishop against knight, and bishops are usually better in endgames with passed pawns.
+
+- White has a queenside pawn majority, Black a kingside one. White's bishop is clearly more active than Black's knight.
+- The bishop supports White's queenside majority. The b6 pawn is pinned to the rook on b8: if White plays c4-c5 and Black takes with the b-pawn, Rxb8+ wins the rook.
+- Black's knight wants to reach c5 via d7. On c5, backed by the b6 pawn, it would stop White's pawns completely.
+
+<Board fen="r1br2k1/ppp2pbp/6p1/8/2qN1P2/2P1B3/PP3QPP/R4RK1 b - - 0 1" caption="Position 4: Black's bishop pair in an open position." />
+
+Black to play. Black has the bishop pair against White's knight and bishop, and the position is open, which suits the bishops.
+
+Black should take the d4 knight's home away: ...c7-c5 kicks it, and ...b7-b6 later supports the c5 pawn. Then Black can chase the knight around and put the bishops on strong diagonals.
+
+**What I learned:**
+
+- When there's a bishop-against-knight imbalance, try to make your piece the better one.
+- When you have a clear advantage, use it quickly, or it disappears.
+- In endgames with a pawn race, bishops are usually stronger than knights.
+
+## Centre and space
+
+How I'd put the chapter's rules for the centre:
+
+- A full pawn centre gives you space and control of the key squares. It is also a responsibility: once you build it, you have to keep it from being broken up. If it holds, it cramps your opponent for the rest of the game.
+- Don't push the centre pawns too early; every pawn move leaves weak squares behind it.
+- If your opponent builds a big centre, treat it as a target, not a threat.
+- If the centre pawns get traded, files open up for the rooks.
+- If the centre gets locked, the play moves to the wings. Play on the side your pawns point to, where you have more space, usually by pushing the pawn next to your most advanced one.
+- An open centre means attacking with pieces; a closed centre usually means attacking with pawns, to win space and open files for the rooks.
+
+<Board fen="r1bq1rk1/pppnnpbp/3p2p1/3Pp3/2P1P3/2NN4/PP2BPPP/R1BQ1RK1 w - - 0 1" caption="Position 5: a locked centre." />
+
+Black's pawns (c7-d6-e5) point to the kingside, so Black plans ...f7-f5, opening the f-file for a rook. White's pawns point the other way, so White plays c4-c5 to open the c-file and attack on the queenside. White should not play f2-f4: after ...exf4, Black gets the e5 square, the g7 bishop comes alive and White's e-pawn becomes backward.
+
+On space:
+
+- With more space, avoid trades; your pieces have room and your opponent's don't.
+- With less space, a trade or two gives your remaining pieces room to move.
+- Extra space is a long-term advantage. There's no rush to cash it in.
+
+<Game pgn="1. c4 c5 2. Nf3 Nf6 3. g3 b6 4. Bg2 Bb7 5. O-O e6 6. Nc3 Be7 7. d4 cxd4 8. Qxd4 d6" caption="Position 6: a Hedgehog from the English Opening." />
+
+A Hedgehog: Black's pawns stay on the sixth rank (b6, d6, e6). White has more space, but Black has no weaknesses. By the space rules, White should avoid trades and keep Black cramped; Black is happy to swap pieces and waits for a well-timed ...b5 or ...d5 to break out.
+
+## Pawn structure
+
+Every pawn weakness has a good side too. My short version:
+
+**Doubled pawns**
+- *Downside:* less flexible, and often the front one is easy to attack.
+- *Upside:* an extra open file for the rooks, and more squares controlled.
+
+**Isolated pawn**
+- *Downside:* no pawn can defend it, so it's weak on an open file. To beat it, blockade the square in front of it, trade the minor pieces, keep a queen and rooks, and pile up on it.
+- *Upside:* a half-open file next to it. An isolated d-pawn gives space and open files, so its owner should play actively with pieces.
+
+**Backward pawn**
+- *Downside:* weak only on an open file when it can't advance. Control the square in front of it and it becomes a fixed target.
+- *Upside:* it guards the more advanced pawn beside it. Not a problem while the square in front is well defended.
+
+**Hanging pawns** (c- and d-pawns side by side, with no pawns on the b- and e-files)
+- *Downside:* if they can be stopped from advancing, all the enemy pieces can pile up against them.
+- *Upside:* they control key central squares and give half-open b- and e-files.
+
+**Passed pawn**
+- *Downside:* even a protected passed pawn can be blockaded, and a knight on the blockading square is especially strong.
+- *Upside:* strong when its owner has play elsewhere, keeping it as endgame insurance, or when its path is clear.
+
+## Material
+
+- Extra material beats the initiative if you can survive the attack and neutralise your opponent's pluses. Then the extra material wins slowly.
+- Extra material is an extra unit of force. Make it take part in the game and you outnumber your opponent.
+- Winning the Exchange only helps if your rook gets an open file. An active, centralised knight can beat a passive rook.
+- After winning material, your pieces often lose their purpose, because the job is done. Give them a new one.
+
+## Credits
+
+- **The book:** Jeremy Silman, *The Amateur's Mind: Turning Chess Misconceptions into Chess Mastery* (Siles Press). The ideas and the framework of imbalances are Silman's; any mistakes in these notes are mine.
+- **The original post:** my chess.com blog, [*Positional chess and plans*](https://www.chess.com/blog/fantom136/road-to-a-fida-title).
+- **Chess pieces:** the "cburnett" set by Colin M.L. Burnett, under the [GPL v2 or later](https://www.gnu.org/licenses/gpl-2.0.txt), as distributed by [lichess.org](https://github.com/lichess-org/lila).
+
+**Rights holders:** if you hold the rights to *The Amateur's Mind* and would rather this note were not here, message me on [LinkedIn](https://www.linkedin.com/in/shashank136/) or [GitHub](https://github.com/shashank136) and I'll change it or take it down.

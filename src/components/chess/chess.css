@@ -1,0 +1,98 @@
+/* Chess diagrams in notes (Board, Game). Colours are the site tokens: paper and mint squares, sun for the last move. */
+.chess {
+	margin: 1.6em auto;
+	width: min(100%, 440px);
+}
+.chess-board {
+	display: block;
+	width: 100%;
+	height: auto;
+	border: 3px solid var(--ink);
+}
+.chess-board .light {
+	fill: var(--paper);
+}
+.chess-board .dark {
+	fill: var(--mint);
+}
+.chess-board .mark {
+	fill: var(--sun);
+	opacity: 0.75;
+}
+.chess-board .coords {
+	font: 600 9px var(--font-body);
+	fill: var(--grey);
+}
+.chess figcaption {
+	margin-top: 10px;
+	font-size: 15px;
+	line-height: 1.4;
+	color: var(--grey);
+}
+.chess-turn {
+	font-weight: 800;
+	color: var(--ink);
+}
+.chess-turn::before {
+	content: '';
+	display: inline-block;
+	width: 0.7em;
+	height: 0.7em;
+	margin-right: 0.4em;
+	border: 2px solid var(--ink);
+	vertical-align: -0.05em;
+	background: var(--paper);
+}
+.chess-turn[data-side='Black']::before {
+	background: var(--ink);
+}
+
+/* Game viewer */
+.chess-controls {
+	display: flex;
+	gap: 8px;
+	margin-top: 12px;
+}
+.chess-controls button,
+.chess-moves button {
+	min-height: 44px;
+	min-width: 44px;
+	border: 2px solid var(--ink);
+	background: var(--paper);
+	color: var(--ink);
+	font: 700 15px var(--font-body);
+	cursor: pointer;
+}
+.chess-controls button[aria-disabled='true'] {
+	opacity: 0.4;
+	cursor: default;
+}
+.chess-moves {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 4px;
+	margin: 14px 0 0;
+	padding: 0;
+	list-style: none;
+	font-size: 15px;
+}
+.chess .chess-moves li {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0;
+}
+.chess-moves .num {
+	color: var(--grey);
+	min-width: 1.6em;
+	text-align: right;
+}
+.chess-moves button {
+	padding: 0 8px;
+	border-color: transparent;
+	font-weight: 600;
+}
+.chess-moves button[aria-current='step'] {
+	background: var(--sun);
+	border-color: var(--ink);
+}
