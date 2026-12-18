@@ -341,12 +341,11 @@ const nextHref = next ? `/blog/${next.post.id}/` : workshop ? `/projects/${works
 			column-gap: 40px;
 			align-items: start;
 		}
+		/* sticky on the grid item itself: its <details> child only spans the list, so it had no room to stick */
 		.toc {
 			margin: 0;
 			padding: 0;
 			border: 0;
-		}
-		.toc details {
 			position: sticky;
 			top: calc(var(--header-h, 69px) + 24px);
 			max-height: calc(100vh - 120px);
