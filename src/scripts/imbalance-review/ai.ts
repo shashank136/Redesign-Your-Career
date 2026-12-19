@@ -11,6 +11,9 @@ export const STATUS: Record<string, string> = {
 	working: 'Rule-based review · asking a free AI to polish it…',
 	done: 'Polished by a free AI · every move checked by code',
 	quota: 'Free AI is out for today · showing rule-based review',
+	bot_check: "Couldn't confirm you're not a bot · showing rule-based review",
+	ai_error: 'The free AI is busy or down · showing rule-based review',
+	failed_checks: "The AI's answer failed our move checks · showing rule-based review",
 	other: 'Showing rule-based review',
 };
 
@@ -61,19 +64,20 @@ export async function polish(root: HTMLElement, facts: GameFacts, say: (text: st
 		.catch(() => null)) as { enabled?: boolean; siteKey?: string } | null;
 	if (!config?.enabled || !config.siteKey || !facts.positions.length) return say(STATUS.off);
 	say(STATUS.working);
+	let t: string;
 	try {
-		const t = await token(root.querySelector<HTMLElement>('[data-role="turnstile"]')!, config.siteKey);
-		const positions = facts.positions.map(({ id, fen, played, line, evalBefore, evalAfter }) => ({ id, fen, played, line, evalBefore, evalAfter }));
-		const res = await fetch('/api/review', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ side: facts.side, token: t, positions }) });
-		const data = (await res.json().catch(() => null)) as { reviews?: ({ id: number } & Review)[]; fallback?: string } | null;
-		if (!current()) return;
-		if (!data?.reviews) return say(data?.fallback === 'quota' || res.status === 429 ? STATUS.quota : STATUS.other);
-		for (const r of data.reviews) {
-			const card = cards.find((c) => c.dataset.id === String(r.id));
-			if (card) fillReview(card, r);
-		}
-		say(STATUS.done);
+		t = await token(root.querySelector<HTMLElement>('[data-role="turnstile"]')!, config.siteKey);
 	} catch {
-		if (current()) say(STATUS.other);
+		return void (current() && say(STATUS.bot_check));
 	}
+	const positions = facts.positions.map(({ id, fen, played, line, reply, evalBefore, evalAfter }) => ({ id, fen, played, line, reply, evalBefore, evalAfter }));
+	const res = await fetch('/api/review', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ side: facts.side, token: t, positions }) }).catch(() => null);
+	const data = (await res?.json().catch(() => null)) as { reviews?: ({ id: number } & Review)[]; fallback?: string } | null;
+	if (!current()) return;
+	if (!data?.reviews) return say(res?.status === 429 ? STATUS.quota : (STATUS[data?.fallback ?? ''] ?? STATUS.other));
+	for (const r of data.reviews) {
+		const card = cards.find((c) => c.dataset.id === String(r.id));
+		if (card) fillReview(card, r);
+	}
+	say(STATUS.done);
 }

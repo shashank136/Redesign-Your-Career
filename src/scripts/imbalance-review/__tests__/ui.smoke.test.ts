@@ -127,7 +127,9 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
 			urls.push(`${init?.method ?? 'GET'} ${url}`);
 			if (!init) return Response.json({ enabled: true, siteKey: 'site-key' });
-			expect(Object.keys(JSON.parse(String(init.body)))).toEqual(['side', 'token', 'positions']);
+			const body = JSON.parse(String(init.body));
+			expect(Object.keys(body)).toEqual(['side', 'token', 'positions']);
+			expect(Object.keys(body.positions[0])).toEqual(['id', 'fen', 'played', 'line', 'reply', 'evalBefore', 'evalAfter']);
 			return Response.json(answer);
 		});
 		window.turnstile = { render: (_el, opts) => ((opts.callback as (t: string) => void)('tok'), 'w1'), remove: () => {} };
@@ -143,6 +145,24 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(q('[data-role="ai-status"]').textContent).toBe('Free AI is out for today · showing rule-based review');
 		expect(q('.ir-card [data-role="headline"]').textContent).toBe("You traded off Black's bad bishop");
 		expect(q('[data-act="copy"]').hidden).toBe(false);
+
+		// each fallback code has its own message
+		for (const [code, text] of [
+			['ai_error', 'The free AI is busy or down · showing rule-based review'],
+			['failed_checks', "The AI's answer failed our move checks · showing rule-based review"],
+			['bot_check', "Couldn't confirm you're not a bot · showing rule-based review"],
+		]) {
+			answer = { fallback: code };
+			await submit(MOCKUP_GAME);
+			await until(() => q('[data-role="ai-status"]').textContent === text);
+			expect(q('[data-role="ai-status"]').textContent).toBe(text);
+		}
+		// a Turnstile failure in the browser says so too, and sends nothing
+		urls.length = 0;
+		window.turnstile = { render: (_el, opts) => ((opts['error-callback'] as () => void)(), 'w2'), remove: () => {} };
+		await submit(MOCKUP_GAME);
+		await until(() => q('[data-role="ai-status"]').textContent!.startsWith("Couldn't"));
+		expect(urls).toEqual(['GET /api/review']);
 		vi.unstubAllGlobals();
 		delete window.turnstile;
 	});
