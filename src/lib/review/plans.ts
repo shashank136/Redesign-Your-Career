@@ -8,7 +8,7 @@ export type ThemeKind = 'piece_route' | 'pawn_break' | 'pawn_kick' | 'rook_to_fi
 
 export interface Theme {
 	kind: ThemeKind;
-	/** the same idea in two lines has the same key, e.g. "pawn_break:f5", "piece_route:n:c5" */
+	/** the same idea in two lines has the same key, e.g. "pawn_break:e4" (the pawn it hits), "piece_route:n:c5" */
 	key: string;
 	/** the moves, Silman style: "f7-f5", "Nf6-d7-c5" (Black's prefixed with "…") */
 	moves: string;
@@ -31,6 +31,7 @@ const rankOf = (square: string) => Number(square[1]);
 
 /** "f7-f5", "Nf6xd5", "…Qd8-h4+": the long form of a move, with "…" for Black. */
 export function longMove(m: Move): string {
+	if (m.san.startsWith('O-O')) return `${m.color === 'b' ? '…' : ''}${m.san}`;
 	const piece = m.piece === 'p' ? '' : m.piece.toUpperCase();
 	const check = /[+#]$/.exec(m.san)?.[0] ?? '';
 	return `${m.color === 'b' ? '…' : ''}${piece}${m.from}${m.captured ? 'x' : '-'}${m.to}${m.promotion ? `=${m.promotion.toUpperCase()}` : ''}${check}`;
@@ -97,7 +98,9 @@ export function lineThemes(fen: string, uci: string[], side: Color = new Chess(f
 			if (pawn || opened) {
 				const lone = pawnsOn(after, side, fileOf(m.to)) === 1;
 				const text = opened ? `opening the ${opened}-file` : lone ? `opening the ${fileOf(m.to)}-file` : `hitting the ${pawn!.square} pawn`;
-				out.push({ kind: 'pawn_break', key: `pawn_break:${m.to}`, moves: longMove(m), text, ply: i, squares: [m.from, m.to, ...(pawn ? [pawn.square] : [])] });
+				// keyed by the enemy pawn it goes for, so b2-b4 hitting c5 and b4xc5 are the same break
+				const target = m.captured === 'p' ? m.to : (pawn?.square ?? m.to);
+				out.push({ kind: 'pawn_break', key: `pawn_break:${target}`, moves: longMove(m), text, ply: i, squares: [m.from, m.to, ...(pawn ? [pawn.square] : [])] });
 			}
 			if (kicked) out.push({ kind: 'pawn_kick', key: `pawn_kick:${kicked.square}`, moves: longMove(m), text: `kicking the ${kicked.square} ${PIECE[kicked.piece!.type]}`, ply: i, squares: [m.to, kicked.square] });
 		} else if (m.piece === 'k') {

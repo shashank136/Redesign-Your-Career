@@ -13,7 +13,7 @@ const kinds = (fen: string, line: string[]) => lineThemes(fen, line).map((t) => 
 
 describe('lineThemes', () => {
 	it('a pawn that hits an enemy pawn and is alone on its file opens that file (Position 5: c4-c5)', () => {
-		expect(kinds(POS5, ['c4c5'])).toEqual(['pawn_break:c5 · c4-c5 · opening the c-file']);
+		expect(kinds(POS5, ['c4c5'])).toEqual(['pawn_break:d6 · c4-c5 · opening the c-file']);
 	});
 
 	it('a pawn that attacks a piece kicks it (Position 4: …c7-c5)', () => {
@@ -41,7 +41,7 @@ describe('lineThemes', () => {
 	});
 
 	it('stops at the first illegal move', () => {
-		expect(kinds(POS5, ['c4c5', 'a1a8'])).toEqual(['pawn_break:c5 · c4-c5 · opening the c-file']);
+		expect(kinds(POS5, ['c4c5', 'a1a8'])).toEqual(['pawn_break:d6 · c4-c5 · opening the c-file']);
 	});
 });
 
