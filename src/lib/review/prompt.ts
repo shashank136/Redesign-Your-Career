@@ -1,11 +1,13 @@
 // The facts-only prompt. /api/review sends it to the AI; "Copy prompt for your own AI" copies the same text.
 import type { GameFacts } from './facts';
+import { step } from './steps';
 
 export const SYSTEM_PROMPT = [
 	"You are a chess coach who explains positions using Jeremy Silman's imbalance method.",
 	'Use ONLY the facts provided. Do not invent moves, pieces, squares or evaluations.',
 	'Only mention moves that appear in "played", "best", "line" or "opponent_reply" for that position.',
 	'"opponent_reply" is the opponent\'s best answer to the move played. For a "tactical" position, explain what it wins.',
+	'"skipped_step" is the step of the player\'s thinking order that this move skipped. Make the "rule" about that step.',
 	'Write for a club player: short, concrete sentences.',
 	'Return JSON only, matching the schema.',
 ].join('\n');
@@ -41,6 +43,7 @@ export function promptFacts(facts: GameFacts) {
 			imbalances: p.imbalances.map((i) => ({ type: i.type, owner: i.owner === 'user' ? 'you' : 'opponent', favours: i.favours === 'user' ? 'you' : i.favours, squares: i.squares })),
 			move_effects: p.effects,
 			loose_pieces: p.tactics.map((t) => ({ effect: t.effect, squares: t.squares })),
+			skipped_step: { number: p.step, name: step(p.step).name, check: step(p.step).ask },
 		})),
 	};
 }
