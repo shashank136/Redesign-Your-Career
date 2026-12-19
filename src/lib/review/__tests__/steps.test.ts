@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildFacts, swingInput, type PositionInput } from '../facts';
 import { parseGame } from '../game';
 import { promptFacts } from '../prompt';
 import { STEPS, stepSummary } from '../steps';
-import { findSwings, MATE_CP } from '../swings';
+import { findSwings } from '../swings';
 import { evalsFor, MOCKUP_FEN, READER_GAME_BLACK, READER_MARKS, READER_PVS } from './fixtures';
 
 const facts = (input: Omit<PositionInput, 'id' | 'evalBefore' | 'evalAfter'>) => buildFacts({ id: 1, evalBefore: 0, evalAfter: -150, ...input });
@@ -11,6 +12,7 @@ const facts = (input: Omit<PositionInput, 'id' | 'evalBefore' | 'evalAfter'>) =>
 describe('the step a turning point skipped', () => {
 	const reader = () => {
 		const g = parseGame(READER_GAME_BLACK);
+		if ('error' in g) throw new Error(g.error);
 		return findSwings(g.plies, evalsFor(g.plies, READER_MARKS, READER_PVS), 'b').swings.map((s, i) => buildFacts(swingInput(s, i + 1)!));
 	};
 
@@ -66,3 +68,11 @@ describe('the step a turning point skipped', () => {
 	});
 });
 
+describe('the step names', () => {
+	it('match the article word for word, in order', () => {
+		const mdx = readFileSync('src/content/blog/the-amateurs-mind.mdx', 'utf8');
+		const section = mdx.slice(mdx.indexOf('## How I look for candidate moves'), mdx.indexOf('## Where I'));
+		const names = [...section.matchAll(/^\d\. \*\*(.+?)\.\*\*/gm)].map((m) => m[1]);
+		expect(names).toEqual(STEPS.map((s) => s.name));
+	});
+});
