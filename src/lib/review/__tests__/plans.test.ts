@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { detectImbalances } from '../imbalances';
 import { describeIdea, extractPlan, ideaFen, lineThemes, pawnsPoint, planUses, prophylaxis } from '../plans';
 import { planText } from '../templates';
-import { MATE_CP } from '../swings';
 
 // The article's positions (the-amateurs-mind.mdx)
 const POS3 = '1r4k1/5p1p/1p3np1/pR6/P1Pr3P/2R2B2/1P4P1/7K w - - 0 1';
@@ -48,26 +47,25 @@ describe('lineThemes', () => {
 
 describe('describeIdea (thinking step 1)', () => {
 	it("names the opponent's best move with its theme (Position 5: Black's …f7-f5)", () => {
-		expect(describeIdea(ideaFen(POS5)!, { cp: 30, pv: ['f7f5', 'g1h1', 'g8h8'] })).toBe('…f7-f5, opening the f-file');
+		expect(describeIdea(ideaFen(POS5)!, ['f7f5', 'g1h1', 'g8h8'])).toBe('…f7-f5, opening the f-file');
 	});
 
 	it('shows a whole piece route', () => {
-		expect(describeIdea(ideaFen(POS3)!, { cp: 0, pv: ['f6d7', 'f3e2', 'd7c5'] })).toBe('…Nf6-d7-c5, the knight heading for c5');
+		expect(describeIdea(ideaFen(POS3)!, ['f6d7', 'f3e2', 'd7c5'])).toBe('…Nf6-d7-c5, the knight heading for c5');
 	});
 
-	it('says what a capture takes, and when the line mates', () => {
+	it('says what a capture takes', () => {
 		const scandi = 'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2';
-		expect(describeIdea(ideaFen(scandi)!, { cp: 40, pv: ['d5e4'] })).toBe('…d5xe4, taking your e4 pawn');
-		expect(describeIdea(ideaFen(scandi)!, { cp: MATE_CP, pv: ['d5e4'] })).toBe('…d5xe4, taking your e4 pawn, and it leads to mate');
+		expect(describeIdea(ideaFen(scandi)!, ['d5e4'])).toBe('…d5xe4, taking your e4 pawn');
 	});
 
 	it('a check or an attack on a loose piece beats the plan themes (before 16...Qf6: Qd4+)', () => {
 		const beforeQf6 = ideaFen('r2q1r2/ppp3k1/6p1/3p2p1/1b4P1/2N1P2P/PP3P2/R2Q1RK1 b - - 1 16')!;
-		expect(describeIdea(beforeQf6, { cp: 496, pv: ['d1d4', 'd8f6', 'd4f6'] })).toBe('Qd1-d4+, with check, hitting your b4 bishop');
+		expect(describeIdea(beforeQf6, ['d1d4', 'd8f6', 'd4f6'])).toBe('Qd1-d4+, with check, hitting your b4 bishop');
 	});
 
 	it('has no idea without a line, and none when the user is in check', () => {
-		expect(describeIdea(ideaFen(POS5)!, { cp: 0, pv: [] })).toBeNull();
+		expect(describeIdea(ideaFen(POS5)!, [])).toBeNull();
 		expect(ideaFen('rnb1kbnr/pppp1ppp/8/4p3/5PPq/8/PPPPP2P/RNBQKBNR w KQkq - 1 3')).toBeNull();
 	});
 });
@@ -108,7 +106,7 @@ describe('extractPlan', () => {
 		const end = new Chess(POS5);
 		for (const m of POS5_LINES[0]) end.move({ from: m.slice(0, 2), to: m.slice(2, 4) });
 		expect(plan.target).toBe(end.fen());
-		expect(planText(plan)).toBe("Where to play: the queenside (10 of your 18 moves in the engine's lines; your pawns point there too). The lines agree on b4xc5 (opening the b-file).");
+		expect(planText(plan)).toBe("Where to play: the queenside (10 of your 18 moves in the engine's lines; your pawns point there too). Ideal setup: the b4xc5 break, opening the b-file.");
 	});
 
 	it('with no shared theme the plan is thinking step 5, and a single line is not enough', () => {

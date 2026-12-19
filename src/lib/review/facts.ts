@@ -3,11 +3,16 @@
 import { Chess } from 'chess.js';
 import type { Color } from './game';
 import { detectImbalances, detectMoveEffects, detectTactics, type Imbalance, type MoveEffect, type Tactic } from './imbalances';
+import { describeIdea, extractPlan, ideaFen, PLAN_PLIES, type Plan } from './plans';
 import { skippedStep, type StepNumber } from './steps';
 import { lineToSan, tagSwing, type Swing, type SwingTag } from './swings';
 
 /** At most this many moves of the engine line are kept. */
 export const MAX_LINE = 6;
+/** At most this many moves of the opponent's idea line are kept (enough to see a piece route). */
+export const MAX_IDEA = 10;
+/** MultiPV lines kept for the plan. */
+export const MAX_PLAN_LINES = 3;
 
 /** What the client sends for each turning point: nothing but chess. */
 export interface PositionInput {
@@ -23,6 +28,10 @@ export interface PositionInput {
 	/** centipawns from the user's point of view, before and after the move played */
 	evalBefore: number;
 	evalAfter: number;
+	/** the engine's line with the opponent to move instead (from ideaFen(fen)), SAN: their idea; empty or missing when the user was in check */
+	idea?: string[];
+	/** positional turning points: the engine's 3 best lines from `fen` (MultiPV, at most PLAN_PLIES each), SAN */
+	planLines?: string[][];
 }
 
 export interface PositionFacts extends PositionInput {
@@ -37,6 +46,11 @@ export interface PositionFacts extends PositionInput {
 	tactics: Tactic[];
 	/** the thinking step (steps.ts) this move skipped */
 	step: StepNumber;
+	/** the opponent's idea in words ("…f7-f5, opening the f-file"), and its first move in UCI; null without one */
+	ideaText: string | null;
+	ideaUci: string | null;
+	/** the plan the MultiPV lines share (plans.ts); null for tactical turning points */
+	plan: Plan | null;
 }
 
 export interface GameFacts {
@@ -73,6 +87,10 @@ export function buildFacts(input: PositionInput): PositionFacts {
 	const reply = playLine(after, input.reply);
 	if (!reply) throw new Error('illegal move in facts');
 	const tag = tagSwing(after, reply.uci, input.fen);
+	const passed = ideaFen(input.fen);
+	const idea = passed && input.idea?.length ? playLine(passed, input.idea) : null;
+	const lines = (input.planLines ?? []).map((l) => playLine(input.fen, l));
+	if ((input.idea?.length && !idea) || lines.some((l) => !l)) throw new Error('illegal move in facts');
 	const facts: Omit<PositionFacts, 'step'> = {
 		...input,
 		played: played.san[0],
@@ -85,6 +103,11 @@ export function buildFacts(input: PositionInput): PositionFacts {
 		imbalances: detectImbalances(input.fen, side),
 		effects: detectMoveEffects(input.fen, played.uci[0], line.uci[0], tag === 'tactical'),
 		tactics: detectTactics(input.fen, played.uci[0]),
+		idea: idea?.san ?? [],
+		planLines: lines.map((l) => l!.san),
+		ideaText: idea ? describeIdea(passed!, idea.uci) : null,
+		ideaUci: idea?.uci[0] ?? null,
+		plan: tag === 'positional' ? extractPlan(input.fen, lines.map((l) => l!.uci), idea?.uci) : null,
 	};
 	return { ...facts, step: skippedStep(facts) };
 }
@@ -94,5 +117,8 @@ export function swingInput(swing: Swing, id: number): PositionInput | null {
 	const line = lineToSan(swing.ply.before, swing.before.pv.slice(0, MAX_LINE));
 	if (!line.length) return null;
 	const reply = lineToSan(swing.ply.after, swing.after.pv.slice(0, MAX_LINE));
-	return { id, fen: swing.ply.before, played: swing.ply.san, line, reply, evalBefore: swing.before.cp, evalAfter: -swing.after.cp };
+	const passed = ideaFen(swing.ply.before);
+	const idea = passed && swing.threat ? lineToSan(passed, swing.threat.pv.slice(0, MAX_IDEA)) : [];
+	const planLines = (swing.lines ?? []).slice(0, MAX_PLAN_LINES).map((l) => lineToSan(swing.ply.before, l.slice(0, PLAN_PLIES))).filter((l) => l.length);
+	return { id, fen: swing.ply.before, played: swing.ply.san, line, reply, evalBefore: swing.before.cp, evalAfter: -swing.after.cp, idea, planLines };
 }

@@ -98,7 +98,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(first.querySelector('[data-role="line"]')!.textContent).toBe('18.Bxd7 · for you: +1.9 → +0.5 · positional');
 		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toContain('You · e5 outpost');
 		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toContain('Black · bad light bishop');
-		expect(first.querySelector('[data-role="better"]')!.textContent).toBe("18.Ne5 was better. The engine's line: 18.Ne5 Bxb5 19.Qxb5.");
+		expect(first.querySelector('[data-role="better"]')!.textContent).toBe("18.Ne5 was better: it puts a knight on the e5 outpost. The engine's line: 18.Ne5 Bxb5 19.Qxb5.");
 		expect(first.querySelector('[data-role="rule"]')!.textContent).toBe("Never trade off your opponent's bad bishop. Let them keep it.");
 		// the board is in card 01: arrows for your move (grey) and the engine's (sun, drawn last, on top); the last move (17...Rac8) tinted
 		const marks = [...first.querySelectorAll('.ir-figure .marks rect')].map((r) => `${r.getAttribute('class')}:${r.getAttribute('x')},${r.getAttribute('y')}`);
@@ -116,7 +116,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		await submit(MOCKUP_GAME);
 		const first = document.querySelector<HTMLElement>('.ir-card')!;
 		expect(q('[data-role="progress-text"]').textContent).toMatch(/^Looking for a plan at move \d+$/);
-		expect(first.querySelector('[data-role="plan"]')!.textContent).toBe("Where to play: the centre (2 of your 4 moves in the engine's lines). The lines agree on Nf3-e5 (a knight on the e5 outpost).");
+		expect(first.querySelector('[data-role="plan"]')!.textContent).toBe("Where to play: the centre (2 of your 4 moves in the engine's lines). Ideal setup: a knight on the e5 outpost.");
 		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toEqual(['You · e5 outpost']);
 		expect(first.querySelector('[data-role="imbalances"]')!.textContent).toBe('You have an outpost on e5: no Black pawn can ever drive a piece away from it.');
 		engine.lines.clear();
@@ -152,7 +152,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 			if (!init) return Response.json({ enabled: true, siteKey: 'site-key' });
 			const body = JSON.parse(String(init.body));
 			expect(Object.keys(body)).toEqual(['side', 'token', 'positions']);
-			expect(Object.keys(body.positions[0])).toEqual(['id', 'fen', 'played', 'line', 'reply', 'evalBefore', 'evalAfter']);
+			expect(Object.keys(body.positions[0])).toEqual(['id', 'fen', 'played', 'line', 'reply', 'evalBefore', 'evalAfter', 'idea', 'planLines']);
 			return Response.json(answer);
 		});
 		window.turnstile = { render: (_el, opts) => ((opts.callback as (t: string) => void)('tok'), 'w1'), remove: () => {} };

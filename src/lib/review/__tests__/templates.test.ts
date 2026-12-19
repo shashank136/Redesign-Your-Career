@@ -43,7 +43,7 @@ describe('ruleReview', () => {
 			imbalances: "You are up a pawn. Black's light-squared bishop is bad: its own pawns on b7, h7, e6, d5 hem it in. You have an outpost on e5: no Black pawn can ever drive a piece away from it.",
 			plan: 'Plant a knight on e5.',
 			miss: "18.Bxd7 traded your good bishop for Black's bad bishop. Your evaluation went from +1.9 to +0.5.",
-			better: "18.Ne5 was better. The engine's line: 18.Ne5 Bxb5 19.Qxb5.",
+			better: "18.Ne5 was better: it puts a knight on the e5 outpost. The engine's line: 18.Ne5 Bxb5 19.Qxb5.",
 			rule: "Never trade off your opponent's bad bishop. Let them keep it.",
 		});
 	});
@@ -51,7 +51,7 @@ describe('ruleReview', () => {
 	it('from Black: words flip to the user', () => {
 		const f = buildFacts({ id: 2, fen: '2r2rk1/pp1Bq1pp/4pn2/3p1p2/3P1P2/2P1PN2/PP2Q1PP/2R2RK1 b - - 0 18', played: 'Qxd7', line: ['Nxd7', 'Ne5', 'Nxe5', 'dxe5'], reply: ['Ne5'], evalBefore: -100, evalAfter: -200 });
 		const r = ruleReview(f, 'b');
-		expect(r.better).toBe('18...Nxd7 was better.'); // a line over 3 moves isn't shown
+		expect(r.better).toBe('18...Nxd7 was better: it removes the only piece attacking your rook on c8.'); // a line over 3 moves isn't shown
 		expect(r.imbalances).toMatch(/^White is /);
 		expect(r.miss).toMatch(/^18\.\.\.Qxd7 .* Your evaluation went from −1\.0 to −2\.0\.$/);
 	});
@@ -71,8 +71,8 @@ describe('ruleReview', () => {
 		if ('error' in g) throw new Error(g.error);
 		const evals = evalsFor(g.plies, { 34: 188, 35: 45 }, { 34: ['f3e5', 'd7b5', 'e2b5'] });
 		const input = swingInput(findSwings(g.plies, evals, 'w').swings[0], 1);
-		expect(input).toEqual({ id: 1, fen: g.plies[34].before, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], reply: [], evalBefore: 188, evalAfter: 45 });
-		expect(ruleReview(buildFacts(input!), 'w').better).toBe("18.Ne5 was better. The engine's line: 18.Ne5 Bxb5 19.Qxb5.");
+		expect(input).toEqual({ id: 1, fen: g.plies[34].before, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], reply: [], evalBefore: 188, evalAfter: 45, idea: [], planLines: [] });
+		expect(ruleReview(buildFacts(input!), 'w').better).toBe("18.Ne5 was better: it puts a knight on the e5 outpost. The engine's line: 18.Ne5 Bxb5 19.Qxb5.");
 	});
 });
 

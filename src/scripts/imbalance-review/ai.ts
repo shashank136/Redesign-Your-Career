@@ -99,7 +99,7 @@ export async function polish(root: HTMLElement, facts: GameFacts, say: (text: st
 	} catch {
 		return void (current() && say(STATUS.bot_check));
 	}
-	const positions = facts.positions.map(({ id, fen, played, line, reply, evalBefore, evalAfter }) => ({ id, fen, played, line, reply, evalBefore, evalAfter }));
+	const positions = facts.positions.map(({ id, fen, played, line, reply, evalBefore, evalAfter, idea, planLines }) => ({ id, fen, played, line, reply, evalBefore, evalAfter, idea, planLines }));
 	const res = await fetch('/api/review', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ side: facts.side, token: t, positions }) }).catch(() => null);
 	const data = (await res?.json().catch(() => null)) as { reviews?: ({ id: number } & Review)[]; fallback?: string } | null;
 	if (!current()) return;

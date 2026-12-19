@@ -3,7 +3,6 @@
 import { Chess, type Move, type Square } from 'chess.js';
 import type { Color } from './game';
 import { badBishopSquares, outpostSquares, passTurn, type Imbalance } from './imbalances';
-import { MATE_CP, type Eval } from './swings';
 
 export type ThemeKind = 'piece_route' | 'pawn_break' | 'pawn_kick' | 'rook_to_file' | 'outpost_reached' | 'trade' | 'king_activation' | 'prophylaxis';
 
@@ -157,10 +156,9 @@ const IDEA_ORDER: ThemeKind[] = ['pawn_break', 'pawn_kick', 'outpost_reached', '
  * The opponent's idea in words, from the engine's line in the passed position (`ideaFen`): "…f7-f5, opening the f-file",
  * "…Nf6-d7-c5, the knight heading for the c5 outpost", "Qd1-d4+, with check, hitting your b4 bishop". Null without a line.
  */
-export function describeIdea(fen: string, threat: Eval): string | null {
-	const [first] = play(fen, threat.pv.slice(0, 1));
+export function describeIdea(fen: string, pv: string[]): string | null {
+	const [first] = play(fen, pv.slice(0, 1));
 	if (!first) return null;
-	const mate = threat.cp >= MATE_CP ? ', and it leads to mate' : '';
 	// forcing moves first (thinking step 2): what it takes, the check, and the pieces it hits
 	const after = new Chess(first.after);
 	const hit = after
@@ -174,11 +172,11 @@ export function describeIdea(fen: string, threat: Eval): string | null {
 		after.isCheck() && 'with check',
 		hit.length && `hitting ${hit.join(' and ')}`,
 	].filter(Boolean);
-	if (forcing.length) return `${longMove(first)}, ${forcing.join(', ')}${mate}`;
-	const themes = lineThemes(fen, threat.pv.slice(0, 10)).filter((t) => t.ply === 0);
+	if (forcing.length) return `${longMove(first)}, ${forcing.join(', ')}`;
+	const themes = lineThemes(fen, pv.slice(0, 10)).filter((t) => t.ply === 0);
 	const theme = IDEA_ORDER.map((k) => themes.find((t) => t.kind === k)).find((t) => t);
-	if (theme) return `${theme.kind === 'piece_route' ? theme.moves : longMove(first)}, ${theme.text}${mate}`;
-	return `${longMove(first)}${mate}`;
+	if (theme) return `${theme.kind === 'piece_route' ? theme.moves : longMove(first)}, ${theme.text}`;
+	return longMove(first);
 }
 
 /** Plies of each engine line read for the plan (MultiPV lines run 10-12 plies). */
