@@ -108,7 +108,7 @@ export function initImbalanceReview() {
 	function openCard(card: HTMLElement, r: BoardView) {
 		card.querySelector('[data-role="board"]')!.append(figure);
 		figure.hidden = false;
-		drawBoard(svg, r.fen, r.best, r.played);
+		drawBoard(svg, r.fen, r.best, r.played, r.flip);
 		svg.setAttribute('aria-label', r.label);
 		$('[data-role="board-desc"]').textContent = describeBoard(r.fen);
 	}

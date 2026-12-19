@@ -28,7 +28,7 @@ vi.mock('../engine', () => ({
 function fillTable() {
 	const g = parseGame(MOCKUP_GAME);
 	if ('error' in g) throw new Error(g.error);
-	const evals: Eval[] = evalsFor(g.plies, { 34: 188, 35: 45, 40: 120, 41: -60 }, { 34: ['f3e5', 'd7b5', 'e2b5'], 40: ['g2g3', 'a6a5'] });
+	const evals: Eval[] = evalsFor(g.plies, { 33: 188, 34: 188, 35: 45, 36: 120, 40: 120, 41: -60 }, { 34: ['f3e5', 'd7b5', 'e2b5'], 35: ['e7d7'], 40: ['g2g3', 'a6a5'] });
 	[...g.plies.map((p) => p.before), g.plies.at(-1)!.after].forEach((fen, i) => engine.table.set(fen, evals[i]));
 }
 
@@ -141,6 +141,25 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(q('[data-act="copy"]').hidden).toBe(false);
 		vi.unstubAllGlobals();
 		delete window.turnstile;
+	});
+
+	it('shows the board from your side: White at the bottom for White, flipped for Black', async () => {
+		const board = () => ({
+			wK: q('.ir-figure .pieces use[data-square="g1"]').getAttribute('x') + ',' + q('.ir-figure .pieces use[data-square="g1"]').getAttribute('y'),
+			files: [...document.querySelectorAll('.ir-figure .coords text')].slice(0, 8).map((t) => t.textContent).join(''),
+			ranks: [...document.querySelectorAll('.ir-figure .coords text')].slice(8).map((t) => t.textContent).join(''),
+			marks: [...document.querySelectorAll('.ir-figure .marks rect')].map((r) => `${r.getAttribute('x')},${r.getAttribute('y')}`),
+			label: q('.ir-figure .chess-board').getAttribute('aria-label'),
+		});
+		await submit(MOCKUP_GAME);
+		expect(board()).toMatchObject({ wK: '270,315', files: 'abcdefgh', ranks: '87654321', label: 'Position before 18.Bxd7' });
+
+		q('[data-side="b"]').click();
+		await submit(MOCKUP_GAME);
+		expect(q('.ir-card [data-role="line"]').textContent).toMatch(/^18\.\.\.Nxd7 /);
+		// 18...Nxd7 played (f6-d7, grey), 18...Qxd7 best (e7-d7, sun), seen from Black's side
+		expect(board()).toEqual({ wK: '45,0', files: 'hgfedcba', ranks: '12345678', marks: ['90,225', '180,270', '135,270', '180,270'], label: 'Position before 18...Nxd7, Black at the bottom' });
+		q('[data-side="w"]').click();
 	});
 
 	it('Cancel stops the analysis and says so', async () => {

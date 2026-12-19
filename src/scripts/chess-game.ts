@@ -10,16 +10,20 @@ interface Step {
 const SVG = 'http://www.w3.org/2000/svg';
 const S = 45;
 
-/** Redraws a board made by BoardSvg.astro: pieces from the FEN, `marks` in sun, `played` in grey (the Imbalance Review). */
-export function drawBoard(svg: SVGSVGElement, fen: string, marks: string[], played: string[] = []) {
+/**
+ * Redraws a board made by BoardSvg.astro: pieces from the FEN, `marks` in sun, `played` in grey (the Imbalance Review).
+ * `flip` turns the board so Black is at the bottom; square colours stay right because a 180° turn keeps them.
+ */
+export function drawBoard(svg: SVGSVGElement, fen: string, marks: string[], played: string[] = [], flip = false) {
+	const at = (n: number) => (flip ? 7 - n : n) * S;
 	const pieces = svg.querySelector('.pieces')!;
 	const layer = svg.querySelector('.marks')!;
 	pieces.replaceChildren(
 		...parseBoard(fen).map((p) => {
 			const use = document.createElementNS(SVG, 'use');
 			use.setAttribute('href', `/chess/pieces.svg#${p.piece}`);
-			use.setAttribute('x', String(p.file * S));
-			use.setAttribute('y', String(p.row * S));
+			use.setAttribute('x', String(at(p.file)));
+			use.setAttribute('y', String(at(p.row)));
 			use.setAttribute('width', String(S));
 			use.setAttribute('height', String(S));
 			use.dataset.square = square(p.file, p.row);
@@ -29,13 +33,16 @@ export function drawBoard(svg: SVGSVGElement, fen: string, marks: string[], play
 	const rect = (sq: string, cls: string) => {
 		const r = document.createElementNS(SVG, 'rect');
 		r.setAttribute('class', cls);
-		r.setAttribute('x', String((sq.charCodeAt(0) - 97) * S));
-		r.setAttribute('y', String((8 - Number(sq[1])) * S));
+		r.setAttribute('x', String(at(sq.charCodeAt(0) - 97)));
+		r.setAttribute('y', String(at(8 - Number(sq[1]))));
 		r.setAttribute('width', String(S));
 		r.setAttribute('height', String(S));
 		return r;
 	};
 	layer.replaceChildren(...played.map((sq) => rect(sq, 'mark mark--played')), ...marks.map((sq) => rect(sq, 'mark')));
+	// The labels sit in fixed places: files along the bottom, ranks down the left.
+	const labels = [...(flip ? 'hgfedcba12345678' : 'abcdefgh87654321')];
+	svg.querySelectorAll('.coords text').forEach((t, i) => (t.textContent = labels[i]));
 }
 
 function setup(fig: HTMLElement) {

@@ -9,6 +9,8 @@ export interface BoardView {
 	played: string[];
 	best: string[];
 	label: string;
+	/** Black at the bottom, for a reader who played Black */
+	flip: boolean;
 }
 
 const squares = (uci?: string) => (uci ? [uci.slice(0, 2), uci.slice(2, 4)] : []);
@@ -49,7 +51,7 @@ export function renderResults(root: HTMLElement, list: HTMLElement, result: Extr
 			}),
 		);
 		fillReview(card, ruleReview(f, user));
-		views.push({ fen: f.fen, played: squares(playLine(f.fen, [f.played])?.uci[0]), best: squares(playLine(f.fen, [f.best])?.uci[0]), label: `Position before ${f.movePrefix}${f.played}` });
+		views.push({ fen: f.fen, played: squares(playLine(f.fen, [f.played])?.uci[0]), best: squares(playLine(f.fen, [f.best])?.uci[0]), label: `Position before ${f.movePrefix}${f.played}${user === 'b' ? ', Black at the bottom' : ''}`, flip: user === 'b' });
 		cards.push(card);
 		list.append(card);
 	}
