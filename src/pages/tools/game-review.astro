@@ -1,0 +1,57 @@
+---
+// The Imbalance Review on its own page, in the Toolkit. The same component as in "The Amateur's Mind".
+import ImbalanceReview from '../../components/chess/ImbalanceReview.astro';
+import Folio from '../../components/Folio.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { GAME_REVIEW } from '../../lib/departments';
+import '../../components/chess/chess.css';
+import '../../styles/imbalance-review.css';
+
+// Turnstile (the bot check before the optional AI polish), allowed on this page only. The component asks for the
+// same, but on a plain page that comes after <head> (and its CSP) has been written, so the page must ask first.
+Astro.csp?.insertScriptResource('https://challenges.cloudflare.com');
+Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
+---
+
+<BaseLayout
+	title="Game review — The Mindtrail"
+	description="Paste a chess game: Stockfish finds the three moves that cost you most, and each gets a review built on Silman's imbalances. Free, in your browser."
+>
+	<div class="wrap gr">
+		<Folio dept="toolkit" page={GAME_REVIEW.page} label="Toolkit · Game review · free · runs in your browser" />
+		<div class="prose gr-body">
+			<ImbalanceReview page />
+			<p class="gr-credits">
+				The method: <a class="text-link" href="/blog/the-amateurs-mind/">The Amateur's Mind</a>, my notes on Jeremy Silman's book.{' '}
+				The engine: <a class="text-link" href="https://github.com/official-stockfish/Stockfish">Stockfish</a>, free software under the{' '}
+				<a class="text-link" href="/engine/COPYING.txt">GPL v3</a>, compiled for the browser by{' '}
+				<a class="text-link" href="https://github.com/nmrugg/stockfish.js">Stockfish.js</a>. It runs on your own device; your game is not sent anywhere for the engine.
+			</p>
+		</div>
+	</div>
+</BaseLayout>
+
+<style>
+	.gr {
+		padding-block: 32px 64px;
+	}
+	/* wider than an article's 68ch: the cards put the board beside the review */
+	.gr-body {
+		max-width: 1000px;
+	}
+	.gr-body :global(section.ir) {
+		margin-top: 0;
+		border-top: 0;
+	}
+	.gr-body :global(section.ir h1) {
+		margin: 0.1em 0 0.3em;
+		font: 800 clamp(40px, 6vw, 76px) / 1 var(--font-display);
+	}
+	.gr-credits {
+		margin-top: 3em;
+		padding-top: 1em;
+		border-top: 1px solid var(--line);
+		font-size: 15px;
+		color: var(--grey);
+	}
+</style>

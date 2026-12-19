@@ -1,8 +1,16 @@
 ---
 // The Imbalance Review tool (Layout A): paste a game, Stockfish finds up to 3 turning points in the browser,
 // each gets a rule-based review built on Silman's imbalances. Styles: src/styles/imbalance-review.css
-// (imported by BlogPost.astro, like chess.css). Logic: src/scripts/imbalance-review/app.ts.
+// (imported by BlogPost.astro and the /tools/game-review/ page, like chess.css). Logic: src/scripts/imbalance-review/app.ts.
+import { GAME_REVIEW } from '../../lib/departments';
 import BoardSvg from './BoardSvg.astro';
+
+interface Props {
+	/** On its own page (/tools/game-review/): the title is the page's h1 and there is no "full page" link. */
+	page?: boolean;
+}
+const { page = false } = Astro.props;
+const Title = page ? 'h1' : 'h2';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 // Turnstile (the bot check before the optional AI polish) is allowed on this page only.
@@ -12,9 +20,9 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 
 <section class="ir" aria-labelledby="ir-title">
 	<p class="kicker">Try it on your own game</p>
-	<h2 id="ir-title">Find the three moments your game turned.</h2>
+	<Title id="ir-title">Find the three moments your game turned.</Title>
 	<p class="ir-deck">Paste a game and pick your colour. Stockfish finds where your moves cost the most, and each turning point gets a review built on Silman's imbalances.</p>
-	<p class="ir-free"><span class="tag">Free</span> runs in your browser</p>
+	<p class="ir-free"><span class="tag">Free</span> runs in your browser{!page && <> · <a class="text-link" href={GAME_REVIEW.href}>Open as a full page →</a></>}</p>
 
 	<form class="ir-input" novalidate>
 		<label for="ir-pgn" class="kicker">Your game (PGN)</label>
