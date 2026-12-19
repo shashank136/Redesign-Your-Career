@@ -4,6 +4,7 @@ import { Chess, type Square } from 'chess.js';
 import type { PositionFacts } from './facts';
 import type { Color } from './game';
 import type { Imbalance, ImbalanceType, MoveEffect, TacticEffect, Who } from './imbalances';
+import { planUses, type Plan } from './plans';
 import { MATE_CP } from './swings';
 
 /** The review of one turning point. The AI's JSON uses the same keys. */
@@ -227,17 +228,33 @@ export function patternLine(positions: PositionFacts[]): string | null {
 	return `Pattern: your ${listed(repeated.map((i) => i.label))} ${repeated.length > 1 ? 'were' : 'was'} left loose in ${touched} of ${positions.length} turning points.`;
 }
 
-/** The 2-3 imbalances the review leads with (and shows as chips). */
-export const keyImbalances = (f: PositionFacts) => f.imbalances.slice(0, 3);
+/** The 2-3 imbalances the review leads with (and shows as chips): with a plan from the engine's lines, only those it uses. */
+export const keyImbalances = (f: PositionFacts, plan?: Plan | null) => (plan?.themes.length ? f.imbalances.filter((i) => planUses(i, plan)) : f.imbalances).slice(0, 3);
 
-/** The rule-based review of one turning point. `user` is the colour the reader played. */
-export function ruleReview(f: PositionFacts, user: Color): Review {
+const SIDE_WORDS = { queenside: 'the queenside', centre: 'the centre', kingside: 'the kingside' } as const;
+
+/**
+ * Where to play and what the engine's lines agree on: "Where to play: the queenside (6 of your 9 moves in the engine's
+ * lines; your pawns point there too). The lines agree on c4-c5 (opening the c-file)." With no shared theme, thinking step 5.
+ */
+export function planText(plan: Plan): string {
+	if (!plan.themes.length) return 'No single plan: improve your worst piece.';
+	const total = plan.moves.queenside + plan.moves.centre + plan.moves.kingside;
+	const where = plan.side ? `${SIDE_WORDS[plan.side]} (${plan.moves[plan.side]} of your ${total} moves in the engine's lines` : `all over the board (your moves in the engine's lines are spread out`;
+	const pawns = plan.pawnsPoint ? (plan.pawnsPoint === plan.side ? '; your pawns point there too' : `; your pawns point to ${SIDE_WORDS[plan.pawnsPoint]}`) : '';
+	return `Where to play: ${where}${pawns}). The lines agree on ${listed(plan.themes.map((t) => `${t.moves} (${t.text})`))}.`;
+}
+
+/** The rule-based review of one turning point. `user` is the colour the reader played; `plan` comes from the engine's lines (positional turning points). */
+export function ruleReview(f: PositionFacts, user: Color, plan?: Plan | null): Review {
 	const them = NAME[other(user)];
 	const move = `${f.movePrefix}${f.played}`;
-	const key = keyImbalances(f);
+	const key = keyImbalances(f, plan);
 	const imbalances = key.length
 		? key.map((i) => IMBALANCE_SENTENCE[i.type](i, words(i.owner, user), f.fen)).join(' ')
-		: 'The position is balanced: no imbalance stands out.';
+		: plan?.themes.length
+			? "The engine's plan doesn't rest on one imbalance."
+			: 'The position is balanced: no imbalance stands out.';
 	const evals = `Your evaluation went from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.`;
 	const line = f.line.length > 1 && f.line.length <= 3 ? ` The engine's line: ${formatLine(f.fen, f.line)}.` : '';
 	const better = `${f.movePrefix}${f.best} was better.${line}`;
@@ -260,12 +277,12 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 	}
 	const effect = f.effects[0];
 	const byPlan = [...f.imbalances].sort((a, b) => PLAN_ORDER.indexOf(a.type) - PLAN_ORDER.indexOf(b.type));
-	const plan = byPlan.map((i) => planFor(i, user, f.fen)).find((p) => p) ?? 'Nothing clearly favours you yet: improve your worst-placed piece.';
+	const planned = plan ? planText(plan) : (byPlan.map((i) => planFor(i, user, f.fen)).find((p) => p) ?? 'Nothing clearly favours you yet: improve your worst-placed piece.');
 	const cause = effect ? MISS[effect](move, them, f.played) : `${move} didn't make use of the imbalances.`;
 	return {
 		headline: effect ? HEADLINE[effect](them) : "The move didn't fit the position",
 		imbalances,
-		plan,
+		plan: planned,
 		miss: `${cause} ${evals}`,
 		better,
 		rule: RULE[effect ?? 'positional'],

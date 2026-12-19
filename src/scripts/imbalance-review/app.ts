@@ -95,9 +95,9 @@ export function initImbalanceReview() {
 		let engine: Engine | null = null;
 		try {
 			const [{ analyzeGame }, { startEngine, workerPort }, review] = await Promise.all([import('../../lib/review/analyze'), import('./engine'), import('./render')]);
-			const evaluate = async (fen: string, s?: AbortSignal) => {
+			const evaluate = async (fen: string, s?: AbortSignal, multipv?: number) => {
 				engine ??= await startEngine(workerPort(), undefined, s);
-				return engine.evaluate(fen, s);
+				return engine.evaluate(fen, s, multipv);
 			};
 			const result = await analyzeGame(
 				pgn.value,
@@ -105,7 +105,7 @@ export function initImbalanceReview() {
 				evaluate,
 				(p) => {
 					bar.value = p.done / p.total;
-					progressText.textContent = p.stage === 'ideas' ? `Reading your opponent's idea at move ${p.moveNumber}` : `Analyzing move ${p.moveNumber} of ${p.lastMove}`;
+					progressText.textContent = p.stage === 'ideas' ? `Reading your opponent's idea at move ${p.moveNumber}` : p.stage === 'plans' ? `Looking for a plan at move ${p.moveNumber}` : `Analyzing move ${p.moveNumber} of ${p.lastMove}`;
 				},
 				signal,
 			);

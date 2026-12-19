@@ -34,6 +34,8 @@ export interface Swing {
 	tag: SwingTag;
 	/** the engine's verdict with the opponent to move instead (their idea, plans.ts); missing when the user was in check */
 	threat?: Eval;
+	/** positional turning points: the engine's 3 best lines (MultiPV) from the position before the move, for the plan */
+	lines?: string[][];
 }
 
 export interface SwingResult {

@@ -38,6 +38,8 @@ describe('parseInfo', () => {
 	it('skips bound, secondary and score-less lines', () => {
 		expect(parseInfo('info depth 12 score cp 40 lowerbound pv e2e4')).toBeNull();
 		expect(parseInfo('info depth 12 multipv 2 score cp 30 pv d2d4')).toBeNull();
+		expect(parseInfo('info depth 12 multipv 2 score cp 30 pv d2d4', 2)).toEqual({ cp: 30, pv: ['d2d4'] });
+		expect(parseInfo('info depth 12 score cp 30 pv d2d4', 2)).toBeNull();
 		expect(parseInfo('info string NNUE evaluation using nn.nnue')).toBeNull();
 		expect(parseInfo('bestmove e2e4 ponder e7e5')).toBeNull();
 	});
@@ -55,6 +57,17 @@ describe('engine (real Stockfish, shallow search)', () => {
 		expect(b).toEqual({ cp: -MATE_CP, pv: [] });
 		engine.quit();
 		expect(port.terminated).toBe(true);
+	}, 20000);
+
+	it('searches MultiPV lines when asked, and single lines again after', async () => {
+		const engine = await startEngine(nodePort(), 'go depth 8');
+		const multi = await engine.evaluate(MOCKUP_FEN, undefined, 3);
+		expect(multi.lines).toHaveLength(3);
+		expect(multi.lines![0]).toEqual(multi.pv);
+		expect(new Set(multi.lines!.map((l) => l[0])).size).toBe(3);
+		const single = await engine.evaluate(MOCKUP_FEN);
+		expect(single.lines).toBeUndefined();
+		engine.quit();
 	}, 20000);
 
 	it('kills the engine and rejects with AbortError when cancelled mid-search', async () => {

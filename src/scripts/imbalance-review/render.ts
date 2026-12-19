@@ -4,7 +4,7 @@ import { buildFacts, playLine, swingInput, type GameFacts, type PositionFacts } 
 import type { Color, Ply } from '../../lib/review/game';
 import { Chess } from 'chess.js';
 import type { Arrow, MoveItem, Step } from '../chess-game';
-import { describeIdea, ideaFen } from '../../lib/review/plans';
+import { describeIdea, extractPlan, ideaFen } from '../../lib/review/plans';
 import { step, stepSummary } from '../../lib/review/steps';
 import { chipLabel, evalChange, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
 
@@ -80,6 +80,8 @@ export function renderResults(
 		if (!input) continue;
 		const f = buildFacts(input);
 		positions.push(f);
+		// positional turning points: the plan the engine's three lines share (tactical ones have no lines)
+		const plan = swing.lines ? extractPlan(f.fen, swing.lines, swing.threat?.pv) : null;
 		const card = (tpl.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
 		const n = String(f.id).padStart(2, '0');
 		const panel = card.querySelector<HTMLElement>('.ir-panel')!;
@@ -90,7 +92,7 @@ export function renderResults(
 		card.querySelector('[data-role="num"]')!.textContent = n;
 		card.querySelector('[data-role="line"]')!.textContent = `${f.movePrefix}${f.played} · ${evalChange(f)} · ${f.tag}`;
 		card.querySelector('[data-role="chips"]')!.replaceChildren(
-			...keyImbalances(f).map((i) => {
+			...keyImbalances(f, plan).map((i) => {
 				const li = document.createElement('li');
 				li.className = 'ir-chip';
 				li.dataset.favours = i.favours;
@@ -98,7 +100,7 @@ export function renderResults(
 				return li;
 			}),
 		);
-		fillReview(card, ruleReview(f, user));
+		fillReview(card, ruleReview(f, user, plan));
 		// thinking step 1: what the opponent would play if it were their move
 		const passed = ideaFen(f.fen);
 		const idea = passed && swing.threat ? describeIdea(passed, swing.threat) : null;

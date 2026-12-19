@@ -10,16 +10,17 @@ import type { Eval } from '../../../lib/review/swings';
 
 const built = 'dist/client/blog/the-amateurs-mind/index.html';
 
-const engine = vi.hoisted(() => ({ started: 0, quit: 0, table: new Map<string, unknown>(), hold: null as null | Promise<void> }));
+const engine = vi.hoisted(() => ({ started: 0, quit: 0, table: new Map<string, unknown>(), lines: new Map<string, string[][]>(), hold: null as null | Promise<void> }));
 vi.mock('../engine', () => ({
 	workerPort: () => ({}),
 	startEngine: async () => {
 		engine.started++;
 		return {
-			evaluate: async (fen: string, signal?: AbortSignal) => {
+			evaluate: async (fen: string, signal?: AbortSignal, multipv = 1) => {
 				if (engine.hold) await engine.hold;
 				signal?.throwIfAborted();
-				return engine.table.get(fen);
+				const lines = multipv > 1 ? engine.lines.get(fen) : undefined;
+				return lines ? { ...(engine.table.get(fen) as object), lines } : engine.table.get(fen);
 			},
 			quit: () => engine.quit++,
 		};
@@ -106,6 +107,20 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(q('.ir-figure .chess-board').getAttribute('aria-label')).toBe('Before 18.Bxd7, your move');
 		expect(cards[1].querySelector<HTMLElement>('.ir-panel')!.hidden).toBe(true);
 		expect(q('[data-role="ai-status"]').textContent).toBe('Rule-based review');
+	});
+
+	it('with three engine lines, a positional card shows the plan they share and only the imbalances it uses', async () => {
+		const g = parseGame(MOCKUP_GAME);
+		if ('error' in g) throw new Error(g.error);
+		engine.lines.set(g.plies[34].before, [['f3e5', 'd7b5', 'e2b5'], ['f3e5', 'f6e4'], ['h2h3']]);
+		await submit(MOCKUP_GAME);
+		const first = document.querySelector<HTMLElement>('.ir-card')!;
+		expect(q('[data-role="progress-text"]').textContent).toMatch(/^Looking for a plan at move \d+$/);
+		expect(first.querySelector('[data-role="plan"]')!.textContent).toBe("Where to play: the centre (2 of your 4 moves in the engine's lines). The lines agree on Nf3-e5 (a knight on the e5 outpost).");
+		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toEqual(['You · e5 outpost']);
+		expect(first.querySelector('[data-role="imbalances"]')!.textContent).toBe('You have an outpost on e5: no Black pawn can ever drive a piece away from it.');
+		engine.lines.clear();
+		await submit(MOCKUP_GAME);
 	});
 
 	it('opening card 02 collapses card 01 and moves the board', () => {

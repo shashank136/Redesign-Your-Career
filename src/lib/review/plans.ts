@@ -2,10 +2,10 @@
 // outposts, trades and king walks. Used for the opponent's idea (thinking step 1) and, across MultiPV lines, the plan.
 import { Chess, type Move, type Square } from 'chess.js';
 import type { Color } from './game';
-import { badBishopSquares, outpostSquares, passTurn } from './imbalances';
+import { badBishopSquares, outpostSquares, passTurn, type Imbalance } from './imbalances';
 import { MATE_CP, type Eval } from './swings';
 
-export type ThemeKind = 'piece_route' | 'pawn_break' | 'pawn_kick' | 'rook_to_file' | 'outpost_reached' | 'trade' | 'king_activation';
+export type ThemeKind = 'piece_route' | 'pawn_break' | 'pawn_kick' | 'rook_to_file' | 'outpost_reached' | 'trade' | 'king_activation' | 'prophylaxis';
 
 export interface Theme {
 	kind: ThemeKind;
@@ -17,6 +17,8 @@ export interface Theme {
 	text: string;
 	/** index in the line of its first move */
 	ply: number;
+	/** the squares it uses: a route's path, a break's pawn and target, a rook's new square … */
+	squares: string[];
 	/** trades only: true when it swaps off the side's bad bishop or the opponent's outpost piece, false for the reverse */
 	good?: boolean;
 }
@@ -96,9 +98,9 @@ export function lineThemes(fen: string, uci: string[], side: Color = new Chess(f
 			if (pawn || opened) {
 				const lone = pawnsOn(after, side, fileOf(m.to)) === 1;
 				const text = opened ? `opening the ${opened}-file` : lone ? `opening the ${fileOf(m.to)}-file` : `hitting the ${pawn!.square} pawn`;
-				out.push({ kind: 'pawn_break', key: `pawn_break:${m.to}`, moves: longMove(m), text, ply: i });
+				out.push({ kind: 'pawn_break', key: `pawn_break:${m.to}`, moves: longMove(m), text, ply: i, squares: [m.from, m.to, ...(pawn ? [pawn.square] : [])] });
 			}
-			if (kicked) out.push({ kind: 'pawn_kick', key: `pawn_kick:${kicked.square}`, moves: longMove(m), text: `kicking the ${kicked.square} ${PIECE[kicked.piece!.type]}`, ply: i });
+			if (kicked) out.push({ kind: 'pawn_kick', key: `pawn_kick:${kicked.square}`, moves: longMove(m), text: `kicking the ${kicked.square} ${PIECE[kicked.piece!.type]}`, ply: i, squares: [m.to, kicked.square] });
 		} else if (m.piece === 'k') {
 			if (endgame && !m.san.startsWith('O-O') && (fromCentre(m.to) < fromCentre(m.from) || (rankOf(m.to) - rankOf(m.from)) * (side === 'w' ? 1 : -1) > 0))
 				king = king ? { ...king, to: m.to } : { from: m.from, to: m.to, ply: i, color: m.color };
@@ -109,10 +111,10 @@ export function lineThemes(fen: string, uci: string[], side: Color = new Chess(f
 			routes.set(m.to, route);
 			if (m.piece === 'r' && fileOf(m.from) !== fileOf(m.to) && pawnsOn(after, side, fileOf(m.to)) === 0) {
 				const open = pawnsOn(after, other(side), fileOf(m.to)) === 0;
-				out.push({ kind: 'rook_to_file', key: `rook_to_file:${fileOf(m.to)}`, moves: longMove(m), text: `a rook to the ${open ? 'open' : 'half-open'} ${fileOf(m.to)}-file`, ply: i });
+				out.push({ kind: 'rook_to_file', key: `rook_to_file:${fileOf(m.to)}`, moves: longMove(m), text: `a rook to the ${open ? 'open' : 'half-open'} ${fileOf(m.to)}-file`, ply: i, squares: [m.to] });
 			}
 			if ((m.piece === 'n' || m.piece === 'b') && outpostSquares(m.after, side).includes(m.to))
-				out.push({ kind: 'outpost_reached', key: `outpost_reached:${m.to}`, moves: longMove(m), text: `a ${PIECE[m.piece]} on the ${m.to} outpost`, ply: i });
+				out.push({ kind: 'outpost_reached', key: `outpost_reached:${m.to}`, moves: longMove(m), text: `a ${PIECE[m.piece]} on the ${m.to} outpost`, ply: i, squares: [m.to] });
 		}
 
 		// a trade: a capture of a piece, taken straight back on the same square
@@ -129,7 +131,7 @@ export function lineThemes(fen: string, uci: string[], side: Color = new Chess(f
 			const took = mine ? { piece: t.first.captured!, square: t.first.to } : { piece: t.first.piece, square: t.first.from };
 			const good = badBishopSquares(t.at, side).includes(gave.square) || outpostSquares(t.at, other(side)).includes(took.square) ? true : badBishopSquares(t.at, other(side)).includes(took.square) || outpostSquares(t.at, side).includes(gave.square) ? false : undefined;
 			const text = good === true ? (gave.piece === 'b' && badBishopSquares(t.at, side).includes(gave.square) ? `trading off the bad bishop on ${gave.square}` : `trading off the ${PIECE[took.piece]} on the ${took.square} outpost`) : good === false ? `trading the ${PIECE[gave.piece]} for the bad bishop on ${took.square}` : `trading the ${gave.square} ${PIECE[gave.piece]} for the ${took.square} ${PIECE[took.piece]}`;
-			out.push({ kind: 'trade', key: `trade:${gave.piece}-${took.piece}`, moves: `${longMove(t.first)} ${longMove(t.back)}`, text, ply: t.ply, good });
+			out.push({ kind: 'trade', key: `trade:${gave.piece}-${took.piece}`, moves: `${longMove(t.first)} ${longMove(t.back)}`, text, ply: t.ply, good, squares: [gave.square, took.square] });
 		}
 	});
 
@@ -138,10 +140,10 @@ export function lineThemes(fen: string, uci: string[], side: Color = new Chess(f
 		const end = r.path.at(-1)!;
 		const outpost = outpostSquares(moves.at(-1)?.after ?? fen, side).includes(end) && (r.piece === 'n' || r.piece === 'b');
 		const moves_ = `${side === 'b' ? '…' : ''}${r.piece.toUpperCase()}${r.path.join('-')}`;
-		out.push({ kind: 'piece_route', key: `piece_route:${r.piece}:${end}`, moves: moves_, text: `the ${PIECE[r.piece]} heading for ${outpost ? `the ${end} outpost` : end}`, ply: r.ply });
+		out.push({ kind: 'piece_route', key: `piece_route:${r.piece}:${end}`, moves: moves_, text: `the ${PIECE[r.piece]} heading for ${outpost ? `the ${end} outpost` : end}`, ply: r.ply, squares: r.path });
 	}
 	const k = king as { from: string; to: string; ply: number } | null;
-	if (k && k.to !== k.from) out.push({ kind: 'king_activation', key: 'king_activation', moves: `${side === 'b' ? '…' : ''}K${k.from}-${k.to}`, text: `the king walking up to ${k.to}`, ply: k.ply });
+	if (k && k.to !== k.from) out.push({ kind: 'king_activation', key: 'king_activation', moves: `${side === 'b' ? '…' : ''}K${k.from}-${k.to}`, text: `the king walking up to ${k.to}`, ply: k.ply, squares: [k.from, k.to] });
 	return out.sort((a, b) => a.ply - b.ply);
 }
 
@@ -177,4 +179,122 @@ export function describeIdea(fen: string, threat: Eval): string | null {
 	const theme = IDEA_ORDER.map((k) => themes.find((t) => t.kind === k)).find((t) => t);
 	if (theme) return `${theme.kind === 'piece_route' ? theme.moves : longMove(first)}, ${theme.text}${mate}`;
 	return `${longMove(first)}${mate}`;
+}
+
+/** Plies of each engine line read for the plan (MultiPV lines run 10-12 plies). */
+export const PLAN_PLIES = 12;
+/** A theme counts when this many of the lines share it. */
+export const CONSENSUS = 2;
+
+export type BoardSide = 'queenside' | 'centre' | 'kingside';
+const boardSide = (square: string): BoardSide => ('abc'.includes(fileOf(square)) ? 'queenside' : 'de'.includes(fileOf(square)) ? 'centre' : 'kingside');
+
+/** The side to move's first move in `line` as prophylaxis: after it, the opponent's idea (a UCI move from ideaFen) is illegal, takes nothing it used to, or loses the piece. */
+export function prophylaxis(fen: string, line: string[], idea: string): Theme | null {
+	const passed = ideaFen(fen);
+	const [own] = play(fen, line.slice(0, 1));
+	const [want] = passed ? play(passed, [idea]) : [];
+	if (!own || !want) return null;
+	const [now] = play(own.after, [idea]);
+	const lost = (m: Move) => {
+		const g = new Chess(m.after);
+		const att = g.attackers(m.to, other(m.color));
+		return att.length > 0 && (g.attackers(m.to, m.color).length === 0 || Math.min(...att.map((sq) => VALUE[g.get(sq)!.type])) < VALUE[m.piece]);
+	};
+	const stopped = !now || now.captured !== want.captured || (lost(now) && !lost(want));
+	if (!stopped) return null;
+	return { kind: 'prophylaxis', key: `prophylaxis:${idea}`, moves: longMove(own), text: `stopping ${longMove(want)}`, ply: 0, squares: [own.from, own.to, want.to] };
+}
+
+/**
+ * The way `side`'s locked pawn chain points, from its base to its head ("play where your pawns point"). Only pawns blocked
+ * by an enemy pawn count; the longest diagonal chain of 2 or more wins. Null without one, or when two chains disagree.
+ */
+export function pawnsPoint(fen: string, side: Color): 'queenside' | 'kingside' | null {
+	const game = new Chess(fen);
+	const dir = side === 'w' ? 1 : -1;
+	const at = (f: number, r: number, c: Color) => f >= 0 && f < 8 && r >= 1 && r <= 8 && game.get(`${'abcdefgh'[f]}${r}` as Square)?.type === 'p' && game.get(`${'abcdefgh'[f]}${r}` as Square)?.color === c;
+	const locked = (f: number, r: number) => at(f, r, side) && at(f, r + dir, other(side));
+	const found: { len: number; way: number }[] = [];
+	for (let f = 0; f < 8; f++)
+		for (let r = 2; r <= 7; r++) {
+			if (!locked(f, r) || locked(f - 1, r + dir) || locked(f + 1, r + dir)) continue; // start from each chain's head
+			for (const way of [-1, 1]) {
+				let len = 1;
+				while (locked(f - way * len, r - dir * len)) len++;
+				if (len >= 2) found.push({ len, way });
+			}
+		}
+	const longest = Math.max(0, ...found.map((c) => c.len));
+	const ways = new Set(found.filter((c) => c.len === longest).map((c) => c.way));
+	return ways.size === 1 ? ([...ways][0] > 0 ? 'kingside' : 'queenside') : null;
+}
+
+export interface Plan {
+	/** themes in at least CONSENSUS of the lines, in the order of `line`; empty when the lines agree on nothing */
+	themes: Theme[];
+	/** the side to move's moves in all the lines, by board side (a-c, d-e, f-h) */
+	moves: Record<BoardSide, number>;
+	/** where most of those moves go; null on a tie */
+	side: BoardSide | null;
+	/** where the side's locked pawn chain points; null without one */
+	pawnsPoint: 'queenside' | 'kingside' | null;
+	/** the line with the most shared themes (UCI, at most PLAN_PLIES) and the position at its end: the target position */
+	line: string[];
+	target: string;
+}
+
+/** The plan in MultiPV lines from `fen` (side to move's): themes 2 of 3 lines share, and where on the board the moves go. `idea` is the opponent's idea line, for prophylaxis. */
+export function extractPlan(fen: string, lines: string[][], idea: string[] = []): Plan | null {
+	if (lines.length < CONSENSUS) return null;
+	const side = new Chess(fen).turn();
+	const cut = lines.map((l) => play(fen, l.slice(0, PLAN_PLIES)));
+	const per = cut.map((ms) => {
+		const uci = ms.map((m) => m.lan);
+		const stop = idea[0] ? prophylaxis(fen, uci, idea[0]) : null;
+		return [...lineThemes(fen, uci, side), ...(stop ? [stop] : [])];
+	});
+	const count = new Map<string, number>();
+	for (const themes of per) for (const key of new Set(themes.map((t) => t.key))) count.set(key, (count.get(key) ?? 0) + 1);
+	const shared = (t: Theme) => count.get(t.key)! >= CONSENSUS;
+	const score = per.map((themes) => new Set(themes.filter(shared).map((t) => t.key)).size);
+	const best = score.indexOf(Math.max(...score));
+	const themes: Theme[] = [];
+	for (const t of [...per[best], ...per.flat()]) if (shared(t) && !themes.some((x) => x.key === t.key)) themes.push(t);
+	const moves: Record<BoardSide, number> = { queenside: 0, centre: 0, kingside: 0 };
+	for (const ms of cut) for (const m of ms) if (m.color === side) moves[boardSide(m.to)]++;
+	const top = Math.max(...Object.values(moves));
+	const leaders = (Object.keys(moves) as BoardSide[]).filter((k) => moves[k] === top);
+	return {
+		themes,
+		moves,
+		side: leaders.length === 1 ? leaders[0] : null,
+		pawnsPoint: pawnsPoint(fen, side),
+		line: cut[best].map((m) => m.lan),
+		target: cut[best].at(-1)?.after ?? fen,
+	};
+}
+
+/** Whether the plan uses an imbalance: it touches the imbalance's squares, or works on it (a rook to its file, a trade of the bad bishop …). */
+export function planUses(i: Imbalance, plan: Plan): boolean {
+	const squares = new Set(plan.themes.flatMap((t) => t.squares));
+	if (i.squares.some((sq) => squares.has(sq))) return true;
+	const has = (kind: ThemeKind) => plan.themes.some((t) => t.kind === kind);
+	const file = /\b([a-h])-(?:file|pawn)/.exec(i.text)?.[1];
+	switch (i.type) {
+		case 'open_file':
+			return plan.themes.some((t) => (t.kind === 'rook_to_file' || t.kind === 'pawn_break') && t.text.includes(`${file}-file`));
+		case 'bad_bishop':
+		case 'bishop_pair':
+			return plan.themes.some((t) => t.kind === 'trade' && t.key.includes('b'));
+		case 'material':
+		case 'exchange':
+			return has('trade');
+		case 'space':
+			return has('pawn_break') || has('pawn_kick');
+		case 'passed_pawn':
+			return has('king_activation');
+		default:
+			return false;
+	}
 }
