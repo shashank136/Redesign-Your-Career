@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { parseGame, type Ply } from '../game';
+import { findSwings, lineToSan, MATE_CP, tagSwing, winPercent } from '../swings';
+import { evalsFor, IMMORTAL_GAME, MOCKUP_FEN, MOCKUP_GAME, OPERA_GAME } from './fixtures';
+
+const plies = (pgn: string): Ply[] => {
+	const g = parseGame(pgn);
+	if ('error' in g) throw new Error(g.error);
+	return g.plies;
+};
+
+describe('winPercent', () => {
+	it('is 50 at equality and symmetric', () => {
+		expect(winPercent(0)).toBe(50);
+		for (const cp of [35, 120, 480, 2000]) expect(winPercent(cp) + winPercent(-cp)).toBeCloseTo(100, 10);
+	});
+	it('matches the formula at known points', () => {
+		expect(winPercent(100)).toBeCloseTo(59.1, 1);
+		expect(winPercent(-300)).toBeCloseTo(25, 0);
+	});
+	it('treats mate as a near-certain result', () => {
+		expect(winPercent(MATE_CP)).toBeGreaterThan(99.99);
+		expect(winPercent(-MATE_CP)).toBeLessThan(0.01);
+	});
+});
+
+describe('findSwings', () => {
+	it('mockup game (White): keeps the 3 biggest drops of 8+, in game order, skipping the opening and decided positions', () => {
+		const p = plies(MOCKUP_GAME);
+		// White moves sit at even ply indices: move n is ply 2(n-1).
+		const evals = evalsFor(p, {
+			8: 50, 9: -400, 10: 50, // 5.Nf3 drops 400cp, but it's the opening
+			22: 50, 23: -150, //       12.Be1: drop ≈ 17.9
+			25: -200, //               13.Bh4: drop ≈ 4.4, too small
+			26: 100, 29: 0, //         15.Nf3: drop ≈ 9.10
+			32: 0, 33: -60, //         17.Rac1: drop ≈ 5.5
+			34: 150, 35: -100, //      18.Bxd7: drop ≈ 22.6
+			38: 900, 39: 0, //         20.Rfc1: huge drop, but White was over 90%
+			40: 50, 41: -50, //        21.Ne5: drop ≈ 9.18 (beats 15.Nf3 for third place)
+		});
+		const { swings, closest } = findSwings(p, evals, 'w');
+		expect(closest).toBe(false);
+		expect(swings.map((s) => `${s.ply.moveNumber}.${s.ply.san}`)).toEqual(['12.Be1', '18.Bxd7', '21.Ne5']);
+		expect(swings[1].drop).toBeCloseTo(winPercent(150) - winPercent(-100), 10);
+		expect(swings[1].winBefore).toBeCloseTo(63.5, 1);
+	});
+
+	it('Opera game (Black): no drop of 8+ in a live position gives the single closest one', () => {
+		const p = plies(OPERA_GAME);
+		const evals = evalsFor(p, {
+			17: 0, 18: 30, //   9...b5: drop ≈ 2.8
+			19: 30, 20: 80, //  10...cxb5: drop ≈ 4.5 (the closest)
+			21: 80, 22: 120, // 11...Nbd7: drop ≈ 3.6
+			23: 1500, 24: 1500, 25: 1500, 26: MATE_CP, // lost from here on: skipped
+		});
+		evals[33] = { cp: -MATE_CP, pv: [] }; // checkmated: "score mate 0"
+		const { swings, closest } = findSwings(p, evals, 'b');
+		expect(closest).toBe(true);
+		expect(swings).toHaveLength(1);
+		expect(`${swings[0].ply.moveNumber}...${swings[0].ply.san}`).toBe('10...cxb5');
+	});
+
+	it('Immortal game (White): ignores the opponent, missing evals, and tags each swing from the engine line', () => {
+		const p = plies(IMMORTAL_GAME);
+		const evals: (ReturnType<typeof evalsFor>[number] | undefined)[] = evalsFor(
+			p,
+			{
+				16: -100, 18: -500, // 9...c6 is Black's move: never a swing for White
+				20: 0, 21: -400, //    11.Rg1: drop ≈ 31
+				28: 0, 29: -300, //    15.Bxf4: drop ≈ 25
+			},
+			{
+				// 11.Rg1 position: the best line 11.h4 is quiet → positional
+				20: ['h2h4', 'b5c4'],
+				// 15.Bxf4 position: best line starts with a capture and wins material → tactical
+				28: ['c1f4', 'g5f6', 'b1c3'],
+			},
+		);
+		evals[30] = undefined; // a missing eval can't make a swing (16.Nc3)
+		const { swings, closest } = findSwings(p, evals, 'w');
+		expect(closest).toBe(false);
+		expect(swings.map((s) => `${s.ply.moveNumber}.${s.ply.san}:${s.tag}`)).toEqual(['11.Rg1:positional', '15.Bxf4:tactical']);
+	});
+});
+
+describe('tagSwing', () => {
+	it('tactical: a capture in the first 2 plies that wins material', () => {
+		expect(tagSwing('k2r4/8/8/3r4/8/8/3R4/K2R4 w - - 0 1', ['d2d5', 'd8d5', 'd1d5', 'a8b7'])).toBe('tactical');
+	});
+	it('positional: an even trade leaves the material where it was after 4 plies', () => {
+		expect(tagSwing('k2r4/8/8/3r4/8/8/8/K2R4 w - - 0 1', ['d1d5', 'd8d5', 'a1b1', 'a8b8'])).toBe('positional');
+	});
+	it('positional: material changes only after quiet first moves', () => {
+		expect(tagSwing('k2r4/8/8/3r4/8/8/3R4/K2R4 w - - 0 1', ['a1b1', 'a8b8', 'd2d5', 'd8d5'])).toBe('positional');
+	});
+	it('positional: a check that wins nothing', () => {
+		expect(tagSwing('4k3/8/8/8/8/8/8/R3K3 w - - 0 1', ['a1a8', 'e8e7', 'a8a7', 'e7e6'])).toBe('positional');
+	});
+	it('positional: the mockup position, whose best line (18.Bd3) is quiet', () => {
+		expect(tagSwing(MOCKUP_FEN, ['b5d3', 'a7a6', 'c1c2', 'd7e8'])).toBe('positional');
+	});
+});
+
+describe('lineToSan', () => {
+	it('converts UCI to SAN and stops at the first illegal move', () => {
+		expect(lineToSan(MOCKUP_FEN, ['f3e5', 'd7b5', 'e2b5', 'zz99'])).toEqual(['Ne5', 'Bxb5', 'Qxb5']);
+	});
+});
