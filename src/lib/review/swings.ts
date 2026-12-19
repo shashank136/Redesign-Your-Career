@@ -1,4 +1,4 @@
-// Turning points: win % from engine scores, the user's biggest drops, and whether each one was tactical.
+// Turning points: win % from engine scores, the user's biggest drops, and whether the opponent's reply wins material.
 import { Chess } from 'chess.js';
 import type { Color, Ply } from './game';
 
@@ -69,23 +69,23 @@ export function lineToSan(fen: string, uci: string[]): string[] {
 }
 
 /**
- * Tactical when the engine's best line starts with a check or capture in its first 2 plies
- * and the material balance has changed after 4 plies (or at the end of a shorter line). Otherwise positional.
+ * Tactical when the opponent's best reply wins material: `fen` is the position after the user's move (opponent to move)
+ * and `pv` the engine's line from there. Material is compared after 4 plies (or at the end of a shorter line), which
+ * ends on the user's reply so a half-finished exchange doesn't count; a line that mates within those plies is tactical too.
  */
 export function tagSwing(fen: string, pv: string[]): SwingTag {
 	const game = new Chess(fen);
-	const start = material(game);
-	let forcing = false;
-	for (const [i, m] of pv.slice(0, 4).entries()) {
-		let move;
+	const sign = game.turn() === 'w' ? 1 : -1; // the opponent's point of view
+	const start = sign * material(game);
+	for (const m of pv.slice(0, 4)) {
 		try {
-			move = game.move(uciMove(m));
+			game.move(uciMove(m));
 		} catch {
 			break;
 		}
-		if (i < 2 && (move.captured || move.san.includes('+') || move.san.includes('#'))) forcing = true;
+		if (game.isCheckmate()) return 'tactical';
 	}
-	return forcing && material(game) !== start ? 'tactical' : 'positional';
+	return sign * material(game) - start >= 1 ? 'tactical' : 'positional';
 }
 
 /**
@@ -112,6 +112,6 @@ export function findSwings(plies: Ply[], evals: (Eval | undefined)[], user: Colo
 	if (closest) picked = (live.length ? live : candidates).sort(bySize).slice(0, 1);
 	return {
 		closest,
-		swings: picked.sort((a, b) => a.ply.index - b.ply.index).map((s) => ({ ...s, tag: tagSwing(s.ply.before, s.before.pv) })),
+		swings: picked.sort((a, b) => a.ply.index - b.ply.index).map((s) => ({ ...s, tag: tagSwing(s.ply.after, s.after.pv) })),
 	};
 }

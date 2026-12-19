@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseGame, type Ply } from '../game';
 import { findSwings, lineToSan, MATE_CP, tagSwing, winPercent } from '../swings';
-import { evalsFor, IMMORTAL_GAME, MOCKUP_FEN, MOCKUP_GAME, OPERA_GAME } from './fixtures';
+import { evalsFor, IMMORTAL_GAME, MOCKUP_FEN, MOCKUP_GAME, OPERA_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS } from './fixtures';
 
 const plies = (pgn: string): Ply[] => {
 	const g = parseGame(pgn);
@@ -60,7 +60,7 @@ describe('findSwings', () => {
 		expect(`${swings[0].ply.moveNumber}...${swings[0].ply.san}`).toBe('10...cxb5');
 	});
 
-	it('Immortal game (White): ignores the opponent, missing evals, and tags each swing from the engine line', () => {
+	it("Immortal game (White): ignores the opponent, missing evals, and tags each swing from the opponent's best reply", () => {
 		const p = plies(IMMORTAL_GAME);
 		const evals: (ReturnType<typeof evalsFor>[number] | undefined)[] = evalsFor(
 			p,
@@ -70,10 +70,10 @@ describe('findSwings', () => {
 				28: 0, 29: -300, //    15.Bxf4: drop ≈ 25
 			},
 			{
-				// 11.Rg1 position: the best line 11.h4 is quiet → positional
-				20: ['h2h4', 'b5c4'],
-				// 15.Bxf4 position: best line 15.Nxg7+ Bxg7 starts with a capture and changes material → tactical
-				28: ['f5g7', 'f8g7'],
+				// after 11.Rg1: Black's best reply 11...h6 12.h4 wins nothing → positional
+				21: ['h7h6', 'h2h4'],
+				// after 15.Bxf4: Black's best reply 15...Qxf4 wins the bishop → tactical
+				29: ['g5f4', 'a2a3'],
 			},
 		);
 		evals[30] = undefined; // a missing eval can't make a swing (16.Nc3)
@@ -96,21 +96,44 @@ describe('findSwings: the engine\'s own move', () => {
 	});
 });
 
-describe('tagSwing', () => {
-	it('tactical: a capture in the first 2 plies that wins material', () => {
+describe("tagSwing (the opponent's best reply after the user's move)", () => {
+	it('tactical: the reply wins material within 4 plies', () => {
 		expect(tagSwing('k2r4/8/8/3r4/8/8/3R4/K2R4 w - - 0 1', ['d2d5', 'd8d5', 'd1d5', 'a8b7'])).toBe('tactical');
 	});
-	it('positional: an even trade leaves the material where it was after 4 plies', () => {
+	it('positional: an even trade', () => {
 		expect(tagSwing('k2r4/8/8/3r4/8/8/8/K2R4 w - - 0 1', ['d1d5', 'd8d5', 'a1b1', 'a8b8'])).toBe('positional');
 	});
-	it('positional: material changes only after quiet first moves', () => {
-		expect(tagSwing('k2r4/8/8/3r4/8/8/3R4/K2R4 w - - 0 1', ['a1b1', 'a8b8', 'd2d5', 'd8d5'])).toBe('positional');
+	it('positional: a half-finished exchange is judged after the recapture', () => {
+		expect(tagSwing('k2r4/8/8/3r4/8/8/8/K2R4 w - - 0 1', ['d1d5', 'd8d5'])).toBe('positional');
+	});
+	it('positional: the user, not the opponent, comes out ahead', () => {
+		expect(tagSwing('k2r4/3r4/8/8/8/8/8/K2R4 w - - 0 1', ['d1d7', 'd8d7', 'a1b1', 'd7d1'])).toBe('positional');
 	});
 	it('positional: a check that wins nothing', () => {
 		expect(tagSwing('4k3/8/8/8/8/8/8/R3K3 w - - 0 1', ['a1a8', 'e8e7', 'a8a7', 'e7e6'])).toBe('positional');
 	});
-	it('positional: the mockup position, whose best line (18.Bd3) is quiet', () => {
-		expect(tagSwing(MOCKUP_FEN, ['b5d3', 'a7a6', 'c1c2', 'd7e8'])).toBe('positional');
+	it('tactical: the reply mates', () => {
+		expect(tagSwing('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', ['a1a8'])).toBe('tactical');
+	});
+	it("reads from Black's side when Black is the opponent", () => {
+		expect(tagSwing('k2r4/8/8/3R4/8/8/3r4/K2R4 b - - 0 1', ['d2d1', 'a1a2'])).toBe('tactical');
+	});
+	it('positional with no line (e.g. the game is over)', () => {
+		expect(tagSwing(MOCKUP_FEN, [])).toBe('positional');
+	});
+});
+
+describe("the reader's game as Black (real engine verdicts)", () => {
+	it('finds 16...Qf6, 18...c5 and 19...cxd4, all tactical', () => {
+		const g = parseGame(READER_GAME_BLACK);
+		if ('error' in g) throw new Error(g.error);
+		const { swings, closest } = findSwings(g.plies, evalsFor(g.plies, READER_MARKS, READER_PVS), 'b');
+		expect(closest).toBe(false);
+		expect(swings.map((s) => [s.ply.moveNumber, s.ply.san, s.tag])).toEqual([
+			[16, 'Qf6', 'tactical'],
+			[18, 'c5', 'tactical'],
+			[19, 'cxd4', 'tactical'],
+		]);
 	});
 });
 

@@ -22,6 +22,21 @@ export const IMMORTAL_GAME =
 	'11. Rg1 cxb5 12. h4 Qg6 13. h5 Qg5 14. Qf3 Ng8 15. Bxf4 Qf6 16. Nc3 Bc5 17. Nd5 Qxb2 18. Bd6 Bxg1 19. e5 Qxa1+ ' +
 	'20. Ke2 Na6 21. Nxg7+ Kd8 22. Qf6+ Nxf6 23. Be7#';
 
+/** A reader's real game, played as Black; Stockfish's three turning points are 16...Qf6, 18...c5 and 19...cxd4. */
+export const READER_GAME_BLACK = `1. d4 d5 2. c4 e6 3. cxd5 exd5 4. Nc3 Nf6 5. Nf3 Bb4 6. Bg5 O-O 7. e3 Bg4
+8. h3 Bh5 9. g4 Bg6 10. Bd3 Nc6 11. Bxg6 fxg6 12. Ne5 Nxe5 13. dxe5 h6
+14. exf6 hxg5 15. fxg7 Kxg7 16. O-O Qf6 17. Qd4 Qxd4 18. exd4 c5 19. Nxd5
+cxd4 20. Nxb4 a5 21. Nd3 1-0`;
+/** The lite engine's verdicts (go depth 18 movetime 1500) around those moves, White's view, lines cut to 6 plies; for evalsFor. */
+export const READER_MARKS = { 31: -6, 32: 474, 35: -15, 36: 169, 37: 165, 38: 547 };
+export const READER_PVS = {
+	31: ['b4c3', 'b2c3', 'c7c6', 'a2a4', 'd8f6', 'a1c1'],
+	32: ['c3d5', 'f6e5', 'd5b4', 'a8d8', 'd1c2', 'f8h8'],
+	35: ['c7c6', 'a1d1', 'f8f4', 'd1d3', 'a8e8', 'd3e3'],
+	36: ['c3d5', 'a8d8', 'd5b4', 'c5b4', 'f1d1', 'd8d5'],
+	37: ['a8d8', 'd5b4', 'c5b4', 'f1d1', 'd8d5', 'a1c1'],
+	38: ['d5b4', 'a7a5', 'b4c2', 'f8d8', 'f1d1', 'd4d3'],
+};
 export const SCHOLARS_MATE = '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#';
 
 /**
