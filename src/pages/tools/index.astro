@@ -1,0 +1,135 @@
+---
+// The Toolkit: one card per tool, from TOOLS in departments.ts (add a tool there and it shows up here).
+import { Image } from 'astro:assets';
+import Folio from '../../components/Folio.astro';
+import { SITE_TITLE } from '../../consts';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { TOOLS } from '../../lib/departments';
+---
+
+<BaseLayout title={`Toolkit · ${SITE_TITLE}`} description="Free tools you can use today, with no account: a planner, a nightly page to clear your head, and a chess game review.">
+	<div class="wrap">
+		<section class="head" aria-labelledby="toolkit-title">
+			<Folio dept="toolkit" label="Toolkit · Free tools" />
+			<div class="row">
+				<h1 id="toolkit-title" class="title">Toolkit</h1>
+				<p class="deck">Small tools I built and use myself. All free, no account, and they work in your browser.</p>
+			</div>
+		</section>
+
+		<ul class="tools">
+			{
+				TOOLS.map((t) => (
+					<li>
+						<a href={t.href}>
+							<Image src={t.image} alt={t.alt} width={480} height={360} widths={[480, 960]} sizes="(min-width: 1100px) 440px, (min-width: 720px) 30vw, 112px" loading="lazy" />
+							<span class="kicker">P. {t.page}</span>
+							<span class="name">{t.name}</span>
+							<span class="line">{t.deck}</span>
+							<span class="tag">Free &middot; no account</span>
+						</a>
+					</li>
+				))
+			}
+		</ul>
+	</div>
+</BaseLayout>
+
+<style>
+	.head {
+		padding-block: 40px;
+		border-bottom: 3px solid var(--ink);
+	}
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 12px 40px;
+	}
+	.title {
+		font-size: clamp(56px, 11.5vw, 170px);
+		line-height: 0.85;
+		letter-spacing: -0.05em;
+	}
+	.row .deck {
+		flex: 1 1 320px;
+		max-width: 640px;
+		margin-bottom: 0.6em;
+	}
+	.tools {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 32px;
+		margin: 0;
+		padding: 40px 0 56px;
+		list-style: none;
+	}
+	a {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+		height: 100%;
+		padding: 0 0 20px;
+		border-bottom: 3px solid var(--ink);
+		color: var(--ink);
+		text-decoration: none;
+	}
+	a :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 4 / 3;
+		object-fit: cover;
+		margin-bottom: 8px;
+		border: 3px solid var(--ink);
+	}
+	.kicker {
+		color: var(--cobalt);
+	}
+	.name {
+		font-size: clamp(28px, 3vw, 40px);
+		font-weight: 800;
+		line-height: 1;
+		letter-spacing: -0.02em;
+	}
+	a:hover .name {
+		text-decoration: underline;
+		text-decoration-thickness: 3px;
+		text-underline-offset: 4px;
+	}
+	.line {
+		font-size: 17px;
+		line-height: 1.4;
+	}
+	.tag {
+		margin-top: auto;
+	}
+	@media (max-width: 720px) {
+		.head {
+			padding-block: 24px;
+		}
+		/* phones: one row per tool, a small square picture beside the text */
+		.tools {
+			grid-template-columns: 1fr;
+			gap: 20px;
+			padding-top: 24px;
+		}
+		a {
+			display: grid;
+			grid-template-columns: 112px 1fr;
+			grid-template-rows: auto auto 1fr auto;
+			gap: 4px 16px;
+			align-items: start;
+		}
+		a :global(img) {
+			grid-row: 1 / -1;
+			aspect-ratio: 1;
+			margin: 0;
+		}
+		.tag {
+			justify-self: start;
+			margin-top: 8px;
+		}
+	}
+</style>

@@ -10,8 +10,8 @@ const csp = (html: string) => /<meta http-equiv="content-security-policy" conten
 
 describe('Game review in the Toolkit', () => {
 	it('is a Toolkit page, folio 06, after Defog', () => {
-		expect(GAME_REVIEW).toEqual({ name: 'Game review', href: '/tools/game-review/', page: '06' });
-		expect(DEPARTMENTS[0].more?.map((m) => m.name)).toEqual(['Defog', 'Game review']);
+		expect(GAME_REVIEW).toMatchObject({ name: 'Game review', href: '/tools/game-review/', page: '06' });
+		expect(DEPARTMENTS[0].more?.map((m) => m.name)).toEqual(['Planner', 'Defog', 'Game review']);
 		expect(departmentFor('/tools/game-review/')).toBe('toolkit');
 	});
 });
@@ -35,8 +35,9 @@ describe.skipIf(!existsSync(page))('the built page', () => {
 		}
 		for (const f of ['dist/client/index.html', 'dist/client/planner/index.html', 'dist/client/defog/index.html']) expect(csp(read(f))).not.toContain('challenges.cloudflare.com');
 	});
-	it('is in the header nav, and the article links to it', () => {
-		expect(read('dist/client/planner/index.html')).toContain('href="/tools/game-review/"');
+	it('is on the /tools/ page and highlights Toolkit in the nav; the article links to it', () => {
+		expect(read('dist/client/tools/index.html')).toContain('href="/tools/game-review/"');
+		expect(read(page)).toMatch(/<a href="\/tools\/" aria-current="true"[^>]*>Toolkit /);
 		expect(read(article)).toMatch(/<a class="text-link" href="\/tools\/game-review\/">Open as a full page →<\/a>/);
 	});
 });

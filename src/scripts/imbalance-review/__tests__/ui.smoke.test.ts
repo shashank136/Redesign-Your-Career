@@ -119,7 +119,8 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		let copied = '';
 		Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => void (copied = t) }, configurable: true });
 		q('[data-act="copy"]').click();
-		await until(() => copied !== '');
+		// the status is written after writeText resolves: wait for both, or a busy run checks too early
+		await until(() => copied !== '' && q('[data-role="ai-status"]').textContent !== 'Rule-based review');
 		expect(copied).toContain('"played": "Bxd7"');
 		expect(q('[data-role="ai-status"]').textContent).toBe('Prompt copied. Paste it into any AI chat.');
 	});
