@@ -1,0 +1,325 @@
+// Silman's imbalances, read from a position by fixed rules (no engine), and what a move did to them.
+// Pure functions shared by the browser and the /api/review route, which recomputes them from the FEN.
+import { Chess, type Square } from 'chess.js';
+import type { Color } from './game';
+
+export const IMBALANCE_TYPES = [
+	'material',
+	'exchange',
+	'bad_bishop',
+	'outpost',
+	'bishop_pair',
+	'king_safety',
+	'passed_pawn',
+	'development',
+	'uncastled_king',
+	'open_file',
+	'space',
+	'isolated_pawn',
+	'backward_pawn',
+	'doubled_pawn',
+	'pawn_islands',
+] as const;
+export type ImbalanceType = (typeof IMBALANCE_TYPES)[number];
+
+export const MOVE_EFFECTS = [
+	'traded_good_piece_for_bad_bishop',
+	'gave_up_outpost',
+	'created_hole',
+	'weakened_king_shield',
+	'opened_file_for_opponent',
+	'ignored_development',
+	'missed_tactic',
+] as const;
+export type MoveEffect = (typeof MOVE_EFFECTS)[number];
+
+export type Who = 'user' | 'opponent';
+
+export interface Imbalance {
+	type: ImbalanceType;
+	/** whose feature it is (the side with the bad bishop, the outpost, the isolated pawn …) */
+	owner: Who;
+	/** who it helps */
+	favours: Who | 'neutral';
+	squares: string[];
+	/** short label for a chip, e.g. "e5 outpost", "bad light bishop" */
+	text: string;
+}
+
+/** Most important first; detectImbalances sorts by this. */
+const RANK: Record<ImbalanceType, number> = Object.fromEntries(IMBALANCE_TYPES.map((t, i) => [t, i])) as Record<ImbalanceType, number>;
+
+const FILES = 'abcdefgh';
+const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 } as const;
+type Kind = keyof typeof VALUE;
+interface Piece {
+	sq: string;
+	type: Kind;
+	color: Color;
+	file: number; // 0-7
+	rank: number; // 1-8
+}
+
+const sq = (file: number, rank: number) => `${FILES[file]}${rank}` as Square;
+const other = (c: Color): Color => (c === 'w' ? 'b' : 'w');
+const isLight = (p: { file: number; rank: number }) => (p.file + p.rank - 1) % 2 === 1;
+/** rank counted from the given side: 1 = its back rank */
+const rel = (rank: number, c: Color) => (c === 'w' ? rank : 9 - rank);
+const ahead = (c: Color) => (c === 'w' ? 1 : -1);
+
+/** A position, read once, with the helpers the rules share. */
+class Pos {
+	readonly game: Chess;
+	readonly pieces: Piece[];
+	constructor(fen: string) {
+		this.game = new Chess(fen);
+		this.pieces = this.game.board().flatMap((row) => row.filter((s) => s !== null).map((s) => ({ sq: s.square, type: s.type as Kind, color: s.color, file: s.square.charCodeAt(0) - 97, rank: Number(s.square[1]) })));
+	}
+	of(color: Color, type?: Kind) {
+		return this.pieces.filter((p) => p.color === color && (!type || p.type === type));
+	}
+	at(file: number, rank: number) {
+		return this.pieces.find((p) => p.file === file && p.rank === rank);
+	}
+	pawnsOnFile(color: Color, file: number) {
+		return this.of(color, 'p').filter((p) => p.file === file);
+	}
+	attacked(square: string, by: Color) {
+		return this.game.isAttacked(square as Square, by);
+	}
+	material(color: Color) {
+		return this.of(color).reduce((s, p) => s + VALUE[p.type], 0);
+	}
+	king(color: Color) {
+		return this.of(color, 'k')[0];
+	}
+}
+
+const pawnWord = (n: number) => (n === 1 ? 'a pawn' : `${n} pawns`);
+
+/** Squares the enemy pawns can never attack: no enemy pawn on an adjacent file further up the board (from `owner`'s side). */
+function isHole(pos: Pos, owner: Color, file: number, rank: number) {
+	const enemy = other(owner);
+	return ![file - 1, file + 1].some((f) => f >= 0 && f < 8 && pos.pawnsOnFile(enemy, f).some((p) => (owner === 'w' ? p.rank > rank : p.rank < rank)));
+}
+
+/** Holes for `owner` in the enemy half (relative ranks 5-6, files b-g) that an own pawn defends. */
+function outposts(pos: Pos, owner: Color): string[] {
+	const out: string[] = [];
+	for (let file = 1; file <= 6; file++)
+		for (const r of [5, 6]) {
+			const rank = owner === 'w' ? r : 9 - r;
+			const here = pos.at(file, rank);
+			if (here?.type === 'p') continue;
+			if (!isHole(pos, owner, file, rank)) continue;
+			const supported = [file - 1, file + 1].some((f) => pos.at(f, rank - ahead(owner))?.type === 'p' && pos.at(f, rank - ahead(owner))?.color === owner);
+			if (supported) out.push(sq(file, rank));
+		}
+	return out;
+}
+
+/** Holes in `side`'s own half (relative ranks 3-4, files b-g) that the enemy could use. */
+function holesIn(pos: Pos, side: Color): string[] {
+	const enemy = other(side);
+	const out: string[] = [];
+	for (let file = 1; file <= 6; file++)
+		for (const r of [3, 4]) {
+			const rank = side === 'w' ? r : 9 - r;
+			if (pos.at(file, rank)?.type === 'p') continue;
+			if (isHole(pos, enemy, file, rank)) out.push(sq(file, rank));
+		}
+	return out;
+}
+
+/**
+ * A bishop hemmed in by its own pawns: 3+ own pawns on its colour, and it stands behind one of them that is
+ * a centre pawn (c-f files) blocked by an enemy pawn, so the wall can't move.
+ */
+function badBishops(pos: Pos, color: Color): Piece[] {
+	const pawns = pos.of(color, 'p');
+	const enemy = other(color);
+	return pos.of(color, 'b').filter((b) => {
+		const same = pawns.filter((p) => isLight(p) === isLight(b));
+		const wall = same.some((p) => {
+			const front = pos.at(p.file, p.rank + ahead(color));
+			return p.file >= 2 && p.file <= 5 && front?.type === 'p' && front.color === enemy && rel(b.rank, color) < rel(p.rank, color);
+		});
+		return same.length >= 3 && wall;
+	});
+}
+
+interface PawnFacts {
+	isolated: Piece[];
+	doubled: number[]; // files
+	backward: Piece[];
+	passed: Piece[];
+	islands: number;
+}
+
+function pawnFacts(pos: Pos, color: Color): PawnFacts {
+	const enemy = other(color);
+	const pawns = pos.of(color, 'p');
+	const files = new Set(pawns.map((p) => p.file));
+	const isolated = pawns.filter((p) => !files.has(p.file - 1) && !files.has(p.file + 1));
+	const doubled = [...files].filter((f) => pos.pawnsOnFile(color, f).length > 1).sort();
+	const passed = pawns.filter((p) => ![p.file - 1, p.file, p.file + 1].some((f) => pos.pawnsOnFile(enemy, f).some((e) => (color === 'w' ? e.rank > p.rank : e.rank < p.rank))));
+	// Backward: has neighbours, but all of them are further advanced, and the square in front is covered by an enemy pawn.
+	const backward = pawns.filter((p) => {
+		if (isolated.includes(p) || passed.includes(p)) return false;
+		const neighbours = pawns.filter((n) => Math.abs(n.file - p.file) === 1);
+		if (!neighbours.every((n) => rel(n.rank, color) > rel(p.rank, color))) return false;
+		const front = p.rank + ahead(color);
+		return [p.file - 1, p.file + 1].some((f) => {
+			const e = pos.at(f, front + ahead(color));
+			return e?.type === 'p' && e.color === enemy;
+		});
+	});
+	let islands = 0;
+	for (let f = 0; f < 8; f++) if (files.has(f) && !files.has(f - 1)) islands++;
+	return { isolated, doubled, backward, passed, islands };
+}
+
+/** Squares in the enemy half (relative ranks 5-8) that `color` attacks. */
+function space(pos: Pos, color: Color): number {
+	let n = 0;
+	for (let file = 0; file < 8; file++) for (const r of [5, 6, 7, 8]) if (pos.attacked(sq(file, color === 'w' ? r : 9 - r), color)) n++;
+	return n;
+}
+
+const backRankMinors = (pos: Pos, color: Color) => [...pos.of(color, 'n'), ...pos.of(color, 'b')].filter((p) => rel(p.rank, color) === 1);
+const uncastled = (pos: Pos, color: Color) => {
+	const k = pos.king(color);
+	return !!k && rel(k.rank, color) === 1 && k.file >= 3 && k.file <= 5;
+};
+
+/** King-shield weakness: 2 per missing shield pawn, 1 per advanced one, 1 per king-zone square the enemy attacks. */
+function kingDanger(pos: Pos, color: Color): { score: number; squares: string[] } {
+	const k = pos.king(color);
+	// Only a king tucked away on a wing; one still in the centre is covered by uncastled_king.
+	if (!k || rel(k.rank, color) > 2 || (k.file >= 3 && k.file <= 4)) return { score: 0, squares: [] };
+	let score = 0;
+	const squares: string[] = [];
+	for (let f = Math.max(0, k.file - 1); f <= Math.min(7, k.file + 1); f++) {
+		const shield = pos.pawnsOnFile(color, f).map((p) => rel(p.rank, color));
+		if (shield.includes(2)) continue;
+		if (shield.includes(3)) score += 1;
+		else score += 2;
+		squares.push(sq(f, color === 'w' ? 2 : 7));
+	}
+	for (let f = k.file - 1; f <= k.file + 1; f++)
+		for (let r = k.rank - 1; r <= k.rank + 1; r++) if (f >= 0 && f < 8 && r >= 1 && r <= 8 && pos.attacked(sq(f, r), other(color))) score += 1;
+	return { score, squares };
+}
+
+const kingShield = (fen: string, color: Color) => kingDanger(new Pos(fen), color).score;
+
+/** All imbalances in a position, from `user`'s point of view, most important first. */
+export function detectImbalances(fen: string, user: Color): Imbalance[] {
+	const pos = new Pos(fen);
+	const out: Imbalance[] = [];
+	const who = (c: Color): Who => (c === user ? 'user' : 'opponent');
+	const add = (type: ImbalanceType, owner: Color, favours: Color | 'neutral', squares: string[], text: string) =>
+		out.push({ type, owner: who(owner), favours: favours === 'neutral' ? 'neutral' : who(favours), squares, text });
+
+	for (const c of ['w', 'b'] as const) {
+		const e = other(c);
+		// Material and the exchange
+		const diff = pos.material(c) - pos.material(e);
+		const rooks = pos.of(c, 'r').length - pos.of(e, 'r').length;
+		const minors = pos.of(c, 'n').length + pos.of(c, 'b').length - pos.of(e, 'n').length - pos.of(e, 'b').length;
+		if (rooks > 0 && minors < 0) add('exchange', c, c, pos.of(c, 'r').map((p) => p.sq), 'up the exchange');
+		else if (diff > 0) add('material', c, c, [], `up ${pawnWord(diff)}`);
+
+		// Bishops
+		const bishops = pos.of(c, 'b');
+		if (bishops.length >= 2 && new Set(bishops.map(isLight)).size === 2 && pos.of(e, 'b').length < 2) add('bishop_pair', c, c, bishops.map((b) => b.sq), 'bishop pair');
+		for (const b of badBishops(pos, c)) {
+			const pawns = pos.of(c, 'p').filter((p) => isLight(p) === isLight(b)).map((p) => p.sq);
+			add('bad_bishop', c, e, [b.sq, ...pawns], `bad ${isLight(b) ? 'light' : 'dark'} bishop`);
+		}
+
+		// Outposts
+		for (const s of outposts(pos, c)) add('outpost', c, c, [s], `${s} outpost`);
+
+		// Pawns
+		const pf = pawnFacts(pos, c);
+		for (const p of pf.passed) add('passed_pawn', c, c, [p.sq], `passed ${FILES[p.file]}-pawn`);
+		for (const p of pf.isolated) add('isolated_pawn', c, e, [p.sq], `isolated ${FILES[p.file]}-pawn`);
+		for (const p of pf.backward) add('backward_pawn', c, e, [p.sq], `backward ${FILES[p.file]}-pawn`);
+		for (const f of pf.doubled) add('doubled_pawn', c, e, pos.pawnsOnFile(c, f).map((p) => p.sq), `doubled ${FILES[f]}-pawns`);
+		const theirIslands = pawnFacts(pos, e).islands;
+		if (pf.islands > theirIslands) add('pawn_islands', c, e, [], `${pf.islands} pawn islands against ${theirIslands}`);
+
+		// Space
+		const mine = space(pos, c);
+		const theirs = space(pos, e);
+		if (mine - theirs >= 4) add('space', c, c, [], `more space (${mine} squares to ${theirs})`);
+
+		// Files: a rook or queen on an open file, or on a file that's half-open for it
+		for (let f = 0; f < 8; f++) {
+			if (pos.pawnsOnFile(c, f).length) continue;
+			const heavy = [...pos.of(c, 'r'), ...pos.of(c, 'q')].filter((p) => p.file === f);
+			if (!heavy.length) continue;
+			const open = pos.pawnsOnFile(e, f).length === 0;
+			add('open_file', c, c, heavy.map((p) => p.sq), `${open ? 'open' : 'half-open'} ${FILES[f]}-file`);
+		}
+
+		// King safety and development (development only until move 15)
+		const danger = kingDanger(pos, c);
+		if (danger.score - kingDanger(pos, e).score >= 2) add('king_safety', c, e, danger.squares, 'weakened king');
+		if (pos.game.moveNumber() <= 15) {
+			const lag = backRankMinors(pos, c);
+			if (lag.length > backRankMinors(pos, e).length) add('development', c, e, lag.map((p) => p.sq), `${lag.length} minor piece${lag.length > 1 ? 's' : ''} undeveloped`);
+			if (uncastled(pos, c) && !uncastled(pos, e)) add('uncastled_king', c, e, [pos.king(c).sq], 'king not castled');
+		}
+	}
+	return out.sort((a, b) => RANK[a.type] - RANK[b.type]);
+}
+
+const uciMove = (uci: string) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+
+/** Plays a UCI move; null if it isn't legal. */
+function play(fen: string, uci: string) {
+	const game = new Chess(fen);
+	try {
+		return game.move(uciMove(uci));
+	} catch {
+		return null;
+	}
+}
+
+const develops = (fen: string, uci: string, color: Color) => {
+	const m = play(fen, uci);
+	if (!m) return false;
+	return m.san.startsWith('O-O') || ((m.piece === 'n' || m.piece === 'b') && rel(Number(m.from[1]), color) === 1);
+};
+
+/**
+ * What the user's move did, judged against the position before it and the engine's best move.
+ * `tactical` is the swing tag from swings.ts; a tactical swing always gets missed_tactic.
+ */
+export function detectMoveEffects(before: string, playedUci: string, bestUci: string | undefined, tactical: boolean): MoveEffect[] {
+	const move = play(before, playedUci);
+	if (!move) return [];
+	const user = move.color;
+	const enemy = other(user);
+	const pre = new Pos(before);
+	const post = new Pos(move.after);
+	const out: MoveEffect[] = [];
+
+	if (move.captured === 'b' && (move.piece === 'b' || move.piece === 'n') && badBishops(pre, enemy).some((b) => b.sq === move.to)) out.push('traded_good_piece_for_bad_bishop');
+	const lostOutposts = outposts(pre, user).filter((s) => !outposts(post, user).includes(s));
+	if (lostOutposts.length) out.push('gave_up_outpost');
+	if (move.piece === 'p') {
+		const newHoles = holesIn(post, user).filter((s) => !holesIn(pre, user).includes(s));
+		if (newHoles.length) out.push('created_hole');
+		if (kingShield(move.after, user) - kingShield(before, user) >= 2) out.push('weakened_king_shield');
+		const lostFile = move.from[0] !== move.to[0] && post.pawnsOnFile(user, move.from.charCodeAt(0) - 97).length === 0;
+		const theirHeavy = [...post.of(enemy, 'r'), ...post.of(enemy, 'q')].some((p) => p.file === move.from.charCodeAt(0) - 97);
+		if (lostFile && theirHeavy) out.push('opened_file_for_opponent');
+	}
+	const lagging = backRankMinors(pre, user).length > 0 || uncastled(pre, user);
+	if (pre.game.moveNumber() <= 15 && lagging && bestUci && !develops(before, playedUci, user) && develops(before, bestUci, user)) out.push('ignored_development');
+	if (tactical) out.push('missed_tactic');
+	return out;
+}
