@@ -2,7 +2,7 @@
 // the browser and in /api/review, so the server never trusts imbalances or tags sent by a client.
 import { Chess } from 'chess.js';
 import type { Color } from './game';
-import { detectImbalances, detectMoveEffects, type Imbalance, type MoveEffect } from './imbalances';
+import { detectImbalances, detectMoveEffects, detectTactics, type Imbalance, type MoveEffect, type Tactic } from './imbalances';
 import { lineToSan, tagSwing, type Swing, type SwingTag } from './swings';
 
 /** At most this many moves of the engine line are kept. */
@@ -32,6 +32,8 @@ export interface PositionFacts extends PositionInput {
 	tag: SwingTag;
 	imbalances: Imbalance[];
 	effects: MoveEffect[];
+	/** loose pieces and forks behind the effects, with their squares */
+	tactics: Tactic[];
 }
 
 export interface GameFacts {
@@ -79,6 +81,7 @@ export function buildFacts(input: PositionInput): PositionFacts {
 		tag,
 		imbalances: detectImbalances(input.fen, side),
 		effects: detectMoveEffects(input.fen, played.uci[0], line.uci[0], tag === 'tactical'),
+		tactics: detectTactics(input.fen, played.uci[0]),
 	};
 }
 

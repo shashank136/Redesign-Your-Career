@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildFacts, swingInput } from '../facts';
 import { parseGame } from '../game';
 import { buildPrompt, copyPromptText, SYSTEM_PROMPT } from '../prompt';
-import { findSwings } from '../swings';
-import { chipLabel, formatEval, formatLine, keyImbalances, RULE, ruleReview } from '../templates';
+import { findSwings, MATE_CP } from '../swings';
+import { chipLabel, formatEval, formatLine, keyImbalances, refutation, RULE, ruleReview } from '../templates';
 import { evalsFor, MOCKUP_FEN, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS } from './fixtures';
 
 // The mockup card: 18.Bxd7 played, 18.Ne5 as the engine's move (a stand-in line; see fixtures.ts).
@@ -86,6 +86,38 @@ describe("the reader's game as Black, swing finder to facts", () => {
 			['c5', 'tactical', ['created_hole', 'left_piece_undefended', 'missed_tactic'], ['Nxd5', 'Rad8']],
 			['cxd4', 'tactical', ['ignored_threat', 'missed_tactic'], ['Nxb4', 'a5']],
 		]);
+	});
+});
+
+describe('tactical swings: the opponent\'s refutation, not an imbalance plan', () => {
+	const reviews = () => {
+		const g = parseGame(READER_GAME_BLACK);
+		if ('error' in g) throw new Error(g.error);
+		return findSwings(g.plies, evalsFor(g.plies, READER_MARKS, READER_PVS), 'b').swings.map((s, i) => buildFacts(swingInput(s, i + 1)!));
+	};
+	it('names the refutation and what it takes and hits', () => {
+		const [qf6, c5, cxd4] = reviews().map((f) => ruleReview(f, 'b'));
+		expect(qf6.miss).toBe('After 16...Qf6, White can play 17.Nxd5, taking your d5 pawn and hitting your queen and your bishop. The evaluation went from +0.1 to −4.7.');
+		expect(c5.miss).toBe('After 18...c5, White can play 19.Nxd5, taking your d5 pawn. The evaluation went from +0.2 to −1.7.');
+		expect(cxd4.miss).toBe('After 19...cxd4, White can play 20.Nxb4, taking your bishop. The evaluation went from −1.7 to −5.5.');
+	});
+	it('headline and rule come from the tactic; the plan points at the loose squares, not at an imbalance', () => {
+		const [qf6, c5, cxd4] = reviews().map((f) => ruleReview(f, 'b'));
+		expect([qf6.headline, c5.headline, cxd4.headline]).toEqual(['You allowed White a fork', 'You left a piece undefended', 'You ignored a threat']);
+		expect([qf6.rule, c5.rule, cxd4.rule]).toEqual([RULE.allowed_fork, RULE.left_piece_undefended, RULE.ignored_threat]);
+		expect(qf6.plan).toBe('Before any plan, check what White can hit after your move: f6, b4 and d5.');
+		expect(cxd4.plan).toBe('Before any plan, check what White can hit after your move: b4.');
+		for (const r of [qf6, c5, cxd4]) expect(r.plan).not.toMatch(/outpost|knight on|rooks|bishops|space|passed/);
+		expect(c5.imbalances).toContain('outpost'); // the imbalance text and chips stay
+	});
+	it('check and mate are named; a tactical swing with no reply line falls back to the positional text', () => {
+		const f = buildFacts({ id: 1, fen: '6k1/1p3ppp/8/8/8/8/5PPP/R5K1 b - - 0 30', played: 'b6', line: ['h6'], reply: ['Ra8#'], evalBefore: 0, evalAfter: -MATE_CP });
+		expect(f.tag).toBe('tactical');
+		expect(refutation(f, 'b')).toBe('After 30...b6, White can play 31.Ra8#, with mate.');
+		const check = buildFacts({ id: 1, fen: '6k1/1p3pp1/7p/8/8/8/5PPP/R5K1 b - - 0 30', played: 'b6', line: ['Kh7'], reply: ['Ra8+'], evalBefore: 0, evalAfter: 0 });
+		expect(refutation(check, 'b')).toBe('After 30...b6, White can play 31.Ra8+, with check.');
+		expect(refutation({ ...f, reply: [] }, 'b')).toBeNull();
+		expect(ruleReview({ ...f, reply: [] }, 'b').miss).toMatch(/^30\.\.\.b6 /);
 	});
 });
 
