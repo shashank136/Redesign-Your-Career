@@ -130,6 +130,10 @@ const MISS: Record<MoveEffect, (move: string, them: string, played: string) => s
 	weakened_king_shield: (m) => `${m} pushed a pawn away from your king.`,
 	opened_file_for_opponent: (m, t) => `${m} opened a file for ${t}'s rook.`,
 	ignored_development: (m) => `${m} spent a move while pieces were still undeveloped.`,
+	allowed_fork: (m, t) => `${m} let ${t} fork two of your pieces.`,
+	ignored_threat: (m) => `${m} left a threatened piece where it was.`,
+	removed_defender: (m) => `${m} took a defender away from one of your pieces.`,
+	left_piece_undefended: (m) => `${m} left one of your pieces undefended.`,
 	missed_tactic: (m) => `${m} missed a tactic.`,
 };
 
@@ -140,6 +144,10 @@ const HEADLINE: Record<MoveEffect, (them: string) => string> = {
 	weakened_king_shield: () => "You loosened your king's pawn cover",
 	opened_file_for_opponent: (t) => `You opened a file for ${t}`,
 	ignored_development: () => 'You fell behind in development',
+	allowed_fork: (t) => `You allowed ${t} a fork`,
+	ignored_threat: () => 'You ignored a threat',
+	removed_defender: () => 'You took away a defender',
+	left_piece_undefended: () => 'You left a piece undefended',
 	missed_tactic: () => 'A tactic slipped past you',
 };
 
@@ -150,6 +158,10 @@ export const RULE: Record<MoveEffect | 'positional', string> = {
 	weakened_king_shield: "Leave the pawns in front of your king alone unless you're attacking.",
 	opened_file_for_opponent: 'Before a pawn capture, look at which file it opens and whose rook gets it.',
 	ignored_development: 'In the opening, develop and castle before you go hunting.',
+	allowed_fork: 'Before you move, check every square where one enemy piece could hit two of yours.',
+	ignored_threat: 'When a piece is attacked, deal with it first: move it, defend it or trade it.',
+	removed_defender: 'Before you move a piece, check what it was guarding.',
+	left_piece_undefended: 'Loose pieces drop off. Count attackers and defenders before you move.',
 	missed_tactic: 'When there are checks and captures on the board, look at them first.',
 	positional: "Every move should fit the imbalances. If it doesn't use one, look again.",
 };

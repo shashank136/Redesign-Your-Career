@@ -118,6 +118,11 @@ describe("tagSwing (the opponent's best reply after the user's move)", () => {
 	it("reads from Black's side when Black is the opponent", () => {
 		expect(tagSwing('k2r4/8/8/3R4/8/8/3r4/K2R4 b - - 0 1', ['d2d1', 'a1a2'])).toBe('tactical');
 	});
+	it('positional: recapturing what the user just took is no gain (18.Bxd7 Nxd7)', () => {
+		const after = '2r2rk1/pp1Bq1pp/4pn2/3p1p2/3P1P2/2P1PN2/PP2Q1PP/2R2RK1 b - - 0 18';
+		expect(tagSwing(after, ['f6d7'], MOCKUP_FEN)).toBe('positional');
+		expect(tagSwing(after, ['f6d7'])).toBe('tactical'); // counted from the position after the capture, it would look like a win
+	});
 	it('positional with no line (e.g. the game is over)', () => {
 		expect(tagSwing(MOCKUP_FEN, [])).toBe('positional');
 	});

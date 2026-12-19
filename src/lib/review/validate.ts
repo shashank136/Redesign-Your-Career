@@ -21,18 +21,19 @@ const shortString = (v: unknown, max: number): v is string => typeof v === 'stri
 const isEval = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= MATE_CP;
 
 function position(v: unknown, side: Color): PositionInput | null {
-	if (!isObj(v) || !onlyKeys(v, ['id', 'fen', 'played', 'line', 'evalBefore', 'evalAfter'])) return null;
-	const { id, fen, played, line, evalBefore, evalAfter } = v;
+	if (!isObj(v) || !onlyKeys(v, ['id', 'fen', 'played', 'line', 'reply', 'evalBefore', 'evalAfter'])) return null;
+	const { id, fen, played, line, reply, evalBefore, evalAfter } = v;
 	if (!Number.isInteger(id) || (id as number) < 1 || (id as number) > MAX_POSITIONS) return null;
 	if (!shortString(fen, 100) || !shortString(played, 10) || !isEval(evalBefore) || !isEval(evalAfter)) return null;
 	if (!Array.isArray(line) || line.length < 1 || line.length > MAX_LINE || !line.every((m) => shortString(m, 10))) return null;
+	if (!Array.isArray(reply) || reply.length > MAX_LINE || !reply.every((m) => shortString(m, 10))) return null;
 	try {
 		if (new Chess(fen).turn() !== side) return null; // the user is the side to move in every position
 	} catch {
 		return null;
 	}
-	if (!playLine(fen, [played]) || !playLine(fen, line)) return null;
-	return { id: id as number, fen, played, line: line as string[], evalBefore, evalAfter };
+	if (!playLine(fen, [played]) || !playLine(fen, line) || !playLine(fen, [played, ...reply])) return null;
+	return { id: id as number, fen, played, line: line as string[], reply: reply as string[], evalBefore, evalAfter };
 }
 
 /** The parsed request, or null for anything that isn't exactly the expected chess facts. */

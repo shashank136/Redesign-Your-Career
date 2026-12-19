@@ -17,6 +17,8 @@ export interface PositionInput {
 	played: string;
 	/** the engine's line from `fen`, SAN; line[0] is the best move */
 	line: string[];
+	/** the engine's line after the move played (the opponent's best reply first), SAN; empty when the game is over */
+	reply: string[];
 	/** centipawns from the user's point of view, before and after the move played */
 	evalBefore: number;
 	evalAfter: number;
@@ -62,11 +64,15 @@ export function buildFacts(input: PositionInput): PositionFacts {
 	const line = playLine(input.fen, input.line);
 	if (!played || !line || !line.uci.length) throw new Error('illegal move in facts');
 	const moveNumber = game.moveNumber();
-	const tag = tagSwing(input.fen, line.uci);
+	const after = game.move(played.san[0]).after;
+	const reply = playLine(after, input.reply);
+	if (!reply) throw new Error('illegal move in facts');
+	const tag = tagSwing(after, reply.uci, input.fen);
 	return {
 		...input,
 		played: played.san[0],
 		line: line.san,
+		reply: reply.san,
 		moveNumber,
 		movePrefix: `${moveNumber}${side === 'w' ? '.' : '...'}`,
 		best: line.san[0],
@@ -80,5 +86,6 @@ export function buildFacts(input: PositionInput): PositionFacts {
 export function swingInput(swing: Swing, id: number): PositionInput | null {
 	const line = lineToSan(swing.ply.before, swing.before.pv.slice(0, MAX_LINE));
 	if (!line.length) return null;
-	return { id, fen: swing.ply.before, played: swing.ply.san, line, evalBefore: swing.before.cp, evalAfter: -swing.after.cp };
+	const reply = lineToSan(swing.ply.after, swing.after.pv.slice(0, MAX_LINE));
+	return { id, fen: swing.ply.before, played: swing.ply.san, line, reply, evalBefore: swing.before.cp, evalAfter: -swing.after.cp };
 }

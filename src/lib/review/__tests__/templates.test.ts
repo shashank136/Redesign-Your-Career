@@ -4,10 +4,10 @@ import { parseGame } from '../game';
 import { buildPrompt, copyPromptText, SYSTEM_PROMPT } from '../prompt';
 import { findSwings } from '../swings';
 import { chipLabel, formatEval, formatLine, keyImbalances, RULE, ruleReview } from '../templates';
-import { evalsFor, MOCKUP_FEN, MOCKUP_GAME } from './fixtures';
+import { evalsFor, MOCKUP_FEN, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS } from './fixtures';
 
 // The mockup card: 18.Bxd7 played, 18.Ne5 as the engine's move (a stand-in line; see fixtures.ts).
-const mockup = () => buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], evalBefore: 188, evalAfter: 45 });
+const mockup = () => buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], reply: ['Nxd7'], evalBefore: 188, evalAfter: 45 });
 
 describe('formatEval / formatLine', () => {
 	it('formats pawns and mates from the user side', () => {
@@ -26,11 +26,11 @@ describe('buildFacts', () => {
 		expect(f.imbalances.map((i) => i.text)).toContain('e5 outpost');
 	});
 	it('rejects an illegal played move or line', () => {
-		expect(() => buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bxa8', line: ['Ne5'], evalBefore: 0, evalAfter: 0 })).toThrow();
-		expect(() => buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bxd7', line: ['Ne5', 'Ne5'], evalBefore: 0, evalAfter: 0 })).toThrow();
+		expect(() => buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bxa8', line: ['Ne5'], reply: [], evalBefore: 0, evalAfter: 0 })).toThrow();
+		expect(() => buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bxd7', line: ['Ne5', 'Ne5'], reply: [], evalBefore: 0, evalAfter: 0 })).toThrow();
 	});
 	it('stores canonical SAN', () => {
-		expect(buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bbxd7', line: ['Nf3e5'], evalBefore: 0, evalAfter: 0 })).toMatchObject({ played: 'Bxd7', best: 'Ne5' });
+		expect(buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bbxd7', line: ['Nf3e5'], reply: [], evalBefore: 0, evalAfter: 0 })).toMatchObject({ played: 'Bxd7', best: 'Ne5' });
 	});
 });
 
@@ -49,7 +49,7 @@ describe('ruleReview', () => {
 	});
 
 	it('from Black: words flip to the user', () => {
-		const f = buildFacts({ id: 2, fen: '2r2rk1/pp1Bq1pp/4pn2/3p1p2/3P1P2/2P1PN2/PP2Q1PP/2R2RK1 b - - 0 18', played: 'Qxd7', line: ['Nxd7', 'Ne5', 'Nxe5', 'dxe5'], evalBefore: -100, evalAfter: -200 });
+		const f = buildFacts({ id: 2, fen: '2r2rk1/pp1Bq1pp/4pn2/3p1p2/3P1P2/2P1PN2/PP2Q1PP/2R2RK1 b - - 0 18', played: 'Qxd7', line: ['Nxd7', 'Ne5', 'Nxe5', 'dxe5'], reply: ['Ne5'], evalBefore: -100, evalAfter: -200 });
 		const r = ruleReview(f, 'b');
 		expect(r.better).toBe('18...Nxd7 was better.'); // a line over 3 moves isn't shown
 		expect(r.imbalances).toMatch(/^White is /);
@@ -57,7 +57,7 @@ describe('ruleReview', () => {
 	});
 
 	it('a quiet move with no effect gets the positional rule', () => {
-		const f = buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Kh1', line: ['Bd3', 'a6'], evalBefore: 188, evalAfter: 100 });
+		const f = buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Kh1', line: ['Bd3', 'a6'], reply: ['a6'], evalBefore: 188, evalAfter: 100 });
 		const r = ruleReview(f, 'w');
 		expect(f.effects).toEqual([]);
 		expect(r.headline).toBe("The move didn't fit the position");
@@ -71,8 +71,21 @@ describe('ruleReview', () => {
 		if ('error' in g) throw new Error(g.error);
 		const evals = evalsFor(g.plies, { 34: 188, 35: 45 }, { 34: ['f3e5', 'd7b5', 'e2b5'] });
 		const input = swingInput(findSwings(g.plies, evals, 'w').swings[0], 1);
-		expect(input).toEqual({ id: 1, fen: g.plies[34].before, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], evalBefore: 188, evalAfter: 45 });
+		expect(input).toEqual({ id: 1, fen: g.plies[34].before, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], reply: [], evalBefore: 188, evalAfter: 45 });
 		expect(ruleReview(buildFacts(input!), 'w').better).toBe("18.Ne5 was better. The engine's line: 18.Ne5 Bxb5 19.Qxb5.");
+	});
+});
+
+describe("the reader's game as Black, swing finder to facts", () => {
+	it('16...Qf6, 18...c5, 19...cxd4: tactical, with the new move effects and the reply line', () => {
+		const g = parseGame(READER_GAME_BLACK);
+		if ('error' in g) throw new Error(g.error);
+		const facts = findSwings(g.plies, evalsFor(g.plies, READER_MARKS, READER_PVS), 'b').swings.map((s, i) => buildFacts(swingInput(s, i + 1)!));
+		expect(facts.map((f) => [f.played, f.tag, f.effects, f.reply.slice(0, 2)])).toEqual([
+			['Qf6', 'tactical', ['allowed_fork', 'removed_defender', 'missed_tactic'], ['Nxd5', 'Qe5']],
+			['c5', 'tactical', ['created_hole', 'left_piece_undefended', 'missed_tactic'], ['Nxd5', 'Rad8']],
+			['cxd4', 'tactical', ['ignored_threat', 'missed_tactic'], ['Nxb4', 'a5']],
+		]);
 	});
 });
 

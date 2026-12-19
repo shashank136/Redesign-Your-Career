@@ -70,13 +70,14 @@ export function lineToSan(fen: string, uci: string[]): string[] {
 
 /**
  * Tactical when the opponent's best reply wins material: `fen` is the position after the user's move (opponent to move)
- * and `pv` the engine's line from there. Material is compared after 4 plies (or at the end of a shorter line), which
- * ends on the user's reply so a half-finished exchange doesn't count; a line that mates within those plies is tactical too.
+ * and `pv` the engine's line from there. Material is counted against `from`, the position before the user's move, so
+ * recapturing what the user just took is no gain. It is compared after 4 plies of the line (or at the end of a shorter
+ * one), which ends on the user's reply so a half-finished exchange doesn't count; a line that mates there is tactical too.
  */
-export function tagSwing(fen: string, pv: string[]): SwingTag {
+export function tagSwing(fen: string, pv: string[], from = fen): SwingTag {
 	const game = new Chess(fen);
 	const sign = game.turn() === 'w' ? 1 : -1; // the opponent's point of view
-	const start = sign * material(game);
+	const start = sign * material(new Chess(from));
 	for (const m of pv.slice(0, 4)) {
 		try {
 			game.move(uciMove(m));
@@ -112,6 +113,6 @@ export function findSwings(plies: Ply[], evals: (Eval | undefined)[], user: Colo
 	if (closest) picked = (live.length ? live : candidates).sort(bySize).slice(0, 1);
 	return {
 		closest,
-		swings: picked.sort((a, b) => a.ply.index - b.ply.index).map((s) => ({ ...s, tag: tagSwing(s.ply.after, s.after.pv) })),
+		swings: picked.sort((a, b) => a.ply.index - b.ply.index).map((s) => ({ ...s, tag: tagSwing(s.ply.after, s.after.pv, s.ply.before) })),
 	};
 }

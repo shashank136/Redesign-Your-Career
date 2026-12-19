@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Color } from '../game';
-import { detectImbalances, detectMoveEffects, type Imbalance } from '../imbalances';
-import { MOCKUP_FEN } from './fixtures';
+import { parseGame, type Color } from '../game';
+import { detectImbalances, detectMoveEffects, detectTactics, type Imbalance } from '../imbalances';
+import { MOCKUP_FEN, READER_GAME_BLACK } from './fixtures';
 
 /** "owner/favours:text" for each imbalance, e.g. "user/user:e5 outpost". */
 const read = (fen: string, user: Color) => detectImbalances(fen, user).map((i: Imbalance) => `${i.owner}/${i.favours}:${i.text}`);
@@ -111,11 +111,50 @@ describe('detectMoveEffects', () => {
 	});
 	it('ignored_development: a6 when Nc6 develops', () => {
 		const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2';
-		expect(detectMoveEffects(fen, 'a7a6', 'b8c6', false)).toEqual(['ignored_development']);
-		expect(detectMoveEffects(fen, 'g8f6', 'b8c6', false)).toEqual([]);
+		expect(detectMoveEffects(fen, 'a7a6', 'b8c6', false)).toEqual(['ignored_development', 'left_piece_undefended']); // 2...a6 also leaves e5 hanging to Nf3
+		expect(detectMoveEffects(fen, 'g8f6', 'b8c6', false)).toEqual(['left_piece_undefended']); // the Petrov: e5 is left to Nf3
 	});
 	it('missed_tactic comes from a tactical swing; an illegal move gives nothing', () => {
 		expect(detectMoveEffects(MOCKUP_FEN, 'b5d3', 'f3e5', true)).toEqual(['missed_tactic']);
 		expect(detectMoveEffects(MOCKUP_FEN, 'a1a8', undefined, false)).toEqual([]);
+	});
+});
+
+describe('detectTactics (attackers and defenders before and after the move)', () => {
+	const reader = () => {
+		const g = parseGame(READER_GAME_BLACK);
+		if ('error' in g) throw new Error(g.error);
+		return (moveNumber: number) => g.plies.find((p) => p.moveNumber === moveNumber && p.color === 'b')!;
+	};
+	it('16...Qf6: took the defender from d5, and 17.Nxd5 forks the queen and the b4 bishop', () => {
+		const p = reader()(16);
+		expect(detectTactics(p.before, p.uci)).toEqual([
+			{ effect: 'allowed_fork', squares: ['f6', 'b4'], move: 'Nxd5' },
+			{ effect: 'removed_defender', squares: ['d5'] },
+		]);
+	});
+	it('18...c5: left d5 undefended', () => {
+		const p = reader()(18);
+		expect(detectTactics(p.before, p.uci)).toEqual([{ effect: 'left_piece_undefended', squares: ['d5'] }]);
+	});
+	it('19...cxd4: ignored the threat to Bb4 from Nd5', () => {
+		const p = reader()(19);
+		expect(detectTactics(p.before, p.uci)).toEqual([{ effect: 'ignored_threat', squares: ['b4'] }]);
+	});
+	it('nothing loose and no fork: an ordinary developing move', () => {
+		expect(detectTactics('rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2', 'b8c6')).toEqual([]);
+	});
+	it('a fork that was already there is not "allowed" by this move', () => {
+		// Nc7+ already forks the king and the a8 rook; ...h6 changes nothing
+		expect(detectTactics('r3k3/7p/8/1N6/8/8/8/4K3 b - - 0 1', 'h7h6')).toEqual([]);
+	});
+	it('allowed_fork only when the fork square stops being covered', () => {
+		// the d8 bishop guards c7: ...h6 keeps it there, ...Be7 lets Nc7+ hit the king and the a8 rook
+		const fen = 'r2bk3/7p/8/1N6/8/8/8/4K3 b - - 0 1';
+		expect(detectTactics(fen, 'h7h6')).toEqual([]);
+		expect(detectTactics(fen, 'd8e7')).toEqual([{ effect: 'allowed_fork', squares: ['a8', 'e8'], move: 'Nc7+' }]);
+	});
+	it('an illegal move gives nothing', () => {
+		expect(detectTactics(MOCKUP_FEN, 'a1a8')).toEqual([]);
 	});
 });
