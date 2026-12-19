@@ -85,11 +85,11 @@ export function initImbalanceReview() {
 				signal,
 			);
 			if (result.kind !== 'done') return showError(result.message);
+			results.hidden = false; // before the cards: card 01's board and move list need a layout to scroll to the current move
 			facts = review.renderResults(root, list, result, user, openCard);
 			$('[data-role="count"]').textContent = !result.swings.length ? "No turning points: after the opening you played the engine's first choice every time." : result.closest ? 'No big swings on your moves. Here is the closest one.' : `${result.swings.length} turning point${result.swings.length > 1 ? 's' : ''}`;
 			$('[data-role="meta"]').textContent = `You played ${NAME[user]} · ${result.plies.at(-1)!.moveNumber} moves · biggest drops in your winning chances after move 8`;
 			status.textContent = 'Rule-based review';
-			results.hidden = false;
 			const shown = facts;
 			void import('./ai').then((ai) => ai.polish(root, shown, (text) => (status.textContent = text)));
 		} catch (err) {

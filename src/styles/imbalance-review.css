@@ -349,3 +349,22 @@
 	opacity: 0.4;
 	cursor: default;
 }
+
+/* The review's move list: compact and capped at three rows, scrolling inside (the stepper keeps the current move in view). */
+.ir-figure .chess-moves {
+	max-height: 152px;
+	overflow-y: auto;
+	gap: 4px 2px;
+	margin-top: 10px;
+	padding: 2px;
+	border-top: 1px solid var(--line);
+	border-bottom: 1px solid var(--line);
+}
+.ir-figure .chess-moves button {
+	padding: 0 6px;
+	min-width: 0;
+}
+.ir-figure .chess-moves .num {
+	min-width: 0;
+	margin-left: 6px;
+}

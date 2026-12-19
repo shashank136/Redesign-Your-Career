@@ -70,6 +70,15 @@ export function stepper(fig: HTMLElement, steps: Step[], start: number, opts: { 
 	const status = fig.querySelector<HTMLElement>('[data-role="status"]')!;
 	const desc = fig.querySelector<HTMLElement>('[data-role="desc"]')!;
 	const buttons = [...fig.querySelectorAll<HTMLButtonElement>('[data-step]')];
+	const list = fig.querySelector<HTMLElement>('.chess-moves');
+	/** Scrolls a move list that has a max height (the review's) so the current move shows; the page itself never scrolls. */
+	const keepInView = (b?: HTMLElement) => {
+		if (!list || list.scrollHeight <= list.clientHeight) return;
+		if (!b) return void (list.scrollTop = 0); // the start position has no move button
+		const top = b.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+		if (top < list.scrollTop) list.scrollTop = top;
+		else if (top + b.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + b.offsetHeight - list.clientHeight;
+	};
 	const nav = (name: string) => fig.querySelector<HTMLButtonElement>(`[data-go="${name}"]`)!;
 	const last = steps.length - 1;
 	const listen = { signal: opts.signal };
@@ -82,6 +91,7 @@ export function stepper(fig: HTMLElement, steps: Step[], start: number, opts: { 
 		status.textContent = step.label;
 		desc.textContent = step.text ?? describeBoard(step.fen);
 		buttons.forEach((b) => (Number(b.dataset.step) === at ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+		keepInView(buttons.find((b) => Number(b.dataset.step) === at));
 		// aria-disabled, not disabled: a disabled button would drop keyboard focus at either end of the game
 		for (const [name, off] of [['start', at === 0], ['back', at === 0], ['next', at === last], ['end', at === last]] as const) nav(name).setAttribute('aria-disabled', String(off));
 	};
