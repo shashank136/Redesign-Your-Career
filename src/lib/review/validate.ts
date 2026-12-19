@@ -1,9 +1,11 @@
 // Checks for /api/review: the request may hold only chess facts, and the AI's answer must match the schema and
-// mention no move that isn't the move played, the best move, part of the engine line or the opponent's best reply line.
+// mention no move that isn't the move played, the best move, part of the engine line, the opponent's best reply line,
+// the opponent's idea line or one of the plan's engine lines.
 import { Chess } from 'chess.js';
-import { MAX_LINE, playLine, type PositionFacts, type PositionInput } from './facts';
+import { MAX_IDEA, MAX_LINE, MAX_PLAN_LINES, playLine, type PositionFacts, type PositionInput } from './facts';
+import { ideaFen, PLAN_PLIES, type Theme } from './plans';
 import type { Color } from './game';
-import { MATE_CP } from './swings';
+import { lineToSan, MATE_CP } from './swings';
 import { REVIEW_KEYS, type Review } from './templates';
 
 export const MAX_BODY = 8 * 1024;
@@ -20,9 +22,13 @@ const onlyKeys = (o: Record<string, unknown>, keys: readonly string[]) => Object
 const shortString = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
 const isEval = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= MATE_CP;
 
+const BASE_KEYS = ['id', 'fen', 'played', 'line', 'reply', 'evalBefore', 'evalAfter'];
+const moves = (v: unknown, max: number): v is string[] => Array.isArray(v) && v.length <= max && v.every((m) => shortString(m, 10));
+
 function position(v: unknown, side: Color): PositionInput | null {
-	if (!isObj(v) || !onlyKeys(v, ['id', 'fen', 'played', 'line', 'reply', 'evalBefore', 'evalAfter'])) return null;
-	const { id, fen, played, line, reply, evalBefore, evalAfter } = v;
+	// the opponent's idea and the plan lines are optional, so a page from before they existed still gets its review
+	if (!isObj(v) || !BASE_KEYS.every((k) => k in v) || !Object.keys(v).every((k) => [...BASE_KEYS, 'idea', 'planLines'].includes(k))) return null;
+	const { id, fen, played, line, reply, evalBefore, evalAfter, idea = [], planLines = [] } = v;
 	if (!Number.isInteger(id) || (id as number) < 1 || (id as number) > MAX_POSITIONS) return null;
 	if (!shortString(fen, 100) || !shortString(played, 10) || !isEval(evalBefore) || !isEval(evalAfter)) return null;
 	if (!Array.isArray(line) || line.length < 1 || line.length > MAX_LINE || !line.every((m) => shortString(m, 10))) return null;
@@ -33,7 +39,12 @@ function position(v: unknown, side: Color): PositionInput | null {
 		return null;
 	}
 	if (!playLine(fen, [played]) || !playLine(fen, line) || !playLine(fen, [played, ...reply])) return null;
-	return { id: id as number, fen, played, line: line as string[], reply: reply as string[], evalBefore, evalAfter };
+	if (!moves(idea, MAX_IDEA) || !Array.isArray(planLines) || planLines.length > MAX_PLAN_LINES || !planLines.every((l) => moves(l, PLAN_PLIES) && l.length > 0)) return null;
+	// the idea is played from the same position with the opponent to move; there is none when the user is in check
+	const passed = ideaFen(fen);
+	if (idea.length && (!passed || !playLine(passed, idea))) return null;
+	if (!planLines.every((l) => playLine(fen, l))) return null;
+	return { id: id as number, fen, played, line: line as string[], reply: reply as string[], evalBefore, evalAfter, idea, planLines: planLines as string[][] };
 }
 
 /** The parsed request, or null for anything that isn't exactly the expected chess facts. */
@@ -56,6 +67,9 @@ const strip = (san: string) => san.replace(/^\d+\.(?:\.\.)?\s?/, '').replace(/[+
 
 /** The moves a text mentions, without check marks or move numbers. */
 export const movesIn = (text: string) => (text.match(MOVE) ?? []).map(strip);
+
+/** Plan themes the AI's plan text may not leave out, and the square that names each: where the break lands, where the route ends. */
+const KEPT: Partial<Record<Theme['kind'], (t: Theme) => string>> = { pawn_break: (t) => t.squares[1], pawn_kick: (t) => t.squares[0], piece_route: (t) => t.squares.at(-1)! };
 
 const LIMIT: Record<(typeof REVIEW_KEYS)[number], number> = { headline: 80, imbalances: 400, plan: 300, miss: 400, better: 300, rule: 240 };
 
@@ -94,13 +108,19 @@ export function parseAiReviews(content: string, facts: PositionFacts[]): Map<num
 		if (!isObj(item) || !onlyKeys(item, ['id', ...REVIEW_KEYS])) return 'schema_keys';
 		const f = facts.find((p) => p.id === item.id);
 		if (!f || out.has(f.id)) return 'bad_id';
-		const allowed = new Set([f.played, f.best, ...f.line, ...f.reply].map(strip));
+		const allowed = new Set([f.played, f.best, ...f.line, ...f.reply, ...(f.idea ?? []), ...(f.planLines ?? []).flat()].map(strip));
 		const review = {} as Review;
 		for (const key of REVIEW_KEYS) {
 			const text = item[key];
 			if (!shortString(text, LIMIT[key])) return `length:${key}:${typeof text === 'string' ? text.length : typeof text}`;
-			const bad = movesIn(text).find((m) => !allowed.has(m));
+			// the plan text must keep the plan: moves only from its consensus line, and every break and route still named by its square
+			const own = key === 'plan' && f.plan?.themes.length ? new Set(lineToSan(f.fen, f.plan.line).map(strip)) : allowed;
+			const bad = movesIn(text).find((m) => !own.has(m));
 			if (bad) return `move:${key}:${bad}`;
+			if (key === 'plan' && f.plan) {
+				const dropped = f.plan.themes.find((t) => KEPT[t.kind] && !text.includes(KEPT[t.kind]!(t)));
+				if (dropped) return `plan:dropped:${dropped.kind}`;
+			}
 			review[key] = text;
 		}
 		out.set(f.id, review);

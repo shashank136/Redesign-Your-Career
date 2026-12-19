@@ -28,14 +28,14 @@ export function workerPort(url = ENGINE_URL): UciPort {
 }
 
 /**
- * The score and line from an `info` line, from the side to move's view; null for lines without a score or
- * for bound (lowerbound/upperbound) and secondary (multipv > 1) lines. Mate scores become ±MATE_CP;
+ * The score and line from an `info` line, from the side to move's view; null for lines without a score, for
+ * bound (lowerbound/upperbound) lines and for other MultiPV lines than `k` (the best line by default). Mate scores become ±MATE_CP;
  * "mate 0" means the side to move is mated.
  */
-export function parseInfo(line: string): Eval | null {
+export function parseInfo(line: string, k = 1): Eval | null {
 	if (!line.startsWith('info ') || / (lower|upper)bound/.test(line)) return null;
 	const multipv = / multipv (\d+)/.exec(line);
-	if (multipv && multipv[1] !== '1') return null;
+	if (multipv ? multipv[1] !== String(k) : k !== 1) return null;
 	const score = / score (cp|mate) (-?\d+)/.exec(line);
 	if (!score) return null;
 	const n = Number(score[2]);
@@ -47,8 +47,11 @@ export function parseInfo(line: string): Eval | null {
 const abortError = () => new DOMException('Analysis cancelled', 'AbortError');
 
 export interface Engine {
-	/** Resolves with the engine's last full verdict when it sends `bestmove`. Calls must not overlap. */
-	evaluate(fen: string, signal?: AbortSignal): Promise<Eval>;
+	/**
+	 * Resolves with the engine's last full verdict when it sends `bestmove`. Calls must not overlap. With `multipv` above 1
+	 * the engine searches that many lines and `lines` holds each one's moves, best first.
+	 */
+	evaluate(fen: string, signal?: AbortSignal, multipv?: number): Promise<Eval & { lines?: string[][] }>;
 	quit(): void;
 }
 
@@ -91,9 +94,15 @@ export async function startEngine(port: UciPort = workerPort(), go = GO, signal?
 		});
 
 	let latest: Eval | null = null;
+	let pvs = 1;
+	const extra = new Map<number, string[]>(); // multipv 2.. lines
 	const collect = (line: string) => {
 		const info = parseInfo(line);
 		if (info) latest = info;
+		for (let k = 2; k <= pvs; k++) {
+			const more = parseInfo(line, k);
+			if (more) extra.set(k, more.pv);
+		}
 	};
 	const takeLatest = () => {
 		const out = latest;
@@ -105,12 +114,18 @@ export async function startEngine(port: UciPort = workerPort(), go = GO, signal?
 	await waitFor('readyok', ['ucinewgame', 'isready'], signal);
 
 	return {
-		async evaluate(fen, signal) {
+		async evaluate(fen, signal, multipv = 1) {
 			takeLatest();
-			await waitFor('bestmove', [`position fen ${fen}`, go], signal);
+			extra.clear();
+			const option = multipv === pvs ? [] : [`setoption name MultiPV value ${multipv}`];
+			pvs = multipv;
+			await waitFor('bestmove', [...option, `position fen ${fen}`, go], signal);
 			const result = takeLatest();
 			if (!result) throw new Error('The engine gave no score.');
-			return result;
+			if (multipv === 1) return result;
+			const lines = [result.pv];
+			for (let k = 2; k <= multipv && extra.has(k); k++) lines.push(extra.get(k)!);
+			return { ...result, lines };
 		},
 		quit,
 	};

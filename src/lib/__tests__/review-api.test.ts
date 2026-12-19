@@ -4,7 +4,10 @@ import { buildFacts, swingInput } from '../review/facts';
 import { parseGame } from '../review/game';
 import { promptFacts } from '../review/prompt';
 import { findSwings } from '../review/swings';
-import { firstObject, movesIn, parseAiReviews, parseReviewRequest } from '../review/validate';
+import { Chess } from 'chess.js';
+import { ideaFen } from '../review/plans';
+import { lineToSan } from '../review/swings';
+import { firstObject, MAX_BODY, movesIn, parseAiReviews, parseReviewRequest } from '../review/validate';
 import { evalsFor, MOCKUP_FEN, READER_GAME_BLACK, READER_MARKS, READER_PVS } from '../review/__tests__/fixtures';
 
 const POS = { id: 1, fen: MOCKUP_FEN, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], reply: ['Nxd7'], evalBefore: 188, evalAfter: 45 };
@@ -61,7 +64,7 @@ describe('config', () => {
 
 describe('parseReviewRequest', () => {
 	it('accepts exactly the chess facts', () => {
-		expect(parseReviewRequest(BODY)).toEqual(BODY);
+		expect(parseReviewRequest(BODY)).toEqual({ ...BODY, positions: [{ ...POS, idea: [], planLines: [] }] }); // the idea and plan lines default to none
 	});
 	it('accepts an empty reply (the game ended with the move played)', () => {
 		expect(parseReviewRequest({ ...BODY, positions: [{ ...POS, reply: [] }] })).not.toBeNull();
@@ -85,6 +88,67 @@ describe('parseReviewRequest', () => {
 		['no token', { side: 'w', positions: [POS] }],
 	])('rejects %s', (_, body) => {
 		expect(parseReviewRequest(body)).toBeNull();
+	});
+});
+
+// A positional turning point with a plan: Position 5 of the article, with real MultiPV lines (plans.test.ts).
+const POS5 = 'r1bq1rk1/pppnnpbp/3p2p1/3Pp3/2P1P3/2NN4/PP2BPPP/R1BQ1RK1 w - - 0 1';
+const POS5_LINES = ['c1e3 f7f5 f2f3 b7b6 b2b4 c7c5 a2a4 a7a5 b4c5 b6c5 e3f2 g7h6', 'c1e3 f7f5 f2f3 b7b6 b2b4 c7c5 a2a4 a7a5 b4c5 d7c5 a1b1 f5f4', 'f2f3 a7a5 c1e3 b7b6 a2a3 c8a6 d3f2 f7f5 b2b4 g8h8 a1b1 e7g8'];
+const PLANNED = { id: 2, fen: POS5, played: 'g4', line: ['Be3', 'f5', 'f3'], reply: [], evalBefore: 0, evalAfter: -60, idea: ['f5'], planLines: POS5_LINES.map((l) => lineToSan(POS5, l.split(' '))) };
+
+describe('the plan and the opponent\'s idea: only moves cross the wire, the server rebuilds the rest', () => {
+	it('accepts the idea and plan lines as moves and rebuilds the plan from them', () => {
+		const req = parseReviewRequest({ ...BODY, positions: [PLANNED] });
+		expect(req).not.toBeNull();
+		const f = buildFacts(req!.positions[0]);
+		expect(f.ideaText).toBe('…f7-f5, opening the f-file');
+		expect(f.plan!.themes.map((t) => t.key)).toEqual(['pawn_break:c5', 'piece_to:b:e3', 'piece_to:r:b1']);
+	});
+	it.each([
+		['plan text', { ...PLANNED, planText: 'Attack the king' }],
+		['theme tags', { ...PLANNED, themes: ['pawn_break'] }],
+		['idea text', { ...PLANNED, ideaText: '…f7-f5' }],
+		['an idea move that is not legal with the opponent to move', { ...PLANNED, idea: ['Be3'] }],
+		['an idea over 10 moves', { ...PLANNED, idea: lineToSan(ideaFen(POS5)!, 'f7f5 g1h1 g8h8 h1g1 h8g8 g1h1 g8h8 h1g1 h8g8 g1h1 g8h8'.split(' ')) }],
+		['an illegal plan line', { ...PLANNED, planLines: [['Be3', 'Be3']] }],
+		['4 plan lines', { ...PLANNED, planLines: [...PLANNED.planLines, PLANNED.planLines[0]] }],
+		['a plan line over 12 plies', { ...PLANNED, planLines: [[...PLANNED.planLines[0], 'Kh1']] }],
+		['an empty plan line', { ...PLANNED, planLines: [[]] }],
+		['a plan line as text', { ...PLANNED, planLines: ['play on the queenside'] }],
+		['an idea when the user is in check', { ...PLANNED, fen: 'rnb1kbnr/pppp1ppp/8/4p3/5PPq/8/PPPPP2P/RNBQKBNR w KQkq - 1 3', played: 'Kf2', line: ['Kf2'], idea: ['e5e4'], planLines: [] }],
+	])('rejects %s', (_, position) => {
+		expect(parseReviewRequest({ ...BODY, positions: [position] })).toBeNull();
+	});
+
+	const facts = () => [buildFacts(POS), buildFacts(PLANNED)];
+	const answer = (two: Partial<typeof REVIEW>, one: Partial<typeof REVIEW> = {}) => JSON.stringify({ positions: [{ id: 1, ...REVIEW, ...one }, { id: 2, headline: 'You played on the wrong wing', imbalances: 'Your pawns point to the queenside.', plan: 'Play on the queenside: b4, then bxc5 opens the b-file.', miss: 'g4 weakened your king.', better: 'Be3 was better.', rule: 'Play where your pawns point.', ...two }] });
+
+	it('allows moves per position: a move from card 2\'s plan lines is refused in card 1', () => {
+		expect(parseAiReviews(answer({}), facts())).toBeInstanceOf(Map);
+		expect(parseAiReviews(answer({}, { miss: 'Bxd7 removed the bad bishop; Nf2 was the idea.' }), facts())).toBe('move:miss:Nf2');
+		expect(parseAiReviews(answer({ miss: 'g4 ignored f5; Nf2 was the idea.' }), facts())).toBeInstanceOf(Map);
+	});
+
+	it('keeps the plan: Plan text moves only from the consensus line, and the break still named', () => {
+		expect(parseAiReviews(answer({ plan: 'Play Nf2 and then bxc5 on the queenside.' }), facts())).toBe('move:plan:Nf2');
+		expect(parseAiReviews(answer({ plan: 'Play Be3 and keep the pieces on.' }), facts())).toBe('plan:dropped:pawn_break');
+	});
+
+	it('the largest request (3 turning points, every line at its limit, the longest token) stays under 8 KB', () => {
+		// the longest legal SAN at each ply makes the biggest body
+		const longest = (fen: string, n: number) => {
+			const g = new Chess(fen);
+			const out: string[] = [];
+			for (let i = 0; i < n && g.moves().length; i++) out.push(g.move(g.moves().sort((a, b) => b.length - a.length)[0]).san);
+			return out;
+		};
+		const played = 'Qa4';
+		const after = new Chess(POS5).move(played).after;
+		const position = (id: number) => ({ id, fen: POS5, played, line: longest(POS5, 6), reply: longest(after, 6), evalBefore: -10000, evalAfter: -10000, idea: longest(ideaFen(POS5)!, 10), planLines: [longest(POS5, 12), PLANNED.planLines[1], PLANNED.planLines[2]] });
+		const body = { side: 'w', token: 'x'.repeat(2048), positions: [1, 2, 3].map(position) };
+		expect(parseReviewRequest(body)).not.toBeNull();
+		expect(JSON.stringify(body).length).toBeLessThan(MAX_BODY);
+		expect(MAX_BODY).toBe(8 * 1024);
 	});
 });
 

@@ -4,6 +4,7 @@ import { Chess, type Square } from 'chess.js';
 import type { PositionFacts } from './facts';
 import type { Color } from './game';
 import type { Imbalance, ImbalanceType, MoveEffect, TacticEffect, Who } from './imbalances';
+import { lineThemes, longMove, planUses, prophylaxis, type Plan, type Theme } from './plans';
 import { MATE_CP } from './swings';
 
 /** The review of one turning point. The AI's JSON uses the same keys. */
@@ -227,20 +228,186 @@ export function patternLine(positions: PositionFacts[]): string | null {
 	return `Pattern: your ${listed(repeated.map((i) => i.label))} ${repeated.length > 1 ? 'were' : 'was'} left loose in ${touched} of ${positions.length} turning points.`;
 }
 
-/** The 2-3 imbalances the review leads with (and shows as chips). */
-export const keyImbalances = (f: PositionFacts) => f.imbalances.slice(0, 3);
+/** The 2-3 imbalances the review leads with (and shows as chips): with a plan from the engine's lines, only those it uses. */
+export const keyImbalances = (f: PositionFacts, plan?: Plan | null) => (plan?.themes.length ? f.imbalances.filter((i) => planUses(i, plan)) : f.imbalances).slice(0, 3);
+
+const SIDE_WORDS = { queenside: 'the queenside', centre: 'the centre', kingside: 'the kingside' } as const;
+
+/**
+ * Where to play and what the engine's lines agree on: "Where to play: the queenside (6 of your 9 moves in the engine's
+ * lines; your pawns point there too). The lines agree on c4-c5 (opening the c-file)." With no shared theme, thinking step 5.
+ */
+export function planText(plan: Plan): string {
+	if (!plan.themes.length) return 'No single plan: improve your worst piece.';
+	const total = plan.moves.queenside + plan.moves.centre + plan.moves.kingside;
+	const where = plan.side ? `${SIDE_WORDS[plan.side]} (${plan.moves[plan.side]} of your ${total} moves in the engine's lines` : `all over the board (your moves in the engine's lines are spread out`;
+	const pawns = plan.pawnsPoint ? (plan.pawnsPoint === plan.side ? '; your pawns point there too' : `; your pawns point to ${SIDE_WORDS[plan.pawnsPoint]}`) : '';
+	return `Where to play: ${where}${pawns}). Ideal setup: ${listed(plan.themes.map(setup))}.`;
+}
+
+const bare = (moves: string) => moves.replace(/…/g, '');
+
+/** One theme as part of the ideal setup: "a knight on c5", "the c4-c5 break", "first stop …f7-f5". */
+function setup(t: Theme): string {
+	const end = t.squares.at(-1)!;
+	switch (t.kind) {
+		case 'piece_route':
+			return `a ${PIECE[t.key.split(':')[1]]} on ${end}`;
+		case 'outpost_reached':
+			return t.text;
+		case 'rook_to_file':
+			return t.text.replace(' to the ', ' on the ');
+		case 'pawn_break':
+			return `the ${bare(t.moves)} break, ${t.text}`;
+		case 'pawn_kick':
+			return `${bare(t.moves)}, ${t.text}`;
+		case 'trade':
+			return t.text;
+		case 'king_activation':
+			return `the king on ${end}`;
+		case 'prophylaxis':
+			return `first ${t.text.replace('stopping', 'stop')}`;
+		case 'piece_to':
+			return t.text;
+	}
+}
+
+/** What the engine's move does, as "it …": the theme it starts. */
+function themeReason(t: Theme): string {
+	switch (t.kind) {
+		case 'piece_route':
+			return `starts the ${PIECE[t.key.split(':')[1]]}'s trip to ${t.squares.at(-1)}`;
+		case 'outpost_reached':
+			return `puts ${t.text}`;
+		case 'rook_to_file':
+			return `puts ${t.text.replace(' to the ', ' on the ')}`;
+		case 'pawn_break':
+			return `starts the break, ${t.text}`;
+		case 'pawn_kick':
+			return t.text.replace('kicking', 'kicks');
+		case 'trade':
+			return `begins ${t.text}`;
+		case 'king_activation':
+			return 'brings the king up the board';
+		case 'prophylaxis':
+			return t.text.replace('stopping', 'stops');
+		case 'piece_to':
+			return `puts ${t.text}`;
+	}
+}
+
+const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const uciOf = (fen: string, san: string) => {
+	const m = new Chess(fen).move(san);
+	return m.lan;
+};
+
+/** Is the piece on `square` loose for its owner: attacked, and undefended or attacked by something cheaper? */
+function isLoose(game: Chess, square: string): boolean {
+	const p = game.get(square as Square);
+	if (!p) return false;
+	const att = game.attackers(square as Square, other(p.color));
+	return att.length > 0 && (game.attackers(square as Square, p.color).length === 0 || Math.min(...att.map((a) => VALUE[game.get(a)!.type])) < VALUE[p.type]);
+}
+
+/**
+ * The "Their idea" row: the opponent's free move, then what they play for in the engine's lines when it adds something:
+ * "…O-O. In the engine's lines they play for …b6-b5, hitting the c4 pawn."
+ */
+export function ideaLine(f: PositionFacts): string | null {
+	const theirs = (f.plan?.theirs ?? []).filter((t) => !f.ideaText?.startsWith(t.moves));
+	const plan = theirs.length ? `In the engine's lines they play for ${listed(theirs.map((t) => `${t.moves}, ${t.text}`))}.` : '';
+	if (!f.ideaText) return plan || null;
+	return plan ? `${f.ideaText}. ${plan}` : f.ideaText;
+}
+
+/**
+ * Why the engine's move is better, read from the position before and after it: "removes the only piece attacking d5",
+ * "stops White's idea, f2-f4", "starts the break, opening the c-file", "defends your loose bishop on b4". Null when no rule fits.
+ */
+export function bestReason(f: PositionFacts, user: Color): string | null {
+	const before = new Chess(f.fen);
+	const best = new Chess(f.fen).move(f.best);
+	const after = new Chess(best.after);
+	const them = other(user);
+	// a capture that takes away an attacker of one of your pieces or pawns
+	if (best.captured) {
+		const targets = before
+			.board()
+			.flat()
+			.filter((s) => s && s.color === user && s.square !== best.from && before.attackers(s.square, them).includes(best.to as Square))
+			.map((s) => s!)
+			.sort((a, b) => VALUE[b.type] - VALUE[a.type] || (b.type === 'p' ? 0 : 1));
+		const t = targets.find((s) => s.type !== 'k') ?? null;
+		if (t) {
+			const only = after.attackers(t.square, them).length === 0;
+			return `removes ${only ? 'the only piece' : 'a piece'} attacking ${t.type === 'p' ? t.square : `your ${PIECE[t.type]} on ${t.square}`}`;
+		}
+	}
+	// thinking step 1: it stops the opponent's idea
+	if (f.ideaUci && prophylaxis(f.fen, [best.lan], f.ideaUci)) return `stops ${NAME[them]}'s idea, ${f.ideaText?.split(',')[0]}`;
+	// it starts the plan the engine's lines share
+	const plan = f.plan?.themes.find((t) => t.squares.includes(best.from) && t.squares.includes(best.to)) ?? f.plan?.themes.find((t) => t.squares.includes(best.to));
+	if (plan && f.plan!.line[0] === best.lan) return themeReason(plan);
+	// it saves a piece that was hanging
+	const saved = before
+		.board()
+		.flat()
+		.filter((s) => s && s.color === user && s.type !== 'p' && s.type !== 'k' && isLoose(before, s.square))
+		.map((s) => s!)
+		.find((s) => (s.square === best.from ? !isLoose(after, best.to) : !isLoose(after, s.square)));
+	if (saved) return saved.square === best.from ? `moves your loose ${PIECE[saved.type]} to safety` : `defends your loose ${PIECE[saved.type]} on ${saved.square}`;
+	const own = lineThemes(f.fen, [best.lan], user)[0];
+	return own ? themeReason(own) : null;
+}
+
+/**
+ * Why the move played was worse than the plan, first match: it ignored the opponent's idea (the best move or the plan stops it,
+ * the move played doesn't), blocked one of the plan's pawn breaks, traded off a piece the plan uses, or left a hole. Null otherwise.
+ */
+export function whyWorse(f: PositionFacts, user: Color): string | null {
+	const plan = f.plan;
+	if (!plan) return null;
+	const move = `${f.movePrefix}${f.played}`;
+	const them = NAME[other(user)];
+	const played = new Chess(f.fen).move(f.played);
+	if (f.ideaUci && f.ideaText && !prophylaxis(f.fen, [played.lan], f.ideaUci) && (plan.themes.some((t) => t.kind === 'prophylaxis') || prophylaxis(f.fen, [uciOf(f.fen, f.best)], f.ideaUci)))
+		return `${move} ignored ${them}'s idea, ${f.ideaText.split(',')[0]}.`;
+	const dir = user === 'w' ? 1 : -1;
+	const blocked = plan.themes.find((t) => {
+		if (t.kind !== 'pawn_break' && t.kind !== 'pawn_kick') return false;
+		const [from, to] = t.squares;
+		const path: string[] = [];
+		for (let r = Number(from[1]) + dir; r !== Number(to[1]) + dir; r += dir) path.push(`${to[0]}${r}`);
+		return from[0] !== to[0] ? played.to === to : path.includes(played.to);
+	});
+	if (blocked) return `${move} blocked your own ${bare(blocked.moves)} break.`;
+	if (played.captured && f.reply.length) {
+		const back = new Chess(played.after).move(f.reply[0]);
+		const used = plan.themes.find((t) => t.squares[0] === played.from);
+		if (back.to === played.to && used) return `${move} traded off your ${PIECE[played.piece]}, the piece the plan needs for ${setup(used)}.`;
+	}
+	if (f.effects.includes('traded_good_piece_for_bad_bishop')) return MISS.traded_good_piece_for_bad_bishop(move, them, f.played);
+	if (f.effects.includes('created_hole')) return MISS.created_hole(move, them, f.played);
+	if (plan.themes.length && !f.planLines?.some((l) => l[0] === f.played)) return `${move} isn't part of the plan: none of the engine's three lines starts with it.`;
+	return null;
+}
 
 /** The rule-based review of one turning point. `user` is the colour the reader played. */
 export function ruleReview(f: PositionFacts, user: Color): Review {
+	const plan = f.plan;
 	const them = NAME[other(user)];
 	const move = `${f.movePrefix}${f.played}`;
-	const key = keyImbalances(f);
+	const key = keyImbalances(f, plan);
 	const imbalances = key.length
 		? key.map((i) => IMBALANCE_SENTENCE[i.type](i, words(i.owner, user), f.fen)).join(' ')
-		: 'The position is balanced: no imbalance stands out.';
+		: plan?.themes.length
+			? "The engine's plan doesn't rest on one imbalance."
+			: 'The position is balanced: no imbalance stands out.';
 	const evals = `Your evaluation went from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.`;
 	const line = f.line.length > 1 && f.line.length <= 3 ? ` The engine's line: ${formatLine(f.fen, f.line)}.` : '';
-	const better = `${f.movePrefix}${f.best} was better.${line}`;
+	const reason = bestReason(f, user);
+	const better = `${f.movePrefix}${f.best} was better${reason ? `: it ${reason}` : ''}.${line}`;
 	const refuted = f.tag === 'tactical' ? refutation(f, user) : null;
 	if (refuted) {
 		// a tactical swing: lead with the opponent's refutation, not with an imbalance plan
@@ -260,12 +427,12 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 	}
 	const effect = f.effects[0];
 	const byPlan = [...f.imbalances].sort((a, b) => PLAN_ORDER.indexOf(a.type) - PLAN_ORDER.indexOf(b.type));
-	const plan = byPlan.map((i) => planFor(i, user, f.fen)).find((p) => p) ?? 'Nothing clearly favours you yet: improve your worst-placed piece.';
-	const cause = effect ? MISS[effect](move, them, f.played) : `${move} didn't make use of the imbalances.`;
+	const planned = plan ? planText(plan) : (byPlan.map((i) => planFor(i, user, f.fen)).find((p) => p) ?? 'Nothing clearly favours you yet: improve your worst-placed piece.');
+	const cause = whyWorse(f, user) ?? (effect ? MISS[effect](move, them, f.played) : `${move} didn't make use of the imbalances.`);
 	return {
 		headline: effect ? HEADLINE[effect](them) : "The move didn't fit the position",
 		imbalances,
-		plan,
+		plan: planned,
 		miss: `${cause} ${evals}`,
 		better,
 		rule: RULE[effect ?? 'positional'],

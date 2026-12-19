@@ -352,6 +352,15 @@
 	margin: 8px 0 0;
 	font-weight: 600;
 }
+/* the target position: where the plan's engine line ends, small beside the text */
+.prose .ir-target {
+	width: min(100%, 220px);
+	margin: 14px 0 0;
+}
+.prose .ir-target figcaption {
+	margin-top: 6px;
+	font-size: 14px;
+}
 .prose .ir-rule {
 	margin: 14px 0 0;
 	padding: 12px 14px;

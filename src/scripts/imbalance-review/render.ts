@@ -3,9 +3,10 @@ import type { AnalyzeResult } from '../../lib/review/analyze';
 import { buildFacts, playLine, swingInput, type GameFacts, type PositionFacts } from '../../lib/review/facts';
 import type { Color, Ply } from '../../lib/review/game';
 import { Chess } from 'chess.js';
-import type { Arrow, MoveItem, Step } from '../chess-game';
+import { drawBoard, type Arrow, type MoveItem, type Step } from '../chess-game';
 import { step, stepSummary } from '../../lib/review/steps';
-import { chipLabel, evalChange, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
+import { chipLabel, evalChange, formatLine, ideaLine, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
+import { lineToSan } from '../../lib/review/swings';
 
 export interface BoardView {
 	/** every position of the game; `start` is the one before the reader's move, with its arrows */
@@ -89,7 +90,7 @@ export function renderResults(
 		card.querySelector('[data-role="num"]')!.textContent = n;
 		card.querySelector('[data-role="line"]')!.textContent = `${f.movePrefix}${f.played} · ${evalChange(f)} · ${f.tag}`;
 		card.querySelector('[data-role="chips"]')!.replaceChildren(
-			...keyImbalances(f).map((i) => {
+			...keyImbalances(f, f.plan).map((i) => {
 				const li = document.createElement('li');
 				li.className = 'ir-chip';
 				li.dataset.favours = i.favours;
@@ -98,6 +99,23 @@ export function renderResults(
 			}),
 		);
 		fillReview(card, ruleReview(f, user));
+		// thinking step 1: what the opponent would play if it were their move
+		const idea = ideaLine(f);
+		card.querySelector('[data-role="idea"]')!.textContent = idea ?? '';
+		for (const el of card.querySelectorAll<HTMLElement>('[data-role="idea"], [data-role="idea-label"]')) el.hidden = !idea;
+		// the target position: the end of the engine line the plan comes from
+		const target = card.querySelector<HTMLElement>('[data-role="target"]')!;
+		target.hidden = !f.plan?.themes.length;
+		if (f.plan?.themes.length) {
+			const svg = target.querySelector<SVGSVGElement>('.chess-board')!;
+			const caption = target.querySelector('figcaption')!;
+			const end = formatLine(f.fen, lineToSan(f.fen, f.plan.line));
+			drawBoard(svg, f.plan.target, [], user === 'b');
+			caption.id = `ir-target-${f.id}`;
+			caption.textContent = `Target position: after ${end}`;
+			svg.setAttribute('aria-describedby', caption.id);
+			svg.setAttribute('aria-label', `Target position, ${user === 'b' ? 'Black' : 'White'} at the bottom`);
+		}
 		// the thinking step this move skipped: above the headline, and marked in the checklist
 		const skipped = step(f.step);
 		card.querySelector('[data-role="step"]')!.textContent = `Step ${skipped.n} skipped · ${skipped.name}`;

@@ -76,11 +76,16 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 				<div class="ir-detail">
 					<ul class="ir-chips" data-role="chips" aria-label="Key imbalances"></ul>
 					<dl>
+						<dt data-role="idea-label">Their idea</dt><dd data-role="idea"></dd>
 						<dt>Imbalances</dt><dd data-role="imbalances"></dd>
 						<dt>Plan</dt><dd data-role="plan"></dd>
 						<dt>The miss</dt><dd data-role="miss"></dd>
 						<dt>Better</dt><dd data-role="better"></dd>
 					</dl>
+					<figure class="chess ir-target" data-role="target" hidden>
+						<BoardSvg fen={START} describedBy="" label="Target position" />
+						<figcaption></figcaption>
+					</figure>
 					<p class="ir-rule"><span class="kicker">Rule</span> <span data-role="rule"></span></p>
 					<div class="ir-process">
 						<p class="kicker">My thinking order</p>

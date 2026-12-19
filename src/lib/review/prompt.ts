@@ -5,7 +5,8 @@ import { step } from './steps';
 export const SYSTEM_PROMPT = [
 	"You are a chess coach who explains positions using Jeremy Silman's imbalance method.",
 	'Use ONLY the facts provided. Do not invent moves, pieces, squares or evaluations.',
-	'Only mention moves that appear in "played", "best", "line" or "opponent_reply" for that position.',
+	'Only mention moves that appear in "played", "best", "line", "opponent_reply", "opponent_idea" or "plan.lines" for that position, written exactly as given there.',
+	'"opponent_idea" is what the opponent would play if it were their move. "plan" (positional positions only) is what the engine\'s three best lines share: where to play, the ideal setup and why the played move was worse. Base "plan", "miss" and "better" on it.',
 	'"opponent_reply" is the opponent\'s best answer to the move played. For a "tactical" position, explain what it wins.',
 	'"skipped_step" is the step of the player\'s thinking order that this move skipped. Make the "rule" about that step.',
 	'Write for a club player: short, concrete sentences.',
@@ -44,6 +45,16 @@ export function promptFacts(facts: GameFacts) {
 			move_effects: p.effects,
 			loose_pieces: p.tactics.map((t) => ({ effect: t.effect, squares: t.squares })),
 			skipped_step: { number: p.step, name: step(p.step).name, check: step(p.step).ask },
+			opponent_idea: p.idea?.length ? { line: p.idea, about: p.ideaText } : null,
+			plan: p.plan
+				? {
+						lines: p.planLines,
+						where_to_play: p.plan.side,
+						pawns_point: p.plan.pawnsPoint,
+						shared_themes: p.plan.themes.map((t) => ({ kind: t.kind, about: t.text, good: t.good })),
+						opponent_themes: p.plan.theirs.map((t) => ({ kind: t.kind, about: t.text })),
+					}
+				: null,
 		})),
 	};
 }

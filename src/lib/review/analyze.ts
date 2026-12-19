@@ -1,11 +1,15 @@
 // PGN → engine verdicts → turning points. The engine is passed in, so tests can use known evals.
 import { parseGame, type Color, type Ply } from './game';
+import { ideaFen } from './plans';
 import { findSwings, OPENING_MOVES, type Eval, type Swing } from './swings';
 
 /** Games shorter than this many moves are not reviewed. */
 export const MIN_MOVES = 10;
+/** MultiPV lines searched for a plan. */
+export const PLAN_LINES = 3;
 
-export type Evaluate = (fen: string, signal?: AbortSignal) => Promise<Eval>;
+/** With `multipv` above 1 the engine also returns that many lines, best first (engine.ts). */
+export type Evaluate = (fen: string, signal?: AbortSignal, multipv?: number) => Promise<Eval & { lines?: string[][] }>;
 
 export interface Progress {
 	/** positions analysed so far, and how many in all */
@@ -14,6 +18,8 @@ export interface Progress {
 	/** the move being analysed, for "Analyzing move N of M" */
 	moveNumber: number;
 	lastMove: number;
+	/** after the game itself: the opponent's idea at each turning point, then the plans at the positional ones */
+	stage?: 'ideas' | 'plans';
 }
 
 export type AnalyzeResult =
@@ -40,5 +46,20 @@ export async function analyzeGame(pgn: string, user: Color, evaluate: Evaluate, 
 	}
 	signal?.throwIfAborted();
 	onProgress?.({ done: fens.length, total: fens.length, moveNumber: lastMove, lastMove });
-	return { kind: 'done', plies, ...findSwings(plies, evals, user) };
+	const found = findSwings(plies, evals, user);
+	// Thinking step 1: the same search with the opponent to move shows what they want to do next.
+	for (const swing of found.swings) {
+		const fen = ideaFen(swing.ply.before);
+		if (!fen) continue;
+		onProgress?.({ done: fens.length, total: fens.length, moveNumber: swing.ply.moveNumber, lastMove, stage: 'ideas' });
+		swing.threat = await evaluate(fen, signal);
+	}
+	// The plan: three engine lines from the position before a positional turning point, read for shared themes (plans.ts).
+	for (const swing of found.swings) {
+		if (swing.tag !== 'positional') continue;
+		onProgress?.({ done: fens.length, total: fens.length, moveNumber: swing.ply.moveNumber, lastMove, stage: 'plans' });
+		swing.lines = (await evaluate(swing.ply.before, signal, PLAN_LINES)).lines;
+	}
+	signal?.throwIfAborted();
+	return { kind: 'done', plies, ...found };
 }
