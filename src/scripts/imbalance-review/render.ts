@@ -4,6 +4,7 @@ import { buildFacts, playLine, swingInput, type GameFacts, type PositionFacts } 
 import type { Color, Ply } from '../../lib/review/game';
 import { Chess } from 'chess.js';
 import type { Arrow, MoveItem, Step } from '../chess-game';
+import { step, stepSummary } from '../../lib/review/steps';
 import { chipLabel, evalChange, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
 
 export interface BoardView {
@@ -97,6 +98,15 @@ export function renderResults(
 			}),
 		);
 		fillReview(card, ruleReview(f, user));
+		// the thinking step this move skipped: above the headline, and marked in the checklist
+		const skipped = step(f.step);
+		card.querySelector('[data-role="step"]')!.textContent = `Step ${skipped.n} skipped · ${skipped.name}`;
+		card.querySelector('[data-role="step-rule"]')!.textContent = skipped.rule;
+		card.querySelectorAll<HTMLElement>('.ir-steps li').forEach((li) => {
+			const on = Number(li.dataset.step) === skipped.n;
+			li.toggleAttribute('data-skipped', on);
+			li.querySelector<HTMLElement>('.tag')!.hidden = !on;
+		});
 		const start = swing.ply.index;
 		// before the reader's move: their move (grey) and the engine's best (sun); after it: the opponent's refutation (red)
 		const turning: Step = {
@@ -126,6 +136,9 @@ export function renderResults(
 			if (i === j) open(c, views[j], show);
 		});
 	views.forEach((v) => (v.count = views.length));
+	const summary = root.querySelector<HTMLElement>('[data-role="steps"]')!;
+	summary.textContent = stepSummary(positions.map((f) => f.step)) ?? '';
+	summary.hidden = !positions.length;
 	const pattern = root.querySelector<HTMLElement>('[data-role="pattern"]')!;
 	const text = patternLine(positions);
 	pattern.textContent = text ?? '';

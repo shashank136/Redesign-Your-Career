@@ -227,6 +227,19 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 
 		// card 01 opens on the position before 16...Qf6: your move and the engine's as arrows; the refutation comes after your move
 		expect(fig().closest('.ir-card')?.getAttribute('data-id')).toBe('1');
+		// the step each turning point skipped: above the headline, counted above the pattern line, marked in the checklist
+		const cards = [...document.querySelectorAll<HTMLElement>('.ir-card')];
+		expect(cards.map((c) => c.querySelector('[data-role="step"]')!.textContent)).toEqual([
+			'Step 6 skipped · The blunder check',
+			'Step 6 skipped · The blunder check',
+			'Step 2 skipped · Their checks, captures and threats',
+		]);
+		const summary = q('[data-role="steps"]');
+		expect([summary.hidden, summary.textContent, summary.nextElementSibling?.getAttribute('data-role')]).toEqual([false, 'This game: step 6 skipped 2×, step 2 skipped 1×', 'pattern']);
+		const marked = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('.ir-steps li')].filter((li) => li.hasAttribute('data-skipped') && !li.querySelector<HTMLElement>('.tag')!.hidden).map((li) => li.dataset.step);
+		expect(cards.map(marked)).toEqual([['6'], ['6'], ['2']]);
+		expect(cards[0].querySelectorAll('.ir-steps li')).toHaveLength(6);
+		expect(cards[0].querySelector('[data-role="step-rule"]')!.textContent).toBe('Before you play it, imagine the move is made and look at their checks, captures and threats.');
 		expect(status()).toBe('Before 16...Qf6 · your move');
 		expect(current()).toBe('O-O');
 		expect(pieceOn('d8')).toBe('bQ');

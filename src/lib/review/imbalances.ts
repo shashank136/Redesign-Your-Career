@@ -349,7 +349,7 @@ function forks(fen: string, user: Color): Map<string, { san: string; squares: st
 }
 
 /** The position with the other side to move (en passant cleared), or null when that isn't a legal position. */
-function passTurn(fen: string): string | null {
+export function passTurn(fen: string): string | null {
 	const f = fen.split(' ');
 	f[1] = f[1] === 'w' ? 'b' : 'w';
 	f[3] = '-';

@@ -3,6 +3,7 @@
 import { Chess } from 'chess.js';
 import type { Color } from './game';
 import { detectImbalances, detectMoveEffects, detectTactics, type Imbalance, type MoveEffect, type Tactic } from './imbalances';
+import { skippedStep, type StepNumber } from './steps';
 import { lineToSan, tagSwing, type Swing, type SwingTag } from './swings';
 
 /** At most this many moves of the engine line are kept. */
@@ -34,6 +35,8 @@ export interface PositionFacts extends PositionInput {
 	effects: MoveEffect[];
 	/** loose pieces and forks behind the effects, with their squares */
 	tactics: Tactic[];
+	/** the thinking step (steps.ts) this move skipped */
+	step: StepNumber;
 }
 
 export interface GameFacts {
@@ -70,7 +73,7 @@ export function buildFacts(input: PositionInput): PositionFacts {
 	const reply = playLine(after, input.reply);
 	if (!reply) throw new Error('illegal move in facts');
 	const tag = tagSwing(after, reply.uci, input.fen);
-	return {
+	const facts: Omit<PositionFacts, 'step'> = {
 		...input,
 		played: played.san[0],
 		line: line.san,
@@ -83,6 +86,7 @@ export function buildFacts(input: PositionInput): PositionFacts {
 		effects: detectMoveEffects(input.fen, played.uci[0], line.uci[0], tag === 'tactical'),
 		tactics: detectTactics(input.fen, played.uci[0]),
 	};
+	return { ...facts, step: skippedStep(facts) };
 }
 
 /** The input for a turning point found in the browser; null when the engine gave no line. */

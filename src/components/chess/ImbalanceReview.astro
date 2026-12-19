@@ -3,6 +3,7 @@
 // each gets a rule-based review built on Silman's imbalances. Styles: src/styles/imbalance-review.css
 // (imported by BlogPost.astro and the /tools/game-review/ page, like chess.css). Logic: src/scripts/imbalance-review/app.ts.
 import { GAME_REVIEW } from '../../lib/departments';
+import { STEPS } from '../../lib/review/steps';
 import BoardSvg from './BoardSvg.astro';
 
 interface Props {
@@ -49,6 +50,7 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 			<h3 data-role="count"></h3>
 			<p data-role="meta"></p>
 		</div>
+		<p class="ir-steps-sum" data-role="steps" hidden></p>
 		<p class="ir-pattern" data-role="pattern" hidden></p>
 		<ol class="ir-list"></ol>
 		<div class="ir-foot">
@@ -64,6 +66,7 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 				<span class="ir-num" data-role="num"></span>
 				<span class="ir-sum">
 					<span class="ir-line" data-role="line"></span>
+					<span class="ir-step" data-role="step"></span>
 					<span class="ir-head" data-role="headline"></span>
 				</span>
 			</button>
@@ -78,6 +81,19 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 						<dt>Better</dt><dd data-role="better"></dd>
 					</dl>
 					<p class="ir-rule"><span class="kicker">Rule</span> <span data-role="rule"></span></p>
+					<div class="ir-process">
+						<p class="kicker">My thinking order</p>
+						<ol class="ir-steps" role="list">
+							{
+								STEPS.map((s) => (
+									<li data-step={s.n}>
+										<b>{s.name}.</b> {s.ask} <span class="tag" hidden>Skipped</span>
+									</li>
+								))
+							}
+						</ol>
+						<p class="ir-step-rule" data-role="step-rule"></p>
+					</div>
 				</div>
 			</div>
 		</li>

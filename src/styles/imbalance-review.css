@@ -296,6 +296,62 @@
 	color: var(--ink);
 	font-weight: 700;
 }
+/* "This game: step 6 skipped 2×": above the pattern line, the same box without the sun */
+.prose .ir-steps-sum {
+	margin: 12px 0 0;
+	padding: 10px 14px;
+	border: 3px solid var(--ink);
+	color: var(--ink);
+	font-weight: 700;
+}
+.ir-step {
+	font-size: 14px;
+	font-weight: 700;
+	color: var(--cobalt);
+}
+/* the thinking order, the skipped step marked */
+.ir-process {
+	margin-top: 18px;
+}
+.prose .ir-steps {
+	margin: 6px 0 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: step;
+	font-size: 15px;
+	line-height: 1.4;
+}
+.prose .ir-steps li {
+	margin: 0;
+	padding: 6px 8px 6px 34px;
+	position: relative;
+	counter-increment: step;
+	border-top: 1px solid var(--line);
+}
+.prose .ir-steps li::before {
+	content: counter(step);
+	position: absolute;
+	left: 8px;
+	font-weight: 800;
+	color: var(--cobalt);
+}
+.prose .ir-steps li[data-skipped] {
+	background: var(--sun);
+	border-top-color: var(--ink);
+}
+.prose .ir-steps li[data-skipped]::before {
+	color: var(--ink);
+}
+.ir-steps .tag {
+	margin-left: 4px;
+	padding: 0 6px;
+	border: 2px solid var(--ink);
+	font-size: 12px;
+}
+.prose .ir-step-rule {
+	margin: 8px 0 0;
+	font-weight: 600;
+}
 .prose .ir-rule {
 	margin: 14px 0 0;
 	padding: 12px 14px;
