@@ -1,0 +1,44 @@
+// PGN → engine verdicts → turning points. The engine is passed in, so tests can use known evals.
+import { parseGame, type Color, type Ply } from './game';
+import { findSwings, OPENING_MOVES, type Eval, type Swing } from './swings';
+
+/** Games shorter than this many moves are not reviewed. */
+export const MIN_MOVES = 10;
+
+export type Evaluate = (fen: string, signal?: AbortSignal) => Promise<Eval>;
+
+export interface Progress {
+	/** positions analysed so far, and how many in all */
+	done: number;
+	total: number;
+	/** the move being analysed, for "Analyzing move N of M" */
+	moveNumber: number;
+	lastMove: number;
+}
+
+export type AnalyzeResult =
+	| { kind: 'error'; message: string }
+	| { kind: 'short'; message: string }
+	| { kind: 'done'; plies: Ply[]; swings: Swing[]; closest: boolean };
+
+/** Throws an AbortError if `signal` is aborted, including while a position is being analysed. */
+export async function analyzeGame(pgn: string, user: Color, evaluate: Evaluate, onProgress?: (p: Progress) => void, signal?: AbortSignal): Promise<AnalyzeResult> {
+	const parsed = parseGame(pgn);
+	if ('error' in parsed) return { kind: 'error', message: parsed.error };
+	const { plies } = parsed;
+	const lastMove = plies[plies.length - 1].moveNumber;
+	if (lastMove < MIN_MOVES) return { kind: 'short', message: `This game is under ${MIN_MOVES} moves, so there's nothing past the opening to review.` };
+
+	// Only positions after the opening are needed: before and after each of the user's later moves.
+	const first = plies.findIndex((p) => p.moveNumber > OPENING_MOVES);
+	const fens = [...plies.slice(first).map((p) => p.before), plies[plies.length - 1].after];
+	const evals: (Eval | undefined)[] = [];
+	for (const [i, fen] of fens.entries()) {
+		signal?.throwIfAborted();
+		onProgress?.({ done: i, total: fens.length, moveNumber: plies[first + i]?.moveNumber ?? lastMove, lastMove });
+		evals[first + i] = await evaluate(fen, signal);
+	}
+	signal?.throwIfAborted();
+	onProgress?.({ done: fens.length, total: fens.length, moveNumber: lastMove, lastMove });
+	return { kind: 'done', plies, ...findSwings(plies, evals, user) };
+}

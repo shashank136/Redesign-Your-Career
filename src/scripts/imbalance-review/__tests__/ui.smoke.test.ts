@@ -1,0 +1,179 @@
+// @vitest-environment jsdom
+// Smoke test of the Imbalance Review wiring on the built article (run `npm run build` first).
+// jsdom has no Web Worker, so the engine is a stand-in that answers from a table of evals.
+import { existsSync, readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { evalsFor, MOCKUP_GAME } from '../../../lib/review/__tests__/fixtures';
+import { parseGame } from '../../../lib/review/game';
+import type { Eval } from '../../../lib/review/swings';
+
+const built = 'dist/client/blog/the-amateurs-mind/index.html';
+
+const engine = vi.hoisted(() => ({ started: 0, quit: 0, table: new Map<string, unknown>(), hold: null as null | Promise<void> }));
+vi.mock('../engine', () => ({
+	workerPort: () => ({}),
+	startEngine: async () => {
+		engine.started++;
+		return {
+			evaluate: async (fen: string, signal?: AbortSignal) => {
+				if (engine.hold) await engine.hold;
+				signal?.throwIfAborted();
+				return engine.table.get(fen);
+			},
+			quit: () => engine.quit++,
+		};
+	},
+}));
+
+function fillTable() {
+	const g = parseGame(MOCKUP_GAME);
+	if ('error' in g) throw new Error(g.error);
+	const evals: Eval[] = evalsFor(g.plies, { 33: 188, 34: 188, 35: 45, 36: 120, 40: 120, 41: -60 }, { 34: ['f3e5', 'd7b5', 'e2b5'], 35: ['e7d7'], 40: ['g2g3', 'a6a5'] });
+	[...g.plies.map((p) => p.before), g.plies.at(-1)!.after].forEach((fen, i) => engine.table.set(fen, evals[i]));
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+async function until(check: () => boolean) {
+	for (let i = 0; i < 200 && !check(); i++) await tick();
+}
+
+describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
+	beforeAll(async () => {
+		const html = readFileSync(built, 'utf8');
+		document.body.innerHTML = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)?.[1]?.replace(/<script[\s\S]*?<\/script>/g, '') ?? '';
+		fillTable();
+		(await import('../app')).initImbalanceReview();
+	});
+
+	const q = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(`.ir ${s}`)!;
+	const submit = async (pgn: string) => {
+		q<HTMLTextAreaElement>('#ir-pgn').value = pgn;
+		q<HTMLFormElement>('.ir-input').requestSubmit();
+		await until(() => !q<HTMLButtonElement>('.ir-go').disabled);
+	};
+
+	it('sits after "Where I\'m still stuck" and before Credits, and loads no engine on page load', () => {
+		const heads = [...document.querySelectorAll('.prose h2')].map((h) => h.textContent);
+		const i = heads.indexOf('Find the three moments your game turned.');
+		expect(heads.slice(i - 1, i + 2)).toEqual(['Where I’m still stuck', 'Find the three moments your game turned.', 'Credits']);
+		expect(engine.started).toBe(0);
+		expect(q('.ir-results').hidden).toBe(true);
+	});
+
+	it('toggles White/Black with aria-pressed', () => {
+		q('[data-side="b"]').click();
+		expect(q('[data-side="b"]').getAttribute('aria-pressed')).toBe('true');
+		expect(q('[data-side="w"]').getAttribute('aria-pressed')).toBe('false');
+		q('[data-side="w"]').click();
+	});
+
+	it('names the bad move in a broken PGN, without starting the engine', async () => {
+		await submit('1. e4 e5 2. Ke3');
+		expect(q('.ir-error').hidden).toBe(false);
+		expect(q('.ir-error').textContent).toBe('Move 2 (White): "Ke3" isn\'t legal there.');
+		expect(engine.started).toBe(0);
+	});
+
+	it('finds the turning points and opens card 01 with board, chips, the four steps and the rule', async () => {
+		await submit(MOCKUP_GAME);
+		expect(engine.started).toBe(1);
+		expect(engine.quit).toBe(1);
+		expect(q('.ir-error').hidden).toBe(true);
+		expect(q('.ir-results').hidden).toBe(false);
+		expect(q('[data-role="count"]').textContent).toBe('2 turning points');
+		const cards = document.querySelectorAll<HTMLElement>('.ir-card');
+		expect(cards).toHaveLength(2);
+		const first = cards[0];
+		expect(first.querySelector('.ir-row')!.getAttribute('aria-expanded')).toBe('true');
+		expect(first.querySelector('[data-role="line"]')!.textContent).toBe('18.Bxd7 · +1.9 → +0.5 · positional');
+		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toContain('You · e5 outpost');
+		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toContain('Black · bad light bishop');
+		expect(first.querySelector('[data-role="better"]')!.textContent).toBe("18.Ne5 was better. The engine's line: 18.Ne5 Bxb5 19.Qxb5.");
+		expect(first.querySelector('[data-role="rule"]')!.textContent).toBe("Never trade off your opponent's bad bishop. Let them keep it.");
+		// the board is in card 01: played squares grey, engine's move in sun
+		const marks = [...first.querySelectorAll('.ir-figure .marks rect')].map((r) => `${r.getAttribute('class')}:${r.getAttribute('x')},${r.getAttribute('y')}`);
+		expect(marks).toEqual(['mark mark--played:45,135', 'mark mark--played:135,45', 'mark:225,225', 'mark:180,135']);
+		expect(cards[1].querySelector<HTMLElement>('.ir-panel')!.hidden).toBe(true);
+		expect(q('[data-role="ai-status"]').textContent).toBe('Rule-based review');
+	});
+
+	it('opening card 02 collapses card 01 and moves the board', () => {
+		const cards = document.querySelectorAll<HTMLElement>('.ir-card');
+		cards[1].querySelector<HTMLButtonElement>('.ir-row')!.click();
+		expect(cards[0].querySelector('.ir-row')!.getAttribute('aria-expanded')).toBe('false');
+		expect(cards[0].querySelector<HTMLElement>('.ir-panel')!.hidden).toBe(true);
+		expect(cards[1].querySelector('.ir-row')!.getAttribute('aria-expanded')).toBe('true');
+		expect(cards[1].querySelector('.ir-figure')).not.toBeNull();
+		expect(q('[data-role="board-desc"]').textContent).toContain('White: King g1');
+	});
+
+	it('copies the facts-only prompt', async () => {
+		let copied = '';
+		Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => void (copied = t) }, configurable: true });
+		q('[data-act="copy"]').click();
+		await until(() => copied !== '');
+		expect(copied).toContain('"played": "Bxd7"');
+		expect(q('[data-role="ai-status"]').textContent).toBe('Prompt copied. Paste it into any AI chat.');
+	});
+
+	it('AI polish: talks only to /api/review, swaps in checked reviews, and falls back on quota', async () => {
+		const urls: string[] = [];
+		const ai = { headline: 'AI headline', imbalances: 'AI imbalances', plan: 'AI plan', miss: 'AI miss', better: '18.Ne5 was better.', rule: 'AI rule' };
+		let answer: unknown = { reviews: [{ id: 1, ...ai }] };
+		vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+			urls.push(`${init?.method ?? 'GET'} ${url}`);
+			if (!init) return Response.json({ enabled: true, siteKey: 'site-key' });
+			expect(Object.keys(JSON.parse(String(init.body)))).toEqual(['side', 'token', 'positions']);
+			return Response.json(answer);
+		});
+		window.turnstile = { render: (_el, opts) => ((opts.callback as (t: string) => void)('tok'), 'w1'), remove: () => {} };
+		await submit(MOCKUP_GAME);
+		await until(() => q('[data-role="ai-status"]').textContent!.startsWith('Polished'));
+		expect(urls).toEqual(['GET /api/review', 'POST /api/review']);
+		expect(q('.ir-card [data-role="headline"]').textContent).toBe('AI headline');
+		expect(q('.ir-card:nth-child(2) [data-role="headline"]').textContent).not.toBe('AI headline'); // card 02 keeps its rule-based text
+
+		answer = { fallback: 'quota' };
+		await submit(MOCKUP_GAME);
+		await until(() => q('[data-role="ai-status"]').textContent!.startsWith('Free AI'));
+		expect(q('[data-role="ai-status"]').textContent).toBe('Free AI is out for today · showing rule-based review');
+		expect(q('.ir-card [data-role="headline"]').textContent).toBe("You traded off Black's bad bishop");
+		expect(q('[data-act="copy"]').hidden).toBe(false);
+		vi.unstubAllGlobals();
+		delete window.turnstile;
+	});
+
+	it('shows the board from your side: White at the bottom for White, flipped for Black', async () => {
+		const board = () => ({
+			wK: q('.ir-figure .pieces use[data-square="g1"]').getAttribute('x') + ',' + q('.ir-figure .pieces use[data-square="g1"]').getAttribute('y'),
+			files: [...document.querySelectorAll('.ir-figure .coords text')].slice(0, 8).map((t) => t.textContent).join(''),
+			ranks: [...document.querySelectorAll('.ir-figure .coords text')].slice(8).map((t) => t.textContent).join(''),
+			marks: [...document.querySelectorAll('.ir-figure .marks rect')].map((r) => `${r.getAttribute('x')},${r.getAttribute('y')}`),
+			label: q('.ir-figure .chess-board').getAttribute('aria-label'),
+		});
+		await submit(MOCKUP_GAME);
+		expect(board()).toMatchObject({ wK: '270,315', files: 'abcdefgh', ranks: '87654321', label: 'Position before 18.Bxd7' });
+
+		q('[data-side="b"]').click();
+		await submit(MOCKUP_GAME);
+		expect(q('.ir-card [data-role="line"]').textContent).toMatch(/^18\.\.\.Nxd7 /);
+		// 18...Nxd7 played (f6-d7, grey), 18...Qxd7 best (e7-d7, sun), seen from Black's side
+		expect(board()).toEqual({ wK: '45,0', files: 'hgfedcba', ranks: '12345678', marks: ['90,225', '180,270', '135,270', '180,270'], label: 'Position before 18...Nxd7, Black at the bottom' });
+		q('[data-side="w"]').click();
+	});
+
+	it('Cancel stops the analysis and says so', async () => {
+		let release = () => {};
+		engine.hold = new Promise<void>((r) => (release = r));
+		q<HTMLTextAreaElement>('#ir-pgn').value = MOCKUP_GAME;
+		q<HTMLFormElement>('.ir-input').requestSubmit();
+		await until(() => !q('.ir-progress').hidden);
+		expect(q('[data-role="progress-text"]').textContent).toMatch(/Loading the engine|Analyzing move/);
+		q('[data-act="cancel"]').click();
+		engine.hold = null;
+		release();
+		await until(() => !q<HTMLButtonElement>('.ir-go').disabled);
+		expect(q('.ir-error').textContent).toBe('Analysis cancelled.');
+		expect(q('.ir-progress').hidden).toBe(true);
+	});
+});

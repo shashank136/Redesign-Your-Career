@@ -1,0 +1,261 @@
+/* Imbalance Review tool (components/chess/ImbalanceReview.astro). Site tokens only: ink on paper, sun as the one accent. */
+.prose .ir {
+	margin: 2.4em 0;
+	padding-top: 0.6em;
+	border-top: 3px solid var(--ink);
+}
+/* flex and grid boxes below would otherwise override the hidden attribute */
+.ir [hidden] {
+	display: none;
+}
+.prose section.ir h2 {
+	margin-top: 0.2em;
+	padding-top: 0;
+	border-top: 0;
+}
+.prose .ir-deck {
+	font-family: var(--font-serif);
+	font-size: 22px;
+	line-height: 1.35;
+}
+.prose .ir-free {
+	font-size: 15px;
+	color: var(--grey);
+}
+
+/* Input row */
+.ir-input {
+	display: grid;
+	gap: 10px;
+	margin-bottom: 1.4em;
+}
+.ir-input textarea {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 12px;
+	border: 3px solid var(--ink);
+	border-radius: 0;
+	font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+	color: var(--ink);
+	background: var(--paper);
+	resize: vertical;
+}
+.ir-controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: center;
+	justify-content: space-between;
+}
+.ir-side {
+	display: inline-flex;
+	border: 3px solid var(--ink);
+}
+.ir button {
+	min-height: 44px;
+	min-width: 44px;
+	border-radius: 0;
+	font: 700 16px var(--font-body);
+	color: var(--ink);
+	cursor: pointer;
+}
+.ir-side button {
+	padding: 0 18px;
+	border: 0;
+	background: var(--paper);
+}
+.ir-side button + button {
+	border-left: 3px solid var(--ink);
+}
+.ir-side button[aria-pressed='true'] {
+	background: var(--ink);
+	color: var(--paper);
+}
+.ir .ir-go {
+	padding: 0 22px;
+	border: 3px solid var(--ink);
+	background: var(--sun);
+}
+.ir .ir-go:disabled {
+	opacity: 0.5;
+	cursor: progress;
+}
+
+/* Progress, errors */
+.ir-progress {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: center;
+	margin-bottom: 1.4em;
+}
+.prose .ir-progress p {
+	margin: 0;
+	flex-basis: 100%;
+}
+.ir-progress progress {
+	flex: 1;
+	height: 14px;
+	accent-color: var(--ink);
+}
+.ir-progress button,
+.ir-foot button {
+	padding: 0 16px;
+	border: 2px solid var(--ink);
+	background: var(--paper);
+}
+.prose .ir-error {
+	padding: 12px 14px;
+	border-left: 6px solid var(--ink);
+	background: var(--line);
+}
+
+/* Results */
+.ir-bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	align-items: baseline;
+	padding-bottom: 8px;
+	border-bottom: 3px solid var(--ink);
+}
+.prose .ir-bar h3,
+.prose .ir-bar p {
+	margin: 0;
+}
+.prose .ir-bar p {
+	font-size: 15px;
+	color: var(--grey);
+}
+.prose .ir-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.prose .ir-card {
+	margin: 0;
+	border-bottom: 1px solid var(--ink);
+}
+.ir .ir-row {
+	display: flex;
+	gap: 16px;
+	align-items: baseline;
+	width: 100%;
+	padding: 14px 0;
+	border: 0;
+	background: none;
+	text-align: left;
+}
+.ir-num {
+	font: 800 28px/1 var(--font-display);
+	color: var(--cobalt);
+}
+.is-open .ir-num {
+	font-size: 64px;
+	letter-spacing: -3px;
+}
+.ir-sum {
+	display: grid;
+	gap: 2px;
+}
+.ir-line {
+	font-size: 14px;
+	font-weight: 600;
+	letter-spacing: 1px;
+	text-transform: uppercase;
+	color: var(--grey);
+}
+.ir-head {
+	font: 800 20px/1.2 var(--font-display);
+}
+.is-open .ir-head {
+	font-size: 26px;
+}
+.ir-panel {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 20px;
+	padding-bottom: 20px;
+}
+.prose .ir-figure {
+	margin: 0;
+	width: 100%;
+}
+.ir-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+}
+.ir-key {
+	display: inline-block;
+	width: 14px;
+	height: 14px;
+	border: 2px solid var(--ink);
+	margin-left: 6px;
+}
+.ir-key--played,
+.chess-board .mark--played {
+	background: var(--grey);
+	fill: var(--grey);
+	opacity: 0.55;
+}
+.ir-key--best {
+	background: var(--sun);
+}
+.prose .ir-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0 0 12px;
+	padding: 0;
+	list-style: none;
+}
+.prose .ir-chip {
+	margin: 0;
+	padding: 2px 10px;
+	border: 2px solid var(--ink);
+	font-size: 14px;
+	font-weight: 600;
+}
+.prose .ir-chip[data-favours='user'] {
+	background: var(--sun);
+}
+.ir-detail dl {
+	margin: 0;
+	font-size: 16px;
+	line-height: 1.5;
+}
+.ir-detail dt {
+	margin-top: 10px;
+	font-size: var(--label);
+	font-weight: 600;
+	letter-spacing: 2px;
+	text-transform: uppercase;
+}
+.ir-detail dd {
+	margin: 0;
+}
+.prose .ir-rule {
+	margin: 14px 0 0;
+	padding: 12px 14px;
+	background: var(--ink);
+	color: var(--paper);
+	font-weight: 600;
+}
+.prose .ir-rule .kicker {
+	color: var(--sun);
+}
+.ir-foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: center;
+	justify-content: space-between;
+	padding-top: 14px;
+}
+.prose .ir-foot p {
+	margin: 0;
+	font-size: 15px;
+	color: var(--grey);
+}

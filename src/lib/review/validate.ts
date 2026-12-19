@@ -1,0 +1,87 @@
+// Checks for /api/review: the request may hold only chess facts, and the AI's answer must match the schema and
+// mention no move that isn't the move played, the best move or part of the engine line for that position.
+import { Chess } from 'chess.js';
+import { MAX_LINE, playLine, type PositionFacts, type PositionInput } from './facts';
+import type { Color } from './game';
+import { MATE_CP } from './swings';
+import { REVIEW_KEYS, type Review } from './templates';
+
+export const MAX_BODY = 8 * 1024;
+const MAX_POSITIONS = 3;
+
+export interface ReviewRequest {
+	side: Color;
+	token: string;
+	positions: PositionInput[];
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const onlyKeys = (o: Record<string, unknown>, keys: readonly string[]) => Object.keys(o).every((k) => keys.includes(k)) && keys.every((k) => k in o);
+const shortString = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
+const isEval = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= MATE_CP;
+
+function position(v: unknown, side: Color): PositionInput | null {
+	if (!isObj(v) || !onlyKeys(v, ['id', 'fen', 'played', 'line', 'evalBefore', 'evalAfter'])) return null;
+	const { id, fen, played, line, evalBefore, evalAfter } = v;
+	if (!Number.isInteger(id) || (id as number) < 1 || (id as number) > MAX_POSITIONS) return null;
+	if (!shortString(fen, 100) || !shortString(played, 10) || !isEval(evalBefore) || !isEval(evalAfter)) return null;
+	if (!Array.isArray(line) || line.length < 1 || line.length > MAX_LINE || !line.every((m) => shortString(m, 10))) return null;
+	try {
+		if (new Chess(fen).turn() !== side) return null; // the user is the side to move in every position
+	} catch {
+		return null;
+	}
+	if (!playLine(fen, [played]) || !playLine(fen, line)) return null;
+	return { id: id as number, fen, played, line: line as string[], evalBefore, evalAfter };
+}
+
+/** The parsed request, or null for anything that isn't exactly the expected chess facts. */
+export function parseReviewRequest(body: unknown): ReviewRequest | null {
+	if (!isObj(body) || !onlyKeys(body, ['side', 'token', 'positions'])) return null;
+	const { side, token, positions } = body;
+	if ((side !== 'w' && side !== 'b') || !shortString(token, 2048)) return null;
+	if (!Array.isArray(positions) || positions.length < 1 || positions.length > MAX_POSITIONS) return null;
+	const out = positions.map((p) => position(p, side));
+	if (out.some((p) => !p)) return null;
+	const ids = new Set(out.map((p) => p!.id));
+	if (ids.size !== out.length) return null;
+	return { side, token, positions: out as PositionInput[] };
+}
+
+// Text that is unmistakably a move: castling, piece moves, pawn captures, promotions, and numbered pawn moves ("18.e4").
+// A bare square like "e5" is read as a square, not a move.
+const MOVE = /\bO-O(?:-O)?|\b[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|\b[a-h]x[a-h][1-8](?:=[QRBN])?|\b[a-h][18]=[QRBN]|\b\d+\.(?:\.\.)?\s?[a-h][1-8](?:=[QRBN])?/g;
+const strip = (san: string) => san.replace(/^\d+\.(?:\.\.)?\s?/, '').replace(/[+#!?]+$/, '');
+
+/** The moves a text mentions, without check marks or move numbers. */
+export const movesIn = (text: string) => (text.match(MOVE) ?? []).map(strip);
+
+const LIMIT: Record<(typeof REVIEW_KEYS)[number], number> = { headline: 80, imbalances: 400, plan: 300, miss: 400, better: 300, rule: 240 };
+
+/** The AI's reviews by id, or a short reason (for the server log) when the answer breaks the schema or names a move it may not. */
+export function parseAiReviews(content: string, facts: PositionFacts[]): Map<number, Review> | string {
+	let json: unknown;
+	try {
+		json = JSON.parse(content.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));
+	} catch {
+		return 'not_json';
+	}
+	if (!isObj(json) || !onlyKeys(json, ['positions']) || !Array.isArray(json.positions) || json.positions.length !== facts.length) return 'schema';
+	const out = new Map<number, Review>();
+	for (const item of json.positions) {
+		if (!isObj(item) || !onlyKeys(item, ['id', ...REVIEW_KEYS])) return 'schema_keys';
+		const f = facts.find((p) => p.id === item.id);
+		if (!f || out.has(f.id)) return 'bad_id';
+		const allowed = new Set([f.played, f.best, ...f.line].map(strip));
+		const review = {} as Review;
+		for (const key of REVIEW_KEYS) {
+			const text = item[key];
+			if (!shortString(text, LIMIT[key])) return `length:${key}:${typeof text === 'string' ? text.length : typeof text}`;
+			const bad = movesIn(text).find((m) => !allowed.has(m));
+			if (bad) return `move:${key}:${bad}`;
+			review[key] = text;
+		}
+		out.set(f.id, review);
+	}
+	return out;
+}

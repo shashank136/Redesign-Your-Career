@@ -1,0 +1,7 @@
+# Copy to .dev.vars (gitignored) for local development. Never commit real values.
+DEV_USER_EMAIL=
+# Imbalance Review AI polish: secrets, read only by the Worker from its env
+OPENROUTER_API_KEY=
+TURNSTILE_SECRET_KEY=
+# Optional local override of the public site key in wrangler.jsonc (Cloudflare's test key 1x00000000000000000000AA always passes)
+TURNSTILE_SITE_KEY=
