@@ -89,7 +89,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(cards).toHaveLength(2);
 		const first = cards[0];
 		expect(first.querySelector('.ir-row')!.getAttribute('aria-expanded')).toBe('true');
-		expect(first.querySelector('[data-role="line"]')!.textContent).toBe('18.Bxd7 · +1.9 → +0.5 · positional');
+		expect(first.querySelector('[data-role="line"]')!.textContent).toBe('18.Bxd7 · for you: +1.9 → +0.5 · positional');
 		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toContain('You · e5 outpost');
 		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toContain('Black · bad light bishop');
 		expect(first.querySelector('[data-role="better"]')!.textContent).toBe("18.Ne5 was better. The engine's line: 18.Ne5 Bxb5 19.Qxb5.");
@@ -173,7 +173,11 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(pattern.hidden).toBe(false);
 		expect(pattern.textContent).toBe('Pattern: your d5 pawn and b4 bishop were left loose in 3 of 3 turning points.');
 		expect(pattern.nextElementSibling).toBe(q('.ir-list'));
-		expect([...document.querySelectorAll('.ir-card [data-role="line"]')].map((l) => l.textContent?.split(' · ')[0])).toEqual(['16...Qf6', '18...c5', '19...cxd4']);
+		expect([...document.querySelectorAll('.ir-card [data-role="line"]')].map((l) => l.textContent)).toEqual([
+			'16...Qf6 · for you: +0.1 → −4.7 · tactical',
+			'18...c5 · for you: +0.2 → −1.7 · tactical',
+			'19...cxd4 · for you: −1.7 → −5.5 · tactical',
+		]);
 		q('[data-side="w"]').click();
 		await submit(MOCKUP_GAME);
 		expect(pattern.hidden).toBe(true);

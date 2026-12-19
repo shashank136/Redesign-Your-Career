@@ -3,7 +3,7 @@ import { buildFacts, swingInput } from '../facts';
 import { parseGame } from '../game';
 import { buildPrompt, copyPromptText, SYSTEM_PROMPT } from '../prompt';
 import { findSwings, MATE_CP } from '../swings';
-import { chipLabel, formatEval, formatLine, keyImbalances, patternLine, refutation, RULE, ruleReview } from '../templates';
+import { chipLabel, evalChange, formatEval, formatLine, keyImbalances, patternLine, refutation, RULE, ruleReview } from '../templates';
 import { evalsFor, MOCKUP_FEN, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS } from './fixtures';
 
 // The mockup card: 18.Bxd7 played, 18.Ne5 as the engine's move (a stand-in line; see fixtures.ts).
@@ -42,7 +42,7 @@ describe('ruleReview', () => {
 			headline: "You traded off Black's bad bishop",
 			imbalances: "You are up a pawn. Black's light-squared bishop is bad: its own pawns on b7, h7, e6, d5 hem it in. You have an outpost on e5: no Black pawn can ever drive a piece away from it.",
 			plan: 'Plant a knight on e5.',
-			miss: "18.Bxd7 traded your good bishop for Black's bad bishop. The evaluation went from +1.9 to +0.5.",
+			miss: "18.Bxd7 traded your good bishop for Black's bad bishop. Your evaluation went from +1.9 to +0.5.",
 			better: "18.Ne5 was better. The engine's line: 18.Ne5 Bxb5 19.Qxb5.",
 			rule: "Never trade off your opponent's bad bishop. Let them keep it.",
 		});
@@ -53,7 +53,7 @@ describe('ruleReview', () => {
 		const r = ruleReview(f, 'b');
 		expect(r.better).toBe('18...Nxd7 was better.'); // a line over 3 moves isn't shown
 		expect(r.imbalances).toMatch(/^White is /);
-		expect(r.miss).toMatch(/^18\.\.\.Qxd7 .* The evaluation went from −1\.0 to −2\.0\.$/);
+		expect(r.miss).toMatch(/^18\.\.\.Qxd7 .* Your evaluation went from −1\.0 to −2\.0\.$/);
 	});
 
 	it('a quiet move with no effect gets the positional rule', () => {
@@ -61,7 +61,7 @@ describe('ruleReview', () => {
 		const r = ruleReview(f, 'w');
 		expect(f.effects).toEqual([]);
 		expect(r.headline).toBe("The move didn't fit the position");
-		expect(r.miss).toBe("18.Kh1 didn't make use of the imbalances. The evaluation went from +1.9 to +1.0.");
+		expect(r.miss).toBe("18.Kh1 didn't make use of the imbalances. Your evaluation went from +1.9 to +1.0.");
 		expect(r.rule).toBe(RULE.positional);
 		expect(r.plan).toBe('Plant a knight on e5.');
 	});
@@ -97,9 +97,9 @@ describe('tactical swings: the opponent\'s refutation, not an imbalance plan', (
 	};
 	it('names the refutation and what it takes and hits', () => {
 		const [qf6, c5, cxd4] = reviews().map((f) => ruleReview(f, 'b'));
-		expect(qf6.miss).toBe('After 16...Qf6, White can play 17.Nxd5, taking your d5 pawn and hitting your queen and your bishop. The evaluation went from +0.1 to −4.7.');
-		expect(c5.miss).toBe('After 18...c5, White can play 19.Nxd5, taking your d5 pawn. The evaluation went from +0.2 to −1.7.');
-		expect(cxd4.miss).toBe('After 19...cxd4, White can play 20.Nxb4, taking your bishop. The evaluation went from −1.7 to −5.5.');
+		expect(qf6.miss).toBe('After 16...Qf6, White can play 17.Nxd5, taking your d5 pawn and hitting your queen and your bishop. Your evaluation went from +0.1 to −4.7.');
+		expect(c5.miss).toBe('After 18...c5, White can play 19.Nxd5, taking your d5 pawn. Your evaluation went from +0.2 to −1.7.');
+		expect(cxd4.miss).toBe('After 19...cxd4, White can play 20.Nxb4, taking your bishop. Your evaluation went from −1.7 to −5.5.');
 	});
 	it('headline and rule come from the tactic; the plan points at the loose squares, not at an imbalance', () => {
 		const [qf6, c5, cxd4] = reviews().map((f) => ruleReview(f, 'b'));
@@ -118,6 +118,14 @@ describe('tactical swings: the opponent\'s refutation, not an imbalance plan', (
 		expect(refutation(check, 'b')).toBe('After 30...b6, White can play 31.Ra8+, with check.');
 		expect(refutation({ ...f, reply: [] }, 'b')).toBeNull();
 		expect(ruleReview({ ...f, reply: [] }, 'b').miss).toMatch(/^30\.\.\.b6 /);
+	});
+});
+
+describe('evalChange', () => {
+	it('labels the evaluation as the reader\'s, for White and for Black alike', () => {
+		expect(evalChange({ evalBefore: 6, evalAfter: -474 })).toBe('for you: +0.1 → −4.7');
+		expect(evalChange({ evalBefore: 188, evalAfter: 45 })).toBe('for you: +1.9 → +0.5');
+		expect(evalChange({ evalBefore: -165, evalAfter: -MATE_CP })).toBe('for you: −1.7 → a forced mate against you');
 	});
 });
 
@@ -151,7 +159,7 @@ describe('prompt', () => {
 		expect(json).toEqual({
 			you_play: 'White',
 			positions: [
-				expect.objectContaining({ id: 1, move_number: 18, played: 'Bxd7', best: 'Ne5', line: ['Ne5', 'Bxb5', 'Qxb5'], eval_before_pawns: 1.9, eval_after_pawns: 0.5, kind: 'positional', move_effects: ['traded_good_piece_for_bad_bishop'] }),
+				expect.objectContaining({ id: 1, move_number: 18, played: 'Bxd7', best: 'Ne5', line: ['Ne5', 'Bxb5', 'Qxb5'], eval_before_for_you_pawns: 1.9, eval_after_for_you_pawns: 0.5, kind: 'positional', move_effects: ['traded_good_piece_for_bad_bishop'] }),
 			],
 		});
 		expect(json.positions[0].imbalances).toContainEqual({ type: 'outpost', owner: 'you', favours: 'you', squares: ['e5'] });

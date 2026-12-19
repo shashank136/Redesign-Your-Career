@@ -2,7 +2,7 @@
 import type { AnalyzeResult } from '../../lib/review/analyze';
 import { buildFacts, playLine, swingInput, type GameFacts, type PositionFacts } from '../../lib/review/facts';
 import type { Color } from '../../lib/review/game';
-import { chipLabel, formatEval, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
+import { chipLabel, evalChange, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
 
 export interface BoardView {
 	fen: string;
@@ -40,7 +40,7 @@ export function renderResults(root: HTMLElement, list: HTMLElement, result: Extr
 		panel.id = `ir-panel-${f.id}`;
 		row.setAttribute('aria-controls', panel.id);
 		card.querySelector('[data-role="num"]')!.textContent = n;
-		card.querySelector('[data-role="line"]')!.textContent = `${f.movePrefix}${f.played} · ${formatEval(f.evalBefore)} → ${formatEval(f.evalAfter)} · ${f.tag}`;
+		card.querySelector('[data-role="line"]')!.textContent = `${f.movePrefix}${f.played} · ${evalChange(f)} · ${f.tag}`;
 		card.querySelector('[data-role="chips"]')!.replaceChildren(
 			...keyImbalances(f).map((i) => {
 				const li = document.createElement('li');

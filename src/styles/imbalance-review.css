@@ -161,9 +161,7 @@
 .ir-line {
 	font-size: 14px;
 	font-weight: 600;
-	letter-spacing: 1px;
-	text-transform: uppercase;
-	color: var(--grey);
+	color: var(--grey); /* no uppercase: chess notation is case-sensitive (Qf6, not QF6) */
 }
 .ir-head {
 	font: 800 20px/1.2 var(--font-display);

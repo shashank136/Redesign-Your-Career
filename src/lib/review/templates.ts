@@ -29,6 +29,9 @@ export function formatEval(cp: number): string {
 	return pawns > 0 ? `+${pawns.toFixed(1)}` : pawns < 0 ? `−${Math.abs(pawns).toFixed(1)}` : '0.0';
 }
 
+/** "for you: +0.1 → −4.7": the evaluation before and after the move, always from the reader's side. */
+export const evalChange = (f: { evalBefore: number; evalAfter: number }) => `for you: ${formatEval(f.evalBefore)} → ${formatEval(f.evalAfter)}`;
+
 /** Numbers a SAN line played from `fen`: "18.Bd3 a6 19.Rc2", or "18...Nd7 19.Rc2". */
 export function formatLine(fen: string, line: string[]): string {
 	const game = new Chess(fen);
@@ -235,7 +238,7 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 	const imbalances = key.length
 		? key.map((i) => IMBALANCE_SENTENCE[i.type](i, words(i.owner, user), f.fen)).join(' ')
 		: 'The position is balanced: no imbalance stands out.';
-	const evals = `The evaluation went from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.`;
+	const evals = `Your evaluation went from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.`;
 	const line = f.line.length > 1 && f.line.length <= 3 ? ` The engine's line: ${formatLine(f.fen, f.line)}.` : '';
 	const better = `${f.movePrefix}${f.best} was better.${line}`;
 	const refuted = f.tag === 'tactical' ? refutation(f, user) : null;
