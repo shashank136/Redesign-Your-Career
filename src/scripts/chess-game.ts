@@ -65,7 +65,7 @@ export function drawBoard(svg: SVGSVGElement, fen: string, marks: string[], flip
  * at `start`. Keys work anywhere inside `keys` (the controls, or the whole figure when the board can take focus).
  * Listeners end when `signal` aborts, so a figure can be wired again for another game.
  */
-export function stepper(fig: HTMLElement, steps: Step[], start: number, opts: { flip?: boolean; keys?: HTMLElement; signal?: AbortSignal } = {}) {
+export function stepper(fig: HTMLElement, steps: Step[], start: number, opts: { flip?: boolean; keys?: HTMLElement; signal?: AbortSignal; name?: boolean } = {}) {
 	const svg = fig.querySelector<SVGSVGElement>('.chess-board')!;
 	const status = fig.querySelector<HTMLElement>('[data-role="status"]')!;
 	const desc = fig.querySelector<HTMLElement>('[data-role="desc"]')!;
@@ -89,6 +89,8 @@ export function stepper(fig: HTMLElement, steps: Step[], start: number, opts: { 
 		const step = steps[at];
 		drawBoard(svg, step.fen, step.marks, opts.flip, { markClass: step.markClass, arrows: step.arrows });
 		status.textContent = step.label;
+		// name: the board's accessible name follows the position (the review's one board), not a fixed caption
+		if (opts.name) svg.setAttribute('aria-label', `${step.label.replaceAll(' · ', ', ')}${opts.flip ? ', Black at the bottom' : ''}`);
 		desc.textContent = step.text ?? describeBoard(step.fen);
 		buttons.forEach((b) => (Number(b.dataset.step) === at ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
 		keepInView(buttons.find((b) => Number(b.dataset.step) === at));
@@ -133,12 +135,17 @@ function drawArrows(svg: SVGSVGElement, arrows: Arrow[], at: (n: number) => numb
 		svg.append(layer);
 	}
 	const centre = (sq: string) => [at(sq.charCodeAt(0) - 97) + S / 2, at(8 - Number(sq[1])) + S / 2];
+	const order = { played: 0, refute: 1, best: 2 }; // the engine's best on top
 	layer.replaceChildren(
-		...arrows.map((a) => {
-			const [x1, y1] = centre(a.from);
-			const [x2, y2] = centre(a.to);
-			const len = Math.hypot(x2 - x1, y2 - y1);
-			const [ux, uy] = [(x2 - x1) / len, (y2 - y1) / len];
+		...[...arrows].sort((a, b) => order[a.kind] - order[b.kind]).map((a, _, all) => {
+			const [cx1, cy1] = centre(a.from);
+			const [cx2, cy2] = centre(a.to);
+			const len = Math.hypot(cx2 - cx1, cy2 - cy1);
+			const [ux, uy] = [(cx2 - cx1) / len, (cy2 - cy1) / len];
+			// arrows from one square (18...c5 and 18...c6 from c7) would cover each other: move them apart sideways
+			const twins = all.filter((o) => o.from === a.from);
+			const off = twins.length > 1 ? (twins.indexOf(a) - (twins.length - 1) / 2) * 9 : 0;
+			const [x1, y1, x2, y2] = [cx1 - uy * off, cy1 + ux * off, cx2 - uy * off, cy2 + ux * off];
 			const head = 14;
 			const [bx, by] = [x2 - ux * head, y2 - uy * head]; // where the head starts
 			const g = document.createElementNS(SVG, 'g');

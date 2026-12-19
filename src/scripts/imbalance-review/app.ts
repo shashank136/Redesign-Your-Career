@@ -112,7 +112,6 @@ export function initImbalanceReview() {
 	function openCard(card: HTMLElement, r: BoardView, show: (index: number) => void) {
 		card.querySelector('[data-role="board"]')!.append(figure);
 		figure.hidden = false;
-		svg.setAttribute('aria-label', r.label);
 		svg.setAttribute('tabindex', '0'); // ←/→ work when the board has focus
 		const toggle = act('line');
 		toggle.hidden = !r.line;
@@ -126,7 +125,7 @@ export function initImbalanceReview() {
 			const signal = wired.signal;
 			const set = line && r.line ? r.line : { steps: r.steps, moves: r.moves };
 			fillMoveList(figure.querySelector<HTMLElement>('.chess-moves')!, set.moves);
-			stepper(figure, set.steps, line ? 0 : r.start, { flip: r.flip, keys: figure, signal });
+			stepper(figure, set.steps, line ? 0 : r.start, { flip: r.flip, keys: figure, signal, name: true });
 			toggle.setAttribute('aria-pressed', String(line));
 			toggle.textContent = line ? 'Back to the game' : 'Show what could happen';
 			toggle.addEventListener('click', () => mode(!line), { signal });

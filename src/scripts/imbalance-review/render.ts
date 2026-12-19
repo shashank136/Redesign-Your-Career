@@ -16,8 +16,6 @@ export interface BoardView {
 	/** this card's place among the turning points */
 	index: number;
 	count: number;
-	/** the board's accessible name */
-	label: string;
 	/** Black at the bottom, for a reader who played Black */
 	flip: boolean;
 }
@@ -100,20 +98,20 @@ export function renderResults(
 		);
 		fillReview(card, ruleReview(f, user));
 		const start = swing.ply.index;
-		// the position before the reader's move: arrows for it (grey), the engine's best (sun) and the opponent's refutation (red)
+		// before the reader's move: their move (grey) and the engine's best (sun); after it: the opponent's refutation (red)
 		const turning: Step = {
 			...steps[start],
-			arrows: [...arrow(swing.ply.uci, 'played'), ...arrow(playLine(f.fen, [f.best])?.uci[0], 'best'), ...(f.reply.length ? arrow(playLine(swing.ply.after, [f.reply[0]])?.uci[0], 'refute') : [])],
-			label: `${start ? steps[start].label : 'Start position'} · you played ${f.movePrefix}${f.played}`,
+			arrows: [...arrow(swing.ply.uci, 'played'), ...arrow(playLine(f.fen, [f.best])?.uci[0], 'best')],
+			label: `Before ${f.movePrefix}${f.played} · your move`,
 		};
+		const refuted: Step = { ...steps[start + 1], arrows: arrow(playLine(swing.ply.after, f.reply.slice(0, 1))?.uci[0], 'refute') };
 		views.push({
-			steps: steps.map((st, i) => (i === start ? turning : st)),
+			steps: steps.map((st, i) => (i === start ? turning : i === start + 1 ? refuted : st)),
 			start,
 			moves,
 			line: refutationLine(swing.ply.after, f.reply, `${f.movePrefix}${f.played}`),
 			index: views.length,
 			count: 0, // set below, once every card is in
-			label: `Position before ${f.movePrefix}${f.played}${user === 'b' ? ', Black at the bottom' : ''}`,
 			flip: user === 'b',
 		});
 		cards.push(card);

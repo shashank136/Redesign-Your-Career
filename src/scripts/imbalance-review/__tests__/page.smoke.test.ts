@@ -24,6 +24,8 @@ describe.skipIf(!existsSync(page))('the built page', () => {
 		expect(html).toContain('P. 06');
 		expect(html).toContain('href="/engine/COPYING.txt"');
 		expect(html).not.toContain('Open as a full page');
+		expect(html.match(/runs in your browser/gi)).toHaveLength(1); // the badge only, not the folio too
+		expect(html).not.toContain('Try it on your own game');
 	});
 	it('allows Turnstile on this page (and the article) only', () => {
 		for (const f of [page, article]) {

@@ -19,7 +19,7 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 ---
 
 <section class="ir" aria-labelledby="ir-title">
-	<p class="kicker">Try it on your own game</p>
+	{!page && <p class="kicker">Try it on your own game</p>}
 	<Title id="ir-title">Find the three moments your game turned.</Title>
 	<p class="ir-deck">Paste a game and pick your colour. Stockfish finds where your moves cost the most, and each turning point gets a review built on Silman's imbalances.</p>
 	<p class="ir-free"><span class="tag">Free</span> runs in your browser{!page && <> · <a class="text-link" href={GAME_REVIEW.href}>Open as a full page →</a></>}</p>
