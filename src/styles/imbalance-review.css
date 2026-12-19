@@ -348,10 +348,6 @@
 	border: 2px solid var(--ink);
 	font-size: 12px;
 }
-.prose .ir-step-rule {
-	margin: 8px 0 0;
-	font-weight: 600;
-}
 /* the target position: where the plan's engine line ends, small beside the text */
 .prose .ir-target {
 	width: min(100%, 220px);

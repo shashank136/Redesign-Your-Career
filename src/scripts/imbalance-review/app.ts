@@ -38,17 +38,19 @@ export function initImbalanceReview() {
 		}),
 	);
 
-	// A review link (#pgn=…&side=b) fills in the game: the fragment never leaves the browser. The engine still waits for the button.
+	// A review link (#pgn=…&side=b) fills in the game and starts the review: the fragment never leaves the browser.
+	// Without one, the engine still loads only when the reader presses the button.
 	const openShared = () => {
 		const shared = new URLSearchParams(location.hash.slice(1));
-		if (!shared.get('pgn')) return false;
+		if (!shared.get('pgn')) return;
 		pgn.value = shared.get('pgn')!.slice(0, pgn.maxLength);
 		sideButtons.find((b) => b.dataset.side === (shared.get('side') === 'b' ? 'b' : 'w'))!.click();
-		return true;
+		form.scrollIntoView({ block: 'start' });
+		go.focus({ preventScroll: true });
+		form.requestSubmit();
 	};
-	openShared();
-	// the same page's "Load this game" link only changes the fragment: fill the form and bring it into view
-	addEventListener('hashchange', () => openShared() && (form.scrollIntoView({ block: 'start' }), go.focus({ preventScroll: true })));
+	// on load, and when the same page's "Load this game" link changes only the fragment
+	addEventListener('hashchange', openShared);
 
 	$('[data-act="link"]').addEventListener('click', async () => {
 		if (!reviewed) return;
@@ -128,6 +130,8 @@ export function initImbalanceReview() {
 			progress.hidden = true;
 		}
 	});
+
+	openShared();
 
 	/**
 	 * Puts the one board into an opened card, on the position before the reader's move, ready to step through the game,

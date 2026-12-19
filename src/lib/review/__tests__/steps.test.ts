@@ -19,7 +19,7 @@ describe('the step a turning point skipped', () => {
 	it('your game: 16...Qf6 and 18...c5 skipped the blunder check (6), 19...cxd4 their threats (2)', () => {
 		const f = reader();
 		expect(f.map((p) => `${p.played} ${p.step}`)).toEqual(['Qf6 6', 'c5 6', 'cxd4 2']);
-		expect(stepSummary(f.map((p) => p.step))).toBe('This game: step 6 skipped 2×, step 2 skipped 1×');
+		expect(stepSummary(f.map((p) => p.step))).toBe('This game: blunder check skipped 2×, their checks, captures and threats skipped 1×');
 	});
 
 	it('step 2 comes before step 6 when a move both ignored a threat and loosened another piece', () => {
@@ -56,8 +56,8 @@ describe('the step a turning point skipped', () => {
 	});
 
 	it('the summary counts the most skipped first', () => {
-		expect(stepSummary([4, 2, 4])).toBe('This game: step 4 skipped 2×, step 2 skipped 1×');
-		expect(stepSummary([3])).toBe('This game: step 3 skipped 1×');
+		expect(stepSummary([4, 2, 4])).toBe('This game: imbalances skipped 2×, their checks, captures and threats skipped 1×');
+		expect(stepSummary([3])).toBe('This game: my checks, captures and threats skipped 1×');
 		expect(stepSummary([])).toBeNull();
 	});
 

@@ -3,7 +3,8 @@ import { buildFacts, swingInput } from '../facts';
 import { parseGame } from '../game';
 import { buildPrompt, copyPromptText, SYSTEM_PROMPT } from '../prompt';
 import { findSwings, MATE_CP } from '../swings';
-import { chipLabel, evalChange, formatEval, formatLine, keyImbalances, patternLine, refutation, RULE, ruleReview } from '../templates';
+import { step } from '../steps';
+import { chipLabel, evalChange, formatEval, formatLine, keyImbalances, patternLine, refutation, ruleReview } from '../templates';
 import { evalsFor, MOCKUP_FEN, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS } from './fixtures';
 
 // The mockup card: 18.Bxd7 played, 18.Ne5 as the engine's move (a stand-in line; see fixtures.ts).
@@ -44,7 +45,7 @@ describe('ruleReview', () => {
 			plan: 'Plant a knight on e5.',
 			miss: "18.Bxd7 traded your good bishop for Black's bad bishop. Your evaluation went from +1.9 to +0.5.",
 			better: "18.Ne5 was better: it puts a knight on the e5 outpost. The engine's line: 18.Ne5 Bxb5 19.Qxb5.",
-			rule: "Never trade off your opponent's bad bishop. Let them keep it.",
+			rule: step(f.step).rule, // one rule per card: the step it skipped
 		});
 	});
 
@@ -62,7 +63,7 @@ describe('ruleReview', () => {
 		expect(f.effects).toEqual([]);
 		expect(r.headline).toBe("The move didn't fit the position");
 		expect(r.miss).toBe("18.Kh1 didn't make use of the imbalances. Your evaluation went from +1.9 to +1.0.");
-		expect(r.rule).toBe(RULE.positional);
+		expect(r.rule).toBe(step(f.step).rule);
 		expect(r.plan).toBe('Plant a knight on e5.');
 	});
 
@@ -101,10 +102,10 @@ describe('tactical swings: the opponent\'s refutation, not an imbalance plan', (
 		expect(c5.miss).toBe('After 18...c5, White can play 19.Nxd5, taking your d5 pawn. Your evaluation went from +0.2 to −1.7.');
 		expect(cxd4.miss).toBe('After 19...cxd4, White can play 20.Nxb4, taking your bishop. Your evaluation went from −1.7 to −5.5.');
 	});
-	it('headline and rule come from the tactic; the plan points at the loose squares, not at an imbalance', () => {
+	it('the headline comes from the tactic and the rule from the skipped step; the plan points at the loose squares, not at an imbalance', () => {
 		const [qf6, c5, cxd4] = reviews().map((f) => ruleReview(f, 'b'));
 		expect([qf6.headline, c5.headline, cxd4.headline]).toEqual(['You allowed White a fork', 'You left a piece undefended', 'You ignored a threat']);
-		expect([qf6.rule, c5.rule, cxd4.rule]).toEqual([RULE.allowed_fork, RULE.left_piece_undefended, RULE.ignored_threat]);
+		expect([qf6.rule, c5.rule, cxd4.rule]).toEqual([step(6).rule, step(6).rule, step(2).rule]); // the steps they skipped
 		expect(qf6.plan).toBe('Before any plan, check what White can hit after your move: f6, b4 and d5.');
 		expect(cxd4.plan).toBe('Before any plan, check what White can hit after your move: b4.');
 		for (const r of [qf6, c5, cxd4]) expect(r.plan).not.toMatch(/outpost|knight on|rooks|bishops|space|passed/);

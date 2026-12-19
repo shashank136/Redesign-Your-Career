@@ -119,7 +119,6 @@ export function renderResults(
 		// the thinking step this move skipped: above the headline, and marked in the checklist
 		const skipped = step(f.step);
 		card.querySelector('[data-role="step"]')!.textContent = `Step ${skipped.n} skipped · ${skipped.name}`;
-		card.querySelector('[data-role="step-rule"]')!.textContent = skipped.rule;
 		card.querySelectorAll<HTMLElement>('.ir-steps li').forEach((li) => {
 			const on = Number(li.dataset.step) === skipped.n;
 			li.toggleAttribute('data-skipped', on);

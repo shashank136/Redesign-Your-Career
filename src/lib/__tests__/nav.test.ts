@@ -13,9 +13,9 @@ const nav = (page: string) => {
 const five = (current: string, mark: string) => ['/tools/', '/blog/', '/projects/', '/expeditions/', '/about/'].map((h) => (h === current ? `${h} (${mark})` : h));
 
 describe('departments', () => {
-	it('five, the Toolkit at /tools/ with Planner, Defog and Game review', () => {
+	it('five, the Toolkit at /tools/ with Planner, Defog and Chess Game Review', () => {
 		expect(DEPARTMENTS.map((d) => d.href)).toEqual(['/tools/', '/blog/', '/projects/', '/expeditions/', '/about/']);
-		expect(TOOLS.map((t) => `${t.page} ${t.name} ${t.href}`)).toEqual(['04 Planner /planner/', '05 Defog /defog/', '06 Game review /tools/game-review/']);
+		expect(TOOLS.map((t) => `${t.page} ${t.name} ${t.href}`)).toEqual(['04 Planner /planner/', '05 Defog /defog/', '06 Chess Game Review /tools/chess-game-review/']);
 	});
 });
 
@@ -24,7 +24,7 @@ describe.skipIf(!existsSync('dist/client/tools/index.html'))('the header on the 
 		['/tools/', '/tools/', 'page'],
 		['/planner/', '/tools/', 'true'],
 		['/defog/', '/tools/', 'true'],
-		['/tools/game-review/', '/tools/', 'true'],
+		['/tools/chess-game-review/', '/tools/', 'true'],
 		['/blog/', '/blog/', 'page'],
 		['/blog/the-amateurs-mind/', '/blog/', 'true'],
 		['/projects/', '/projects/', 'page'],
@@ -38,9 +38,9 @@ describe.skipIf(!existsSync('dist/client/tools/index.html'))('the header on the 
 		for (const t of TOOLS) expect(html).toContain(`<a href="${t.href}"`);
 		expect(html.match(/Free &middot; no account|Free · no account/g)).toHaveLength(TOOLS.length);
 	});
-	it('the home page lists Game review in Contents and in "Also in the Toolkit", with a link to /tools/', () => {
+	it('the home page lists Chess Game Review in Contents and in "Also in the Toolkit", with a link to /tools/', () => {
 		const html = readFileSync('dist/client/index.html', 'utf8');
-		expect(html.match(/href="\/tools\/game-review\/"/g)).toHaveLength(2);
+		expect(html.match(/href="\/tools\/chess-game-review\/"/g)).toHaveLength(2);
 		expect(html).toContain('A free chess game review: find the three moments your game turned.');
 		expect(html).toMatch(/<a class="text-link all" href="\/tools\/"[^>]*>All free tools/);
 	});
