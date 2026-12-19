@@ -3,7 +3,7 @@ import { buildFacts, swingInput } from '../facts';
 import { parseGame } from '../game';
 import { buildPrompt, copyPromptText, SYSTEM_PROMPT } from '../prompt';
 import { findSwings, MATE_CP } from '../swings';
-import { chipLabel, formatEval, formatLine, keyImbalances, refutation, RULE, ruleReview } from '../templates';
+import { chipLabel, formatEval, formatLine, keyImbalances, patternLine, refutation, RULE, ruleReview } from '../templates';
 import { evalsFor, MOCKUP_FEN, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS } from './fixtures';
 
 // The mockup card: 18.Bxd7 played, 18.Ne5 as the engine's move (a stand-in line; see fixtures.ts).
@@ -118,6 +118,27 @@ describe('tactical swings: the opponent\'s refutation, not an imbalance plan', (
 		expect(refutation(check, 'b')).toBe('After 30...b6, White can play 31.Ra8+, with check.');
 		expect(refutation({ ...f, reply: [] }, 'b')).toBeNull();
 		expect(ruleReview({ ...f, reply: [] }, 'b').miss).toMatch(/^30\.\.\.b6 /);
+	});
+});
+
+describe('patternLine', () => {
+	const reader = () => {
+		const g = parseGame(READER_GAME_BLACK);
+		if ('error' in g) throw new Error(g.error);
+		return findSwings(g.plies, evalsFor(g.plies, READER_MARKS, READER_PVS), 'b').swings.map((s, i) => buildFacts(swingInput(s, i + 1)!));
+	};
+	it('the reader\'s game: d5 and b4 are loose again and again', () => {
+		expect(patternLine(reader())).toBe('Pattern: your d5 pawn and b4 bishop were left loose in 3 of 3 turning points.');
+	});
+	it('one repeated piece, counted in the turning points that involve it', () => {
+		const [qf6, c5] = reader();
+		expect(patternLine([qf6, c5])).toBe('Pattern: your d5 pawn was left loose in 2 of 2 turning points.');
+	});
+	it('none when no piece repeats, or with a single turning point', () => {
+		const [qf6, c5, cxd4] = reader();
+		expect(patternLine([c5, cxd4])).toBeNull(); // d5 once, b4 once
+		expect(patternLine([qf6])).toBeNull();
+		expect(patternLine([mockup(), mockup()])).toBeNull(); // positional, nothing loose
 	});
 });
 

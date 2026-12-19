@@ -199,6 +199,31 @@ const replyNumber = (f: PositionFacts) => (f.movePrefix.endsWith('...') ? `${f.m
 
 const TACTIC_ORDER: TacticEffect[] = ['allowed_fork', 'ignored_threat', 'removed_defender', 'left_piece_undefended'];
 
+/**
+ * One summary line when the same piece (same square and kind, after the user's move) is loose or forked in 2 or more
+ * turning points: "Pattern: your d5 pawn and b4 bishop were left loose in 3 of 3 turning points." Null otherwise.
+ */
+export function patternLine(positions: PositionFacts[]): string | null {
+	const value: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+	const seen = new Map<string, { label: string; value: number; ids: Set<number> }>();
+	for (const f of positions) {
+		const game = new Chess(f.fen);
+		game.move(f.played);
+		for (const square of new Set(f.tactics.flatMap((t) => t.squares))) {
+			const piece = game.get(square as Square);
+			if (!piece || piece.type === 'k') continue;
+			const key = `${square}${piece.type}`;
+			const item = seen.get(key) ?? { label: `${square} ${PIECE[piece.type]}`, value: value[piece.type], ids: new Set<number>() };
+			item.ids.add(f.id);
+			seen.set(key, item);
+		}
+	}
+	const repeated = [...seen.values()].filter((i) => i.ids.size >= 2).sort((a, b) => b.ids.size - a.ids.size || a.value - b.value);
+	if (!repeated.length) return null;
+	const touched = positions.filter((f) => repeated.some((i) => i.ids.has(f.id))).length;
+	return `Pattern: your ${listed(repeated.map((i) => i.label))} ${repeated.length > 1 ? 'were' : 'was'} left loose in ${touched} of ${positions.length} turning points.`;
+}
+
 /** The 2-3 imbalances the review leads with (and shows as chips). */
 export const keyImbalances = (f: PositionFacts) => f.imbalances.slice(0, 3);
 

@@ -2,7 +2,7 @@
 import type { AnalyzeResult } from '../../lib/review/analyze';
 import { buildFacts, playLine, swingInput, type GameFacts, type PositionFacts } from '../../lib/review/facts';
 import type { Color } from '../../lib/review/game';
-import { chipLabel, formatEval, keyImbalances, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
+import { chipLabel, formatEval, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
 
 export interface BoardView {
 	fen: string;
@@ -63,6 +63,10 @@ export function renderResults(root: HTMLElement, list: HTMLElement, result: Extr
 			c.classList.toggle('is-open', i === j);
 			if (i === j) open(c, views[j]);
 		});
+	const pattern = root.querySelector<HTMLElement>('[data-role="pattern"]')!;
+	const text = patternLine(positions);
+	pattern.textContent = text ?? '';
+	pattern.hidden = !text;
 	cards.forEach((c, i) => c.querySelector('.ir-row')!.addEventListener('click', () => show(i)));
 	if (cards.length) show(0);
 	return { side: user, positions };

@@ -3,7 +3,7 @@
 // jsdom has no Web Worker, so the engine is a stand-in that answers from a table of evals.
 import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { evalsFor, MOCKUP_GAME } from '../../../lib/review/__tests__/fixtures';
+import { evalsFor, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS } from '../../../lib/review/__tests__/fixtures';
 import { parseGame } from '../../../lib/review/game';
 import type { Eval } from '../../../lib/review/swings';
 
@@ -30,6 +30,10 @@ function fillTable() {
 	if ('error' in g) throw new Error(g.error);
 	const evals: Eval[] = evalsFor(g.plies, { 33: 188, 34: 188, 35: 45, 36: 120, 40: 120, 41: -60 }, { 34: ['f3e5', 'd7b5', 'e2b5'], 35: ['e7d7'], 40: ['g2g3', 'a6a5'] });
 	[...g.plies.map((p) => p.before), g.plies.at(-1)!.after].forEach((fen, i) => engine.table.set(fen, evals[i]));
+	const r = parseGame(READER_GAME_BLACK);
+	if ('error' in r) throw new Error(r.error);
+	const rEvals = evalsFor(r.plies, READER_MARKS, READER_PVS);
+	[...r.plies.map((p) => p.before), r.plies.at(-1)!.after].forEach((fen, i) => engine.table.set(fen, rEvals[i]));
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -160,6 +164,19 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		// 18...Nxd7 played (f6-d7, grey), 18...Qxd7 best (e7-d7, sun), seen from Black's side
 		expect(board()).toEqual({ wK: '45,0', files: 'hgfedcba', ranks: '12345678', marks: ['90,225', '180,270', '135,270', '180,270'], label: 'Position before 18...Nxd7, Black at the bottom' });
 		q('[data-side="w"]').click();
+	});
+
+	it('shows the pattern line above the cards only when a piece is loose in 2+ turning points', async () => {
+		q('[data-side="b"]').click();
+		await submit(READER_GAME_BLACK);
+		const pattern = q('[data-role="pattern"]');
+		expect(pattern.hidden).toBe(false);
+		expect(pattern.textContent).toBe('Pattern: your d5 pawn and b4 bishop were left loose in 3 of 3 turning points.');
+		expect(pattern.nextElementSibling).toBe(q('.ir-list'));
+		expect([...document.querySelectorAll('.ir-card [data-role="line"]')].map((l) => l.textContent?.split(' · ')[0])).toEqual(['16...Qf6', '18...c5', '19...cxd4']);
+		q('[data-side="w"]').click();
+		await submit(MOCKUP_GAME);
+		expect(pattern.hidden).toBe(true);
 	});
 
 	it('Cancel stops the analysis and says so', async () => {
