@@ -23,7 +23,7 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 	{!page && <p class="kicker">Try it on your own game</p>}
 	<Title id="ir-title">Find the three moments your game turned.</Title>
 	<p class="ir-deck">Paste a game and pick your colour. Stockfish finds where your moves cost the most, and each turning point gets a review built on Silman's imbalances.</p>
-	<p class="ir-free"><span class="tag">Free</span> runs in your browser{!page && <> · <a class="text-link" href={GAME_REVIEW.href}>Open as a full page →</a></>}</p>
+	<p class="ir-free"><span class="tag">Free</span> runs in your browser{!page && <> · <a class="text-link" href={GAME_REVIEW.href}>Open the free chess game review as a full page →</a></>}</p>
 
 	<form class="ir-input" novalidate>
 		<label for="ir-pgn" class="kicker">Your game (PGN)</label>
@@ -56,6 +56,7 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 		<div class="ir-foot">
 			<p data-role="ai-status" aria-live="polite"></p>
 			<div data-role="turnstile"></div>
+			<button type="button" data-act="link">Copy link to this review</button>
 			<button type="button" data-act="copy">Copy prompt for your own AI</button>
 		</div>
 	</div>

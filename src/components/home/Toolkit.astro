@@ -40,7 +40,7 @@ const steps = [
 					others.map((t) => (
 						<div class="also-row">
 							<Image src={t.image} alt={t.alt} width={240} height={240} widths={[240, 480]} sizes="120px" loading="lazy" />
-							<ContentsList compact items={[{ num: t.page, kicker: 'Toolkit · Free to use', title: t.name, deck: `${t.deck} Free · no account.`, href: t.href }]} />
+							<ContentsList compact items={[{ num: t.page, kicker: 'Toolkit · Free to use', title: t.name, deck: `${t.shortDescription} No sign-up.`, href: t.href }]} />
 						</div>
 					))
 				}

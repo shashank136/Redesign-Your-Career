@@ -1,16 +1,14 @@
 ---
-import cover from '../assets/projects/defog-cover-wide.jpg';
 import DefogApp from '../components/DefogApp.astro';
+import ToolGuide from '../components/ToolGuide.astro';
+import { DEFOG } from '../data/tools';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/defog.css';
 ---
 
-<BaseLayout
-	title="Defog — The Mindtrail"
-	description="Defog: empty your mind onto one blank page a night, then plan tomorrow. Free, no account, saved on this device."
-	image={cover}
->
+<BaseLayout tool={DEFOG}>
 	<DefogApp mode="visitor" />
+	<ToolGuide tool={DEFOG} />
 
 	<script>
 		import '../scripts/defog/main';

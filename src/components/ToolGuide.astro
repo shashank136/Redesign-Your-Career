@@ -1,0 +1,114 @@
+---
+// The text under every tool: what it is, how to use it, a worked example, the FAQ (the same questions as the page's
+// FAQPage JSON-LD) and links to the other tools and related notes. Plain HTML: it reads the same with JavaScript off.
+import { Image } from 'astro:assets';
+import { toolBySlug, type Tool } from '../data/tools';
+
+interface Props {
+	tool: Tool;
+}
+const { tool } = Astro.props;
+const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
+const id = (s: string) => `${tool.slug}-${s}`;
+---
+
+<div class="wrap tg-wrap">
+	<section class="prose tg" aria-labelledby={id('what')}>
+		<p class="kicker">About this tool &middot; free &middot; no sign-up</p>
+		<h2 id={id('what')}>What it is</h2>
+		{tool.whatItIs.map((p) => <p>{p}</p>)}
+
+		<h2 id={id('how')}>How to use it</h2>
+		<ol>
+			{tool.howTo.map((s) => <li>{s}</li>)}
+		</ol>
+
+		<h2 id={id('example')}>Example</h2>
+		{tool.example.text.map((p) => <p>{p}</p>)}
+		<figure>
+			<Image src={tool.example.image} alt={tool.example.alt} width={720} widths={[720, 1440]} sizes="(min-width: 800px) 720px, 100vw" loading="lazy" />
+		</figure>
+		{
+			tool.example.link && (
+				<p>
+					<a class="text-link" href={tool.example.link.href}>
+						{tool.example.link.text} <span aria-hidden="true">&rarr;</span>
+					</a>
+				</p>
+			)
+		}
+
+		<h2 id={id('faq')}>Questions</h2>
+		<dl class="tg-faq">
+			{
+				tool.faq.map((f) => (
+					<>
+						<dt>{f.q}</dt>
+						<dd>{f.a}</dd>
+					</>
+				))
+			}
+		</dl>
+
+		<h2 id={id('related')}>Related</h2>
+		<ul class="tg-related">
+			{
+				tool.relatedTools.map(toolBySlug).map((t) => (
+					<li>
+						<a class="text-link" href={t.href}>
+							{capital(t.primaryKeyword)}
+						</a>{' '}
+						&middot; {t.name}, also free in the <a class="text-link" href="/tools/">Toolkit</a>
+					</li>
+				))
+			}
+			{
+				tool.relatedArticles.map((a) => (
+					<li>
+						<a class="text-link" href={a.href}>
+							{a.text}
+						</a>
+					</li>
+				))
+			}
+		</ul>
+	</section>
+</div>
+
+<style>
+	.tg-wrap {
+		padding-block: 8px 56px;
+	}
+	.tg {
+		max-width: 760px;
+	}
+	.tg > .kicker {
+		margin: 40px 0 0;
+		color: var(--grey);
+	}
+	.tg > .kicker + h2 {
+		margin-top: 0.3em;
+	}
+	figure {
+		margin: 0 0 1em;
+	}
+	figure :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+		border: 3px solid var(--ink);
+	}
+	.tg-faq {
+		margin: 0;
+	}
+	.tg-faq dt {
+		margin-top: 1em;
+		font-weight: 800;
+	}
+	.tg-faq dd {
+		margin: 0.2em 0 0;
+	}
+	.tg-related {
+		padding-left: 1.2em;
+	}
+</style>

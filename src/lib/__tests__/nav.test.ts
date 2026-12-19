@@ -41,7 +41,7 @@ describe.skipIf(!existsSync('dist/client/tools/index.html'))('the header on the 
 	it('the home page lists Game review in Contents and in "Also in the Toolkit", with a link to /tools/', () => {
 		const html = readFileSync('dist/client/index.html', 'utf8');
 		expect(html.match(/href="\/tools\/game-review\/"/g)).toHaveLength(2);
-		expect(html).toContain('Find the three moments your chess game turned.');
+		expect(html).toContain('A free chess game review: find the three moments your game turned.');
 		expect(html).toMatch(/<a class="text-link all" href="\/tools\/"[^>]*>All free tools/);
 	});
 });
