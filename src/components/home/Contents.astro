@@ -3,7 +3,7 @@ import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import ContentsList, { type ContentsItem } from '../ContentsList.astro';
 import { categoryLabel } from '../../lib/categories';
-import { DEFOG, department } from '../../lib/departments';
+import { DEFOG, department, GAME_REVIEW, PLANNER } from '../../lib/departments';
 import { readingMinutes } from '../../lib/notes';
 
 interface Props {
@@ -17,7 +17,7 @@ const page = (key: Parameters<typeof department>[0]) => department(key).page;
 // Every row points at something that exists; a row is left out when its target doesn't.
 const rows: Array<ContentsItem | undefined> = [
 	{
-		num: page('toolkit'),
+		num: PLANNER.page,
 		kicker: 'Toolkit · Free to use',
 		title: 'The Planner',
 		deck: 'Sort what matters, block your day, print it. No account.',
@@ -30,6 +30,13 @@ const rows: Array<ContentsItem | undefined> = [
 		title: 'Defog',
 		deck: 'Empty your mind, one page a night. Free · no account · saved on this device.',
 		href: '/defog/',
+	},
+	{
+		num: GAME_REVIEW.page,
+		kicker: 'Toolkit · Free to use',
+		title: 'Game review',
+		deck: 'Find the three moments your chess game turned.',
+		href: GAME_REVIEW.href,
 	},
 	note && {
 		num: page('features'),

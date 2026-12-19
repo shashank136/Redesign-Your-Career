@@ -9,6 +9,8 @@ export interface ContentsItem {
 	href: string;
 	/** Sun-coloured first row (the free planner). */
 	highlight?: boolean;
+	/** The section you are in (the phone Contents menu): 'page' on its index, 'true' inside it. */
+	current?: 'page' | 'true';
 }
 
 interface Props {
@@ -23,7 +25,7 @@ const { items, compact = false } = Astro.props;
 	{
 		items.map((it) => (
 			<li>
-				<a href={it.href} class:list={{ hl: it.highlight }}>
+				<a href={it.href} class:list={{ hl: it.highlight }} aria-current={it.current}>
 					<span class="num">{it.num}</span>
 					<span class="body">
 						<span class="kicker">{it.kicker}</span>
@@ -59,6 +61,12 @@ const { items, compact = false } = Astro.props;
 	}
 	a.hl {
 		background: var(--sun);
+	}
+	a[aria-current] .title {
+		text-decoration: underline;
+		text-decoration-thickness: 3px;
+		text-underline-offset: 4px;
+		text-decoration-color: var(--cobalt);
 	}
 	a:hover .title {
 		text-decoration: underline;

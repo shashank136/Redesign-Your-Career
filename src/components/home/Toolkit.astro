@@ -1,10 +1,11 @@
 ---
 import { Image } from 'astro:assets';
-import defogCard from '../../assets/projects/defog-card-square.jpg';
 import shot from '../../assets/projects/planner.png';
 import ContentsList from '../ContentsList.astro';
 import Folio from '../Folio.astro';
-import { DEFOG } from '../../lib/departments';
+import { PLANNER, TOOLS } from '../../lib/departments';
+
+const others = TOOLS.filter((t) => t !== PLANNER);
 
 const steps = [
 	{ n: 1, text: 'Write each task into one of four boxes.', tone: 'sun' },
@@ -14,7 +15,7 @@ const steps = [
 ---
 
 <section class="wrap spread" aria-labelledby="toolkit-title">
-	<Folio dept="toolkit" />
+	<Folio dept="toolkit" page={PLANNER.page} />
 	<div class="cols">
 		<div>
 			<h2 id="toolkit-title" class="display">Plan your day in three taps</h2>
@@ -35,29 +36,15 @@ const steps = [
 			</p>
 			<div class="also">
 				<p class="kicker">Also in the Toolkit</p>
-				<div class="also-row">
-					<Image
-						src={defogCard}
-						alt="A brush-drawn head in profile, a tangle of blue lines where the thoughts are"
-						width={240}
-						height={240}
-						widths={[240, 480]}
-						sizes="120px"
-						loading="lazy"
-					/>
-					<ContentsList
-						compact
-						items={[
-							{
-								num: DEFOG.page,
-								kicker: 'Toolkit · Free to use',
-								title: 'Defog',
-								deck: 'Empty your mind, one page a night. Free · no account · saved on this device.',
-								href: '/defog/',
-							},
-						]}
-					/>
-				</div>
+				{
+					others.map((t) => (
+						<div class="also-row">
+							<Image src={t.image} alt={t.alt} width={240} height={240} widths={[240, 480]} sizes="120px" loading="lazy" />
+							<ContentsList compact items={[{ num: t.page, kicker: 'Toolkit · Free to use', title: t.name, deck: `${t.deck} Free · no account.`, href: t.href }]} />
+						</div>
+					))
+				}
+				<a class="text-link all" href="/tools/">All free tools <span aria-hidden="true">&rarr;</span></a>
 			</div>
 		</div>
 		<figure>
@@ -132,10 +119,21 @@ const steps = [
 		gap: 18px;
 		align-items: center;
 	}
+	.also-row + .also-row {
+		margin-top: 12px;
+	}
+	.all {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3em;
+		min-height: 44px;
+		margin-top: 8px;
+	}
 	.also-row :global(img) {
 		display: block;
 		width: 120px;
 		height: 120px;
+		object-fit: cover;
 		border: 3px solid var(--ink);
 	}
 	.note {
