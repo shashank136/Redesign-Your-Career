@@ -78,11 +78,14 @@ export function skippedStep(f: Omit<PositionFacts, 'step'>): StepNumber {
 	return 4;
 }
 
-/** "This game: step 6 skipped 2×, step 2 skipped 1×", most skipped first (then by step); null for no turning points. */
+/** "blunder check", "their checks, captures and threats": a step's name inside a sentence. */
+const inSentence = (n: StepNumber) => step(n).name.replace(/^The /, '').replace(/^./, (c) => c.toLowerCase());
+
+/** "This game: blunder check skipped 2×, their checks, captures and threats skipped 1×", most skipped first (then by step); null for no turning points. */
 export function stepSummary(steps: StepNumber[]): string | null {
 	if (!steps.length) return null;
 	const count = new Map<StepNumber, number>();
 	for (const n of steps) count.set(n, (count.get(n) ?? 0) + 1);
-	const parts = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([n, c]) => `step ${n} skipped ${c}×`);
+	const parts = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([n, c]) => `${inSentence(n)} skipped ${c}×`);
 	return `This game: ${parts.join(', ')}`;
 }

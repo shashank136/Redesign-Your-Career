@@ -5,6 +5,7 @@ import type { PositionFacts } from './facts';
 import type { Color } from './game';
 import type { Imbalance, ImbalanceType, MoveEffect, TacticEffect, Who } from './imbalances';
 import { lineThemes, longMove, planUses, prophylaxis, type Plan, type Theme } from './plans';
+import { step } from './steps';
 import { MATE_CP } from './swings';
 
 /** The review of one turning point. The AI's JSON uses the same keys. */
@@ -153,21 +154,6 @@ const HEADLINE: Record<MoveEffect, (them: string) => string> = {
 	removed_defender: () => 'You took away a defender',
 	left_piece_undefended: () => 'You left a piece undefended',
 	missed_tactic: () => 'A tactic slipped past you',
-};
-
-export const RULE: Record<MoveEffect | 'positional', string> = {
-	traded_good_piece_for_bad_bishop: "Never trade off your opponent's bad bishop. Let them keep it.",
-	gave_up_outpost: 'A square no pawn can attack is worth keeping. Don\'t give it away for nothing.',
-	created_hole: 'Every pawn move leaves squares behind. Check which ones before you push.',
-	weakened_king_shield: "Leave the pawns in front of your king alone unless you're attacking.",
-	opened_file_for_opponent: 'Before a pawn capture, look at which file it opens and whose rook gets it.',
-	ignored_development: 'In the opening, develop and castle before you go hunting.',
-	allowed_fork: 'Before you move, check every square where one enemy piece could hit two of yours.',
-	ignored_threat: 'When a piece is attacked, deal with it first: move it, defend it or trade it.',
-	removed_defender: 'Before you move a piece, check what it was guarding.',
-	left_piece_undefended: 'Loose pieces drop off. Count attackers and defenders before you move.',
-	missed_tactic: 'When there are checks and captures on the board, look at them first.',
-	positional: "Every move should fit the imbalances. If it doesn't use one, look again.",
 };
 
 const listed = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
@@ -422,7 +408,7 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 				: `Before any plan, look at every check and capture ${them} has.`,
 			miss: `${refuted} ${evals}`,
 			better,
-			rule: RULE[effect],
+			rule: step(f.step).rule,
 		};
 	}
 	const effect = f.effects[0];
@@ -435,6 +421,6 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 		plan: planned,
 		miss: `${cause} ${evals}`,
 		better,
-		rule: RULE[effect ?? 'positional'],
+		rule: step(f.step).rule,
 	};
 }

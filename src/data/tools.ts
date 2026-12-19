@@ -94,7 +94,7 @@ export const PLANNER: Tool = {
 		{ q: 'What is an Eisenhower matrix?', a: 'A 2x2 grid that sorts tasks by two questions: is it urgent, and is it important? The four boxes tell you to do it now, plan it, hand it off or drop it.' },
 		{ q: 'Does it work on a phone?', a: 'Yes. It works in any modern browser on a phone, tablet or computer. Each device keeps its own plan.' },
 	],
-	relatedTools: ['defog', 'game-review'],
+	relatedTools: ['defog', 'chess-game-review'],
 	relatedArticles: [
 		{ href: '/blog/senior-before-the-title/', text: 'How I prioritise by urgency and importance as an engineer' },
 		{ href: '/projects/planner/', text: 'How I built the free Eisenhower matrix planner' },
@@ -139,26 +139,26 @@ export const DEFOG: Tool = {
 		{ q: 'Can I read or keep old pages?', a: 'Yes. Step back day by day or jump to a date in the calendar, and download every page as one Markdown file.' },
 		{ q: 'When is the best time to use it?', a: 'In the evening, before bed. A few minutes is enough: the aim is a quieter head, not a long entry.' },
 	],
-	relatedTools: ['planner', 'game-review'],
+	relatedTools: ['planner', 'chess-game-review'],
 	relatedArticles: [],
 };
 
 export const GAME_REVIEW: Tool = {
-	slug: 'game-review',
-	href: '/tools/game-review/',
-	name: 'Game review',
+	slug: 'chess-game-review',
+	href: '/tools/chess-game-review/',
+	name: 'Chess Game Review',
 	page: '06',
-	searchTitle: 'Free Chess Game Review with Stockfish',
+	searchTitle: 'Free Chess Game Review: Find Your 3 Biggest Mistakes',
 	metaDescription: 'Free chess game review: paste a PGN and Stockfish finds the three moves that cost you most, each explained in plain English. No sign-up.',
 	primaryKeyword: 'free chess game review',
 	relatedKeywords: ['analyze my chess game', 'chess blunder check', 'chess PGN analysis'],
 	shortDescription: 'A free chess game review: find the three moments your game turned.',
-	ogImage: '/images/og/game-review.png',
+	ogImage: '/images/og/chess-game-review.png',
 	category: 'GameApplication',
 	image: gameReviewImage,
 	alt: "The cover of the note The Amateur's Mind: a bishop and a knight on a wooden board",
 	whatItIs: [
-		'Game review is a free chess game review: paste one of your games and Stockfish finds the three moves that cost you the most.',
+		'Paste one of your games into this free chess game review and Stockfish finds the three moves that cost you the most.',
 		"Each turning point gets a chess blunder check in plain English: what the move missed, the better move, and the step of your thinking you skipped. It's chess PGN analysis built on Jeremy Silman's imbalances, and the engine runs in your own browser.",
 	],
 	howTo: [
@@ -173,7 +173,7 @@ export const GAME_REVIEW: Tool = {
 		],
 		image: gameReviewExample,
 		alt: 'The review of 16...Qf6: the board after the move with a red arrow for 17.Nxd5, and "Step 6 skipped · The blunder check"',
-		link: { href: `/tools/game-review/#${new URLSearchParams({ pgn: EXAMPLE_GAME, side: 'b' })}`, text: 'Load this game in the free chess game review' },
+		link: { href: `/tools/chess-game-review/#${new URLSearchParams({ pgn: EXAMPLE_GAME, side: 'b' })}`, text: 'Load this game in the free chess game review' },
 	},
 	faq: [
 		{ q: 'Is the chess game review free?', a: 'Yes. It is free, with no sign-up. Stockfish runs in your browser, so there is no limit on games.' },

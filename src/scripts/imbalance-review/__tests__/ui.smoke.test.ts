@@ -99,7 +99,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toContain('You · e5 outpost');
 		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toContain('Black · bad light bishop');
 		expect(first.querySelector('[data-role="better"]')!.textContent).toBe("18.Ne5 was better: it puts a knight on the e5 outpost. The engine's line: 18.Ne5 Bxb5 19.Qxb5.");
-		expect(first.querySelector('[data-role="rule"]')!.textContent).toBe("Never trade off your opponent's bad bishop. Let them keep it.");
+		expect(first.querySelector('[data-role="rule"]')!.textContent).toBe("If nothing is forcing, find what's different between the two sides and play a move that uses it."); // step 4, the step it skipped
 		// the board is in card 01: arrows for your move (grey) and the engine's (sun, drawn last, on top); the last move (17...Rac8) tinted
 		const marks = [...first.querySelectorAll('.ir-figure .marks rect')].map((r) => `${r.getAttribute('class')}:${r.getAttribute('x')},${r.getAttribute('y')}`);
 		expect(marks).toEqual(['mark mark--last:0,0', 'mark mark--last:90,0']);
@@ -253,7 +253,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 			'Step 2 skipped · Their checks, captures and threats',
 		]);
 		const summary = q('[data-role="steps"]');
-		expect([summary.hidden, summary.textContent, summary.nextElementSibling?.getAttribute('data-role')]).toEqual([false, 'This game: step 6 skipped 2×, step 2 skipped 1×', 'pattern']);
+		expect([summary.hidden, summary.textContent, summary.nextElementSibling?.getAttribute('data-role')]).toEqual([false, 'This game: blunder check skipped 2×, their checks, captures and threats skipped 1×', 'pattern']);
 		const marked = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('.ir-steps li')].filter((li) => li.hasAttribute('data-skipped') && !li.querySelector<HTMLElement>('.tag')!.hidden).map((li) => li.dataset.step);
 		expect(cards.map(marked)).toEqual([['6'], ['6'], ['2']]);
 		expect(cards[0].querySelectorAll('.ir-steps li')).toHaveLength(6);
@@ -261,7 +261,9 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(cards[0].querySelector('[data-role="idea"]')!.textContent).toBe('Nc3xd5, taking your d5 pawn, hitting your b4 bishop');
 		expect(cards[0].querySelector('dt')!.textContent).toBe('Their idea');
 		expect(cards.map((c) => c.querySelector<HTMLElement>('[data-role="idea"]')!.hidden)).toEqual([false, true, true]);
-		expect(cards[0].querySelector('[data-role="step-rule"]')!.textContent).toBe('Before you play it, imagine the move is made and look at their checks, captures and threats.');
+		// one rule per card: the skipped step's, in the Rule callout
+		expect(cards[0].querySelectorAll('.ir-rule, .ir-step-rule')).toHaveLength(1);
+		expect(cards[0].querySelector('[data-role="rule"]')!.textContent).toBe('Before you play it, imagine the move is made and look at their checks, captures and threats.');
 		expect(status()).toBe('Before 16...Qf6 · your move');
 		expect(current()).toBe('O-O');
 		expect(pieceOn('d8')).toBe('bQ');
@@ -348,7 +350,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(q('.ir-progress').hidden).toBe(true);
 	});
 
-	it('"Copy link to this review" puts the game and side in the fragment, and opening it fills the form', async () => {
+	it('"Copy link to this review" puts the game and side in the fragment, and opening it fills the form and starts the review', async () => {
 		q('[data-side="b"]').click();
 		await submit(READER_GAME_BLACK);
 		let copied = '';
@@ -361,13 +363,15 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect([shared.get('pgn'), shared.get('side')]).toEqual([READER_GAME_BLACK, 'b']);
 		expect(q('[data-role="ai-status"]').textContent).toMatch(/^Link copied/);
 
-		// open it: the form is filled (no analysis starts until the button is pressed)
+		// open it: the form is filled and the review starts on its own
 		const started = engine.started;
 		q<HTMLTextAreaElement>('#ir-pgn').value = '';
 		q('[data-side="w"]').click();
+		q('.ir-results').hidden = true;
 		location.hash = url.hash;
-		await until(() => q<HTMLTextAreaElement>('#ir-pgn').value !== '');
-		expect([q<HTMLTextAreaElement>('#ir-pgn').value, q('[data-side="b"]').getAttribute('aria-pressed'), engine.started]).toEqual([READER_GAME_BLACK, 'true', started]);
+		await until(() => !q('.ir-results').hidden && !q<HTMLButtonElement>('.ir-go').disabled);
+		expect([q<HTMLTextAreaElement>('#ir-pgn').value, q('[data-side="b"]').getAttribute('aria-pressed'), engine.started]).toEqual([READER_GAME_BLACK, 'true', started + 1]);
+		expect(q('[data-role="meta"]').textContent).toMatch(/^You played Black/);
 		history.replaceState(null, '', location.pathname);
 		q('[data-side="w"]').click();
 	});
