@@ -16,6 +16,13 @@
 			"migrations_dir": "migrations"
 		}
 	],
+	// Daily AI call counters for the Imbalance Review (src/lib/review-api.ts). The id is not a secret.
+	"kv_namespaces": [
+		{
+			"binding": "REVIEW_KV",
+			"id": "b0612df2193c4ca58593851c742fd420"
+		}
+	],
 	// Cloudflare Access (Zero Trust) settings used to verify the login token on /me/* and /api/me/*.
 	// Not secrets: the team domain and the application's AUD tag. Empty values make the API answer 401 to everyone.
 	"vars": {
