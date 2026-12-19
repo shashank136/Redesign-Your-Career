@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { freeModels, handleReview, reviewConfig, type KV, type ReviewEnv } from '../review-api';
 import { buildFacts } from '../review/facts';
 import { movesIn, parseAiReviews, parseReviewRequest } from '../review/validate';
@@ -85,23 +85,23 @@ describe('parseAiReviews', () => {
 		expect(movesIn('Plant a knight on e5, then 19.Qxb5+ or O-O; exd5 and 20...e4 too')).toEqual(['Qxb5', 'O-O', 'exd5', 'e4']);
 	});
 	it('accepts the schema with only the played, best and line moves', () => {
-		expect(parseAiReviews(answer({}), facts)?.get(1)).toEqual(REVIEW);
-		expect(parseAiReviews('```json\n' + answer({}) + '\n```', facts)).not.toBeNull();
+		expect((parseAiReviews(answer({}), facts) as Map<number, unknown>).get(1)).toEqual(REVIEW);
+		expect(parseAiReviews('```json\n' + answer({}) + '\n```', facts)).toBeInstanceOf(Map);
 	});
 	it.each([
-		['an illegal move', { better: '18.Nxf7 wins.' }],
-		['a legal move not in the facts', { better: '18.Bd3 was better.' }],
-		['a numbered pawn move not in the facts', { plan: 'Play 18.h3 first.' }],
-		['an extra key', { verdict: 'bad' }],
-		['an empty field', { rule: '' }],
-		['a long headline', { headline: 'x'.repeat(81) }],
-	])('rejects %s', (_, r) => {
-		expect(parseAiReviews(answer(r), facts)).toBeNull();
+		['an illegal move', { better: '18.Nxf7 wins.' }, 'move:better:Nxf7'],
+		['a legal move not in the facts', { better: '18.Bd3 was better.' }, 'move:better:Bd3'],
+		['a numbered pawn move not in the facts', { plan: 'Play 18.h3 first.' }, 'move:plan:h3'],
+		['an extra key', { verdict: 'bad' }, 'schema_keys'],
+		['an empty field', { rule: '' }, 'length:rule:0'],
+		['a long headline', { headline: 'x'.repeat(81) }, 'length:headline:81'],
+	])('rejects %s', (_, r, reason) => {
+		expect(parseAiReviews(answer(r), facts)).toBe(reason);
 	});
 	it('rejects wrong ids, missing positions and non-JSON', () => {
-		expect(parseAiReviews(JSON.stringify({ positions: [{ id: 2, ...REVIEW }] }), facts)).toBeNull();
-		expect(parseAiReviews(JSON.stringify({ positions: [] }), facts)).toBeNull();
-		expect(parseAiReviews('Sure! Here is your review', facts)).toBeNull();
+		expect(parseAiReviews(JSON.stringify({ positions: [{ id: 2, ...REVIEW }] }), facts)).toBe('bad_id');
+		expect(parseAiReviews(JSON.stringify({ positions: [] }), facts)).toBe('schema');
+		expect(parseAiReviews('Sure! Here is your review', facts)).toBe('not_json');
 	});
 });
 
@@ -177,6 +177,21 @@ describe('POST /api/review', () => {
 			expect(JSON.parse(text)).toEqual({ fallback: code });
 			expect(text).not.toContain(SECRET);
 		}
+	});
+
+	it('logs only codes, statuses and the failing check: never the key or the AI text', async () => {
+		const lines: string[] = [];
+		const spy = vi.spyOn(console, 'log').mockImplementation((l: string) => void lines.push(l));
+		const bad = JSON.stringify({ positions: [{ id: 1, ...REVIEW, better: '18.Nxf7 was better.' }] });
+		await handleReview(post(), ENV(), upstream(bad).f, NOW);
+		await handleReview(post(), ENV(), upstream(503).f, NOW);
+		spy.mockRestore();
+		expect(lines.map((l) => JSON.parse(l))).toEqual([
+			expect.objectContaining({ route: 'api/review', fallback: 'failed_checks', reason: 'move:better:Nxf7' }),
+			expect.objectContaining({ route: 'api/review', fallback: 'ai_error', upstream: 503 }),
+		]);
+		expect(lines.join()).not.toContain(SECRET);
+		expect(lines.join()).not.toContain('was better');
 	});
 
 	it('rejects an answer with an illegal move', async () => {

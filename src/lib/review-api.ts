@@ -28,6 +28,8 @@ const TWO_DAYS = 2 * 24 * 60 * 60;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const fallback = (code: Fallback, status = 200) => json({ fallback: code }, status);
+/** One line per outcome for `wrangler tail`: codes, statuses and model ids only; never keys, headers or text. */
+const log = (fields: Record<string, unknown>) => console.log(JSON.stringify({ route: 'api/review', ...fields }));
 
 /** Only free models, so a typo in the config can never cost money. */
 export const freeModels = (list = '') =>
@@ -67,7 +69,10 @@ export async function handleReview(request: Request, env: ReviewEnv, fetcher: ty
 	const ip = request.headers.get('cf-connecting-ip') ?? '';
 	const verify = await fetcher(SITEVERIFY, { method: 'POST', body: new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY!, response: input.token, remoteip: ip }) }).catch(() => null);
 	const verdict = verify?.ok ? ((await verify.json().catch(() => null)) as { success?: boolean } | null) : null;
-	if (!verdict?.success) return fallback('bot_check');
+	if (!verdict?.success) {
+		log({ fallback: 'bot_check', siteverify: verify?.status ?? 'unreachable' });
+		return fallback('bot_check');
+	}
 
 	// Daily caps. The IP is stored hashed. shortcut: KV is eventually consistent, so a burst can overshoot a cap by a few calls; use a Durable Object if that ever matters.
 	const kv = env.REVIEW_KV!;
@@ -80,18 +85,30 @@ export async function handleReview(request: Request, env: ReviewEnv, fetcher: ty
 	const facts = input.positions.map(buildFacts);
 	const { system, user } = buildPrompt({ side: input.side, positions: facts });
 	await Promise.all([kv.put(ipKey, String(ipCount + 1), { expirationTtl: TWO_DAYS }), kv.put(globalKey, String(globalCount + 1), { expirationTtl: TWO_DAYS })]);
+	const started = Date.now();
 	const res = await fetcher(OPENROUTER, {
 		method: 'POST',
 		headers: { authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'content-type': 'application/json', 'HTTP-Referer': 'https://themindtrail.com', 'X-Title': 'The Mindtrail imbalance review' },
 		body: JSON.stringify({ models: freeModels(env.AI_MODELS), response_format: { type: 'json_object' }, max_tokens: 1200, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
 		signal: AbortSignal.timeout(25_000),
-	}).catch(() => null);
+	}).catch((e: Error) => {
+		log({ fallback: 'ai_error', upstream: e?.name === 'TimeoutError' ? 'timeout' : 'unreachable', ms: Date.now() - started });
+		return null;
+	});
 	if (!res) return fallback('ai_error');
-	if (res.status === 429) return fallback('quota');
-	if (!res.ok) return fallback('ai_error');
-	const data = (await res.json().catch(() => null)) as { choices?: { message?: { content?: unknown } }[] } | null;
+	if (!res.ok) {
+		const code = res.status === 429 ? 'quota' : 'ai_error';
+		log({ fallback: code, upstream: res.status, ms: Date.now() - started });
+		return fallback(code);
+	}
+	const data = (await res.json().catch(() => null)) as { model?: unknown; choices?: { finish_reason?: unknown; message?: { content?: unknown } }[] } | null;
 	const content = data?.choices?.[0]?.message?.content;
-	const reviews = typeof content === 'string' ? parseAiReviews(content, facts) : null;
-	if (!reviews) return fallback('failed_checks');
-	return json({ reviews: [...reviews].map(([id, review]) => ({ id, ...review })) });
+	const checked = typeof content === 'string' ? parseAiReviews(content, facts) : 'no_content';
+	const meta = { model: data?.model, finish: data?.choices?.[0]?.finish_reason, ms: Date.now() - started };
+	if (typeof checked === 'string') {
+		log({ fallback: 'failed_checks', reason: checked, ...meta });
+		return fallback('failed_checks');
+	}
+	log({ ok: true, ...meta });
+	return json({ reviews: [...checked].map(([id, review]) => ({ id, ...review })) });
 }

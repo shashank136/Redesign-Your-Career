@@ -58,26 +58,27 @@ export const movesIn = (text: string) => (text.match(MOVE) ?? []).map(strip);
 
 const LIMIT: Record<(typeof REVIEW_KEYS)[number], number> = { headline: 80, imbalances: 400, plan: 300, miss: 400, better: 300, rule: 240 };
 
-/** The AI's reviews by id, or null if the answer breaks the schema or names a move it may not. */
-export function parseAiReviews(content: string, facts: PositionFacts[]): Map<number, Review> | null {
+/** The AI's reviews by id, or a short reason (for the server log) when the answer breaks the schema or names a move it may not. */
+export function parseAiReviews(content: string, facts: PositionFacts[]): Map<number, Review> | string {
 	let json: unknown;
 	try {
 		json = JSON.parse(content.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));
 	} catch {
-		return null;
+		return 'not_json';
 	}
-	if (!isObj(json) || !onlyKeys(json, ['positions']) || !Array.isArray(json.positions) || json.positions.length !== facts.length) return null;
+	if (!isObj(json) || !onlyKeys(json, ['positions']) || !Array.isArray(json.positions) || json.positions.length !== facts.length) return 'schema';
 	const out = new Map<number, Review>();
 	for (const item of json.positions) {
-		if (!isObj(item) || !onlyKeys(item, ['id', ...REVIEW_KEYS])) return null;
+		if (!isObj(item) || !onlyKeys(item, ['id', ...REVIEW_KEYS])) return 'schema_keys';
 		const f = facts.find((p) => p.id === item.id);
-		if (!f || out.has(f.id)) return null;
+		if (!f || out.has(f.id)) return 'bad_id';
 		const allowed = new Set([f.played, f.best, ...f.line].map(strip));
 		const review = {} as Review;
 		for (const key of REVIEW_KEYS) {
 			const text = item[key];
-			if (!shortString(text, LIMIT[key])) return null;
-			if (movesIn(text).some((m) => !allowed.has(m))) return null;
+			if (!shortString(text, LIMIT[key])) return `length:${key}:${typeof text === 'string' ? text.length : typeof text}`;
+			const bad = movesIn(text).find((m) => !allowed.has(m));
+			if (bad) return `move:${key}:${bad}`;
 			review[key] = text;
 		}
 		out.set(f.id, review);
