@@ -108,7 +108,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(cards[0].querySelector<HTMLElement>('.ir-panel')!.hidden).toBe(true);
 		expect(cards[1].querySelector('.ir-row')!.getAttribute('aria-expanded')).toBe('true');
 		expect(cards[1].querySelector('.ir-figure')).not.toBeNull();
-		expect(q('[data-role="board-desc"]').textContent).toContain('White: King g1');
+		expect(q('[data-role="desc"]').textContent).toContain('White: King g1');
 	});
 
 	it('copies the facts-only prompt', async () => {
@@ -201,6 +201,52 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		q('[data-side="w"]').click();
 		await submit(MOCKUP_GAME);
 		expect(pattern.hidden).toBe(true);
+	});
+
+	it('each card holds the whole game: opens before your move, steps with buttons, keys and the move list', async () => {
+		const fig = () => q('.ir-figure');
+		const status = () => q('.ir-figure [data-role="status"]').textContent;
+		const current = () => q('.ir-figure .chess-moves [aria-current="step"]')?.textContent ?? null;
+		const pieceOn = (sq: string) => q(`.ir-figure .pieces use[data-square="${sq}"]`)?.getAttribute('href')?.split('#')[1] ?? null;
+		const marks = () => [...document.querySelectorAll('.ir-figure .marks rect')].map((r) => r.getAttribute('class'));
+		const press = (key: string) => q('.ir-figure .chess-board').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+		const click = (go: string) => q(`.ir-figure [data-go="${go}"]`).click();
+
+		q('[data-side="b"]').click();
+		await submit(READER_GAME_BLACK);
+		expect(document.querySelectorAll('.ir-figure .chess-moves button')).toHaveLength(41);
+		expect(q('.ir-figure [data-role="status"]').getAttribute('aria-live')).toBe('polite');
+		expect(q('.ir-figure .chess-board').getAttribute('tabindex')).toBe('0');
+
+		// card 01 opens on the position before 16...Qf6, with your move (grey) and the engine's (sun)
+		expect(fig().closest('.ir-card')?.getAttribute('data-id')).toBe('1');
+		expect(status()).toBe('After 16.O-O · you played 16...Qf6');
+		expect(current()).toBe('O-O');
+		expect(pieceOn('d8')).toBe('bQ');
+		expect(marks()).toEqual(['mark mark--played', 'mark mark--played', 'mark', 'mark']);
+
+		click('next');
+		expect([status(), current(), pieceOn('f6'), marks()]).toEqual(['After 16...Qf6', 'Qf6', 'bQ', ['mark', 'mark']]);
+		press('ArrowRight');
+		expect(status()).toBe('After 17.Qd4');
+		press('ArrowLeft');
+		press('ArrowLeft');
+		expect(status()).toBe('After 16.O-O · you played 16...Qf6');
+		click('start');
+		expect([status(), q('.ir-figure [data-go="back"]').getAttribute('aria-disabled')]).toEqual(['Start position', 'true']);
+		click('end');
+		expect([status(), current(), q('.ir-figure [data-go="next"]').getAttribute('aria-disabled')]).toEqual(['After 21.Nd3', 'Nd3', 'true']);
+
+		// a move in the list jumps there
+		[...document.querySelectorAll<HTMLButtonElement>('.ir-figure .chess-moves button')].find((b) => b.textContent === 'Qxd4')!.click();
+		expect([status(), current()]).toEqual(['After 17...Qxd4', 'Qxd4']);
+
+		// card 02 starts at its own turning point, and one click is one step (the old card's listeners are gone)
+		q('.ir-card:nth-child(2) .ir-row').click();
+		expect(status()).toBe('After 18.exd4 · you played 18...c5');
+		click('next');
+		expect(status()).toBe('After 18...c5');
+		q('[data-side="w"]').click();
 	});
 
 	it('Cancel stops the analysis and says so', async () => {

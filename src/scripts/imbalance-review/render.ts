@@ -1,16 +1,48 @@
 // Turns an analysis into the turning-point cards: card 01 open, the rest collapsed rows. Text only via textContent.
 import type { AnalyzeResult } from '../../lib/review/analyze';
 import { buildFacts, playLine, swingInput, type GameFacts, type PositionFacts } from '../../lib/review/facts';
-import type { Color } from '../../lib/review/game';
+import type { Color, Ply } from '../../lib/review/game';
+import type { Step } from '../chess-game';
 import { chipLabel, evalChange, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
 
 export interface BoardView {
-	fen: string;
-	played: string[];
-	best: string[];
+	/** every position of the game; `start` is the one before the reader's move, with it in grey and the engine's in sun */
+	steps: Step[];
+	start: number;
+	/** the board's accessible name */
 	label: string;
 	/** Black at the bottom, for a reader who played Black */
 	flip: boolean;
+}
+
+const moveText = (p: Ply) => `${p.moveNumber}${p.color === 'w' ? '.' : '...'}${p.san}`;
+
+/** The positions of the whole game, as the Game viewer steps through them: the start, then after each move. */
+function gameSteps(plies: Ply[]): Step[] {
+	return [{ fen: plies[0].before, marks: [], label: 'Start position' }, ...plies.map((p) => ({ fen: p.after, marks: squares(p.uci), label: `After ${moveText(p)}` }))];
+}
+
+/** The move list under the board, in the Game viewer's markup: one button per move, numbered on White's moves. */
+function fillMoveList(ol: HTMLElement, plies: Ply[]) {
+	ol.replaceChildren(
+		...plies.map((p, i) => {
+			const li = document.createElement('li');
+			if (p.color === 'w' || i === 0) {
+				const num = document.createElement('span');
+				num.className = 'num';
+				num.setAttribute('aria-hidden', 'true');
+				num.textContent = p.color === 'w' ? `${p.moveNumber}.` : `${p.moveNumber}...`;
+				li.append(num);
+			}
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.dataset.step = String(i + 1);
+			b.setAttribute('aria-label', `After ${moveText(p)}`);
+			b.textContent = p.san;
+			li.append(b);
+			return li;
+		}),
+	);
 }
 
 const squares = (uci?: string) => (uci ? [uci.slice(0, 2), uci.slice(2, 4)] : []);
@@ -25,7 +57,10 @@ export function renderResults(root: HTMLElement, list: HTMLElement, result: Extr
 	const positions: PositionFacts[] = [];
 	const cards: HTMLElement[] = [];
 	const views: BoardView[] = [];
+	const moves = root.querySelector<HTMLElement>('.ir-figure .chess-moves')!; // before the old cards (and the board inside one) go
 	list.replaceChildren();
+	const steps = gameSteps(result.plies);
+	fillMoveList(moves, result.plies);
 
 	for (const swing of result.swings) {
 		const input = swingInput(swing, positions.length + 1);
@@ -51,7 +86,14 @@ export function renderResults(root: HTMLElement, list: HTMLElement, result: Extr
 			}),
 		);
 		fillReview(card, ruleReview(f, user));
-		views.push({ fen: f.fen, played: squares(playLine(f.fen, [f.played])?.uci[0]), best: squares(playLine(f.fen, [f.best])?.uci[0]), label: `Position before ${f.movePrefix}${f.played}${user === 'b' ? ', Black at the bottom' : ''}`, flip: user === 'b' });
+		const start = swing.ply.index;
+		const turning: Step = {
+			fen: f.fen,
+			marks: squares(playLine(f.fen, [f.best])?.uci[0]),
+			played: squares(swing.ply.uci),
+			label: `${start ? steps[start].label : 'Start position'} · you played ${f.movePrefix}${f.played}`,
+		};
+		views.push({ steps: steps.map((st, i) => (i === start ? turning : st)), start, label: `Position before ${f.movePrefix}${f.played}${user === 'b' ? ', Black at the bottom' : ''}`, flip: user === 'b' });
 		cards.push(card);
 		list.append(card);
 	}

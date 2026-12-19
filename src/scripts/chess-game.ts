@@ -1,11 +1,17 @@
-// Steps through a <Game> board. Positions come precomputed in data-steps; this only redraws the pieces.
-import { parseBoard, square } from '../lib/chess-board';
+// Steps through a board: the <Game> viewer (positions precomputed in data-steps) and the Imbalance Review's
+// cards (positions built in the browser). This only redraws the pieces.
+import { describeBoard, parseBoard, square } from '../lib/chess-board';
 
-interface Step {
+export interface Step {
 	fen: string;
+	/** squares in sun (the last move, or the engine's move) */
 	marks: string[];
+	/** squares in grey (the reader's move, at a turning point) */
+	played?: string[];
+	/** announced in the aria-live status, e.g. "After 16...Qf6" */
 	label: string;
-	text: string;
+	/** the board read out for screen readers; worked out from the FEN when missing */
+	text?: string;
 }
 const SVG = 'http://www.w3.org/2000/svg';
 const S = 45;
@@ -45,44 +51,63 @@ export function drawBoard(svg: SVGSVGElement, fen: string, marks: string[], play
 	svg.querySelectorAll('.coords text').forEach((t, i) => (t.textContent = labels[i]));
 }
 
-function setup(fig: HTMLElement) {
-	const steps: Step[] = JSON.parse(fig.dataset.steps ?? '[]');
-	if (!steps.length) return;
+/**
+ * Wires a figure's ⏮ ◀ ▶ ⏭ buttons ([data-go]), move list buttons ([data-step]) and ←/→ keys to `steps`, starting
+ * at `start`. Keys work anywhere inside `keys` (the controls, or the whole figure when the board can take focus).
+ * Listeners end when `signal` aborts, so a figure can be wired again for another game.
+ */
+export function stepper(fig: HTMLElement, steps: Step[], start: number, opts: { flip?: boolean; keys?: HTMLElement; signal?: AbortSignal } = {}) {
 	const svg = fig.querySelector<SVGSVGElement>('.chess-board')!;
 	const status = fig.querySelector<HTMLElement>('[data-role="status"]')!;
 	const desc = fig.querySelector<HTMLElement>('[data-role="desc"]')!;
-	const ui = fig.querySelector<HTMLElement>('.chess-ui')!;
 	const buttons = [...fig.querySelectorAll<HTMLButtonElement>('[data-step]')];
 	const nav = (name: string) => fig.querySelector<HTMLButtonElement>(`[data-go="${name}"]`)!;
 	const last = steps.length - 1;
-	let at = Number(fig.dataset.at ?? last);
+	const listen = { signal: opts.signal };
+	let at = start;
 
 	const go = (to: number) => {
 		at = Math.max(0, Math.min(last, to));
-		drawBoard(svg, steps[at].fen, steps[at].marks);
-		status.textContent = steps[at].label;
-		desc.textContent = steps[at].text;
+		const step = steps[at];
+		drawBoard(svg, step.fen, step.marks, step.played, opts.flip);
+		status.textContent = step.label;
+		desc.textContent = step.text ?? describeBoard(step.fen);
 		buttons.forEach((b) => (Number(b.dataset.step) === at ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
 		// aria-disabled, not disabled: a disabled button would drop keyboard focus at either end of the game
 		for (const [name, off] of [['start', at === 0], ['back', at === 0], ['next', at === last], ['end', at === last]] as const) nav(name).setAttribute('aria-disabled', String(off));
 	};
 
-	fig.addEventListener('click', (e) => {
-		const b = (e.target as Element).closest<HTMLButtonElement>('button');
-		if (!b) return;
-		if (b.dataset.step) go(Number(b.dataset.step));
-		else if (b.dataset.go === 'start') go(0);
-		else if (b.dataset.go === 'back') go(at - 1);
-		else if (b.dataset.go === 'next') go(at + 1);
-		else if (b.dataset.go === 'end') go(last);
-	});
-	ui.addEventListener('keydown', (e) => {
-		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-		e.preventDefault();
-		go(at + (e.key === 'ArrowRight' ? 1 : -1));
-	});
-	ui.hidden = false;
+	fig.addEventListener(
+		'click',
+		(e) => {
+			const b = (e.target as Element).closest<HTMLButtonElement>('button');
+			if (!b) return;
+			if (b.dataset.step) go(Number(b.dataset.step));
+			else if (b.dataset.go === 'start') go(0);
+			else if (b.dataset.go === 'back') go(at - 1);
+			else if (b.dataset.go === 'next') go(at + 1);
+			else if (b.dataset.go === 'end') go(last);
+		},
+		listen,
+	);
+	(opts.keys ?? fig.querySelector<HTMLElement>('.chess-ui')!).addEventListener(
+		'keydown',
+		(e) => {
+			if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+			e.preventDefault();
+			go(at + (e.key === 'ArrowRight' ? 1 : -1));
+		},
+		listen,
+	);
 	go(at);
+	return go;
+}
+
+function setup(fig: HTMLElement) {
+	const steps: Step[] = JSON.parse(fig.dataset.steps ?? '[]');
+	if (!steps.length) return;
+	fig.querySelector<HTMLElement>('.chess-ui')!.hidden = false;
+	stepper(fig, steps, Number(fig.dataset.at ?? steps.length - 1));
 }
 
 export function initGames() {

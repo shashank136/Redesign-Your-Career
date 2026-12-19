@@ -1,9 +1,8 @@
 // The Imbalance Review page logic. Everything heavy (chess.js, the review code, the Stockfish worker) is
 // imported only when the reader clicks "Find turning points", so the article doesn't load it otherwise.
-import { describeBoard } from '../../lib/chess-board';
 import type { Color } from '../../lib/review/game';
 import type { GameFacts } from '../../lib/review/facts';
-import { drawBoard } from '../chess-game';
+import { stepper } from '../chess-game';
 import type { Engine } from './engine';
 import type { BoardView } from './render';
 
@@ -104,12 +103,15 @@ export function initImbalanceReview() {
 		}
 	});
 
-	/** Puts the one board into an opened card and draws its position. */
+	/** Puts the one board into an opened card, on the position before the reader's move, ready to step through the game. */
+	let wired: AbortController | null = null;
 	function openCard(card: HTMLElement, r: BoardView) {
 		card.querySelector('[data-role="board"]')!.append(figure);
 		figure.hidden = false;
-		drawBoard(svg, r.fen, r.best, r.played, r.flip);
+		wired?.abort(); // the previous card's listeners
+		wired = new AbortController();
 		svg.setAttribute('aria-label', r.label);
-		$('[data-role="board-desc"]').textContent = describeBoard(r.fen);
+		svg.setAttribute('tabindex', '0'); // ←/→ work when the board has focus
+		stepper(figure, r.steps, r.start, { flip: r.flip, keys: figure, signal: wired.signal });
 	}
 }

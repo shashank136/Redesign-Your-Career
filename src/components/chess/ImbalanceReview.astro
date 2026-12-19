@@ -78,7 +78,17 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 	<!-- One board, moved into whichever card is open. -->
 	<figure class="chess ir-figure" hidden>
 		<BoardSvg fen={START} describedBy="ir-board-desc" label="Position before the move" />
-		<p class="sr-only" id="ir-board-desc" data-role="board-desc"></p>
+		<p class="sr-only" id="ir-board-desc" data-role="desc"></p>
+		<p class="chess-turn-status" data-role="status" aria-live="polite"></p>
+		<div class="chess-ui">
+			<div class="chess-controls" role="group" aria-label="Step through the game">
+				<button type="button" data-go="start" aria-label="Start position">⏮</button>
+				<button type="button" data-go="back" aria-label="Previous move" aria-keyshortcuts="ArrowLeft">◀</button>
+				<button type="button" data-go="next" aria-label="Next move" aria-keyshortcuts="ArrowRight">▶</button>
+				<button type="button" data-go="end" aria-label="Last move">⏭</button>
+			</div>
+			<ol class="chess-moves" aria-label="Moves"></ol>
+		</div>
 		<figcaption class="ir-legend"><span class="ir-key ir-key--played"></span>Your move <span class="ir-key ir-key--best"></span>Engine's move</figcaption>
 	</figure>
 </section>
