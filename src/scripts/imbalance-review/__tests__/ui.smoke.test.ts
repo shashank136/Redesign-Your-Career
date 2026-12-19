@@ -116,6 +116,33 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(q('[data-role="ai-status"]').textContent).toBe('Prompt copied. Paste it into any AI chat.');
 	});
 
+	it('AI polish: talks only to /api/review, swaps in checked reviews, and falls back on quota', async () => {
+		const urls: string[] = [];
+		const ai = { headline: 'AI headline', imbalances: 'AI imbalances', plan: 'AI plan', miss: 'AI miss', better: '18.Ne5 was better.', rule: 'AI rule' };
+		let answer: unknown = { reviews: [{ id: 1, ...ai }] };
+		vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+			urls.push(`${init?.method ?? 'GET'} ${url}`);
+			if (!init) return Response.json({ enabled: true, siteKey: 'site-key' });
+			expect(Object.keys(JSON.parse(String(init.body)))).toEqual(['side', 'token', 'positions']);
+			return Response.json(answer);
+		});
+		window.turnstile = { render: (_el, opts) => ((opts.callback as (t: string) => void)('tok'), 'w1'), remove: () => {} };
+		await submit(MOCKUP_GAME);
+		await until(() => q('[data-role="ai-status"]').textContent!.startsWith('Polished'));
+		expect(urls).toEqual(['GET /api/review', 'POST /api/review']);
+		expect(q('.ir-card [data-role="headline"]').textContent).toBe('AI headline');
+		expect(q('.ir-card:nth-child(2) [data-role="headline"]').textContent).not.toBe('AI headline'); // card 02 keeps its rule-based text
+
+		answer = { fallback: 'quota' };
+		await submit(MOCKUP_GAME);
+		await until(() => q('[data-role="ai-status"]').textContent!.startsWith('Free AI'));
+		expect(q('[data-role="ai-status"]').textContent).toBe('Free AI is out for today · showing rule-based review');
+		expect(q('.ir-card [data-role="headline"]').textContent).toBe("You traded off Black's bad bishop");
+		expect(q('[data-act="copy"]').hidden).toBe(false);
+		vi.unstubAllGlobals();
+		delete window.turnstile;
+	});
+
 	it('Cancel stops the analysis and says so', async () => {
 		let release = () => {};
 		engine.hold = new Promise<void>((r) => (release = r));

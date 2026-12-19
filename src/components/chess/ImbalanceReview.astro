@@ -5,6 +5,9 @@
 import BoardSvg from './BoardSvg.astro';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+// Turnstile (the bot check before the optional AI polish) is allowed on this page only.
+Astro.csp?.insertScriptResource('https://challenges.cloudflare.com');
+Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 ---
 
 <section class="ir" aria-labelledby="ir-title">

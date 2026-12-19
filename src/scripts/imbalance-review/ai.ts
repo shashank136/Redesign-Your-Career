@@ -1,0 +1,79 @@
+// The optional AI polish. Talks only to /api/review (never to an AI host). Turnstile loads only when the server
+// says the AI is on. Any failure leaves the rule-based review in place; "Copy prompt" always stays.
+import type { GameFacts } from '../../lib/review/facts';
+import type { Review } from '../../lib/review/templates';
+import { fillReview } from './render';
+
+const TURNSTILE = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+
+export const STATUS: Record<string, string> = {
+	off: 'Rule-based review',
+	working: 'Rule-based review · asking a free AI to polish it…',
+	done: 'Polished by a free AI · every move checked by code',
+	quota: 'Free AI is out for today · showing rule-based review',
+	other: 'Showing rule-based review',
+};
+
+interface Turnstile {
+	render(el: HTMLElement, opts: Record<string, unknown>): string;
+	remove(id: string): void;
+}
+declare global {
+	interface Window {
+		turnstile?: Turnstile;
+	}
+}
+
+function loadTurnstile(): Promise<Turnstile> {
+	if (window.turnstile) return Promise.resolve(window.turnstile);
+	return new Promise((resolve, reject) => {
+		const s = document.createElement('script');
+		s.src = TURNSTILE;
+		s.async = true;
+		s.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error('no turnstile')));
+		s.onerror = () => reject(new Error('turnstile failed to load'));
+		document.head.append(s);
+	});
+}
+
+async function token(el: HTMLElement, sitekey: string): Promise<string> {
+	const ts = await loadTurnstile();
+	return new Promise((resolve, reject) => {
+		const id = ts.render(el, {
+			sitekey,
+			appearance: 'interaction-only',
+			callback: (t: string) => {
+				resolve(t);
+				ts.remove(id);
+			},
+			'error-callback': () => reject(new Error('bot check failed')),
+		});
+		setTimeout(() => reject(new Error('bot check timed out')), 30_000);
+	});
+}
+
+/** Asks /api/review to rewrite the cards. `say` sets the status line. */
+export async function polish(root: HTMLElement, facts: GameFacts, say: (text: string) => void): Promise<void> {
+	const cards = [...root.querySelectorAll<HTMLElement>('.ir-card')];
+	const current = () => cards.every((c) => c.isConnected); // a newer analysis replaced these cards
+	const config = (await fetch('/api/review')
+		.then((r) => (r.ok ? r.json() : null))
+		.catch(() => null)) as { enabled?: boolean; siteKey?: string } | null;
+	if (!config?.enabled || !config.siteKey || !facts.positions.length) return say(STATUS.off);
+	say(STATUS.working);
+	try {
+		const t = await token(root.querySelector<HTMLElement>('[data-role="turnstile"]')!, config.siteKey);
+		const positions = facts.positions.map(({ id, fen, played, line, evalBefore, evalAfter }) => ({ id, fen, played, line, evalBefore, evalAfter }));
+		const res = await fetch('/api/review', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ side: facts.side, token: t, positions }) });
+		const data = (await res.json().catch(() => null)) as { reviews?: ({ id: number } & Review)[]; fallback?: string } | null;
+		if (!current()) return;
+		if (!data?.reviews) return say(data?.fallback === 'quota' || res.status === 429 ? STATUS.quota : STATUS.other);
+		for (const r of data.reviews) {
+			const card = cards.find((c) => c.dataset.id === String(r.id));
+			if (card) fillReview(card, r);
+		}
+		say(STATUS.done);
+	} catch {
+		if (current()) say(STATUS.other);
+	}
+}

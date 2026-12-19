@@ -91,6 +91,8 @@ export function initImbalanceReview() {
 			$('[data-role="meta"]').textContent = `You played ${NAME[user]} · ${result.plies.at(-1)!.moveNumber} moves · biggest drops in your winning chances after move 8`;
 			status.textContent = 'Rule-based review';
 			results.hidden = false;
+			const shown = facts;
+			void import('./ai').then((ai) => ai.polish(root, shown, (text) => (status.textContent = text)));
 		} catch (err) {
 			if ((err as Error).name === 'AbortError') showError('Analysis cancelled.');
 			else showError((err as Error).message || 'Something went wrong while analysing.');

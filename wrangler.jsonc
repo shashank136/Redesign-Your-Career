@@ -24,6 +24,13 @@
 		"CF_ZONE_ID": "7cd8479524c3422af853d1da47f70fd2",
 		"ACCESS_TEAM_DOMAIN": "https://jolly-voice-cb8b.cloudflareaccess.com",
 		// The Access application for /me/* and /api/me/* (Google sign-in, owner only).
-		"ME_ACCESS_AUD": "a2512877fba8615a480db4099fc599ee46da8a0ace38590be475d5087f1ed6a7"
+		"ME_ACCESS_AUD": "a2512877fba8615a480db4099fc599ee46da8a0ace38590be475d5087f1ed6a7",
+		// Imbalance Review AI polish (src/lib/review-api.ts). Not secrets. Only ":free" model ids are ever used.
+		// The two secrets, OPENROUTER_API_KEY and TURNSTILE_SECRET_KEY, are set with `npx wrangler secret put` only.
+		// The AI stays off until the site key, both secrets and the REVIEW_KV binding are all there.
+		"AI_MODELS": "z-ai/glm-5.3:free,google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free",
+		"AI_DAILY_GLOBAL_CAP": "45",
+		"AI_DAILY_PER_IP": "3",
+		"TURNSTILE_SITE_KEY": ""
 	}
 }

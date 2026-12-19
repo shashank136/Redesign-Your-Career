@@ -34,6 +34,7 @@ export function renderResults(root: HTMLElement, list: HTMLElement, result: Extr
 		const n = String(f.id).padStart(2, '0');
 		const panel = card.querySelector<HTMLElement>('.ir-panel')!;
 		const row = card.querySelector<HTMLButtonElement>('.ir-row')!;
+		card.dataset.id = String(f.id);
 		panel.id = `ir-panel-${f.id}`;
 		row.setAttribute('aria-controls', panel.id);
 		card.querySelector('[data-role="num"]')!.textContent = n;
