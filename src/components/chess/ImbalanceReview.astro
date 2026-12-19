@@ -1,0 +1,85 @@
+---
+// The Imbalance Review tool (Layout A): paste a game, Stockfish finds up to 3 turning points in the browser,
+// each gets a rule-based review built on Silman's imbalances. Styles: src/styles/imbalance-review.css
+// (imported by BlogPost.astro, like chess.css). Logic: src/scripts/imbalance-review/app.ts.
+import BoardSvg from './BoardSvg.astro';
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+---
+
+<section class="ir" aria-labelledby="ir-title">
+	<p class="kicker">Try it on your own game</p>
+	<h2 id="ir-title">Find the three moments your game turned.</h2>
+	<p class="ir-deck">Paste a game and pick your colour. Stockfish finds where your moves cost the most, and each turning point gets a review built on Silman's imbalances.</p>
+	<p class="ir-free"><span class="tag">Free</span> runs in your browser</p>
+
+	<form class="ir-input" novalidate>
+		<label for="ir-pgn" class="kicker">Your game (PGN)</label>
+		<textarea id="ir-pgn" name="pgn" rows="6" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 …"></textarea>
+		<div class="ir-controls">
+			<div class="ir-side" role="group" aria-label="I played">
+				<button type="button" data-side="w" aria-pressed="true">White</button>
+				<button type="button" data-side="b" aria-pressed="false">Black</button>
+			</div>
+			<button type="submit" class="ir-go">Find turning points →</button>
+		</div>
+	</form>
+
+	<div class="ir-progress" hidden>
+		<p data-role="progress-text" aria-live="polite">Loading the engine…</p>
+		<progress max="1" value="0" aria-label="Analysis progress"></progress>
+		<button type="button" data-act="cancel">Cancel</button>
+	</div>
+
+	<p class="ir-error" role="alert" hidden></p>
+
+	<div class="ir-results" hidden>
+		<div class="ir-bar">
+			<h3 data-role="count"></h3>
+			<p data-role="meta"></p>
+		</div>
+		<ol class="ir-list"></ol>
+		<div class="ir-foot">
+			<p data-role="ai-status" aria-live="polite"></p>
+			<div data-role="turnstile"></div>
+			<button type="button" data-act="copy">Copy prompt for your own AI</button>
+		</div>
+	</div>
+
+	<template id="ir-card">
+		<li class="ir-card">
+			<button type="button" class="ir-row" aria-expanded="false">
+				<span class="ir-num" data-role="num"></span>
+				<span class="ir-sum">
+					<span class="ir-line" data-role="line"></span>
+					<span class="ir-head" data-role="headline"></span>
+				</span>
+			</button>
+			<div class="ir-panel" hidden>
+				<div class="ir-board" data-role="board"></div>
+				<div class="ir-detail">
+					<ul class="ir-chips" data-role="chips" aria-label="Key imbalances"></ul>
+					<dl>
+						<dt>Imbalances</dt><dd data-role="imbalances"></dd>
+						<dt>Plan</dt><dd data-role="plan"></dd>
+						<dt>The miss</dt><dd data-role="miss"></dd>
+						<dt>Better</dt><dd data-role="better"></dd>
+					</dl>
+					<p class="ir-rule"><span class="kicker">Rule</span> <span data-role="rule"></span></p>
+				</div>
+			</div>
+		</li>
+	</template>
+
+	<!-- One board, moved into whichever card is open. -->
+	<figure class="chess ir-figure" hidden>
+		<BoardSvg fen={START} describedBy="ir-board-desc" label="Position before the move" />
+		<p class="sr-only" id="ir-board-desc" data-role="board-desc"></p>
+		<figcaption class="ir-legend"><span class="ir-key ir-key--played"></span>Your move <span class="ir-key ir-key--best"></span>Engine's move</figcaption>
+	</figure>
+</section>
+
+<script>
+	import { initImbalanceReview } from '../../scripts/imbalance-review/app';
+	initImbalanceReview();
+</script>

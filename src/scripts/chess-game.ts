@@ -10,11 +10,12 @@ interface Step {
 const SVG = 'http://www.w3.org/2000/svg';
 const S = 45;
 
-function draw(svg: SVGSVGElement, step: Step) {
+/** Redraws a board made by BoardSvg.astro: pieces from the FEN, `marks` in sun, `played` in grey (the Imbalance Review). */
+export function drawBoard(svg: SVGSVGElement, fen: string, marks: string[], played: string[] = []) {
 	const pieces = svg.querySelector('.pieces')!;
-	const marks = svg.querySelector('.marks')!;
+	const layer = svg.querySelector('.marks')!;
 	pieces.replaceChildren(
-		...parseBoard(step.fen).map((p) => {
+		...parseBoard(fen).map((p) => {
 			const use = document.createElementNS(SVG, 'use');
 			use.setAttribute('href', `/chess/pieces.svg#${p.piece}`);
 			use.setAttribute('x', String(p.file * S));
@@ -25,17 +26,16 @@ function draw(svg: SVGSVGElement, step: Step) {
 			return use;
 		}),
 	);
-	marks.replaceChildren(
-		...step.marks.map((sq) => {
-			const r = document.createElementNS(SVG, 'rect');
-			r.setAttribute('class', 'mark');
-			r.setAttribute('x', String((sq.charCodeAt(0) - 97) * S));
-			r.setAttribute('y', String((8 - Number(sq[1])) * S));
-			r.setAttribute('width', String(S));
-			r.setAttribute('height', String(S));
-			return r;
-		}),
-	);
+	const rect = (sq: string, cls: string) => {
+		const r = document.createElementNS(SVG, 'rect');
+		r.setAttribute('class', cls);
+		r.setAttribute('x', String((sq.charCodeAt(0) - 97) * S));
+		r.setAttribute('y', String((8 - Number(sq[1])) * S));
+		r.setAttribute('width', String(S));
+		r.setAttribute('height', String(S));
+		return r;
+	};
+	layer.replaceChildren(...played.map((sq) => rect(sq, 'mark mark--played')), ...marks.map((sq) => rect(sq, 'mark')));
 }
 
 function setup(fig: HTMLElement) {
@@ -52,7 +52,7 @@ function setup(fig: HTMLElement) {
 
 	const go = (to: number) => {
 		at = Math.max(0, Math.min(last, to));
-		draw(svg, steps[at]);
+		drawBoard(svg, steps[at].fen, steps[at].marks);
 		status.textContent = steps[at].label;
 		desc.textContent = steps[at].text;
 		buttons.forEach((b) => (Number(b.dataset.step) === at ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));

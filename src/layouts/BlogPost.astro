@@ -11,6 +11,7 @@ import { department } from '../lib/departments';
 import BaseLayout from './BaseLayout.astro';
 // Chess diagram styles: imported here because CSS imported by components inside MDX gets inlined without a CSP hash.
 import '../components/chess/chess.css';
+import '../styles/imbalance-review.css';
 
 type Props = CollectionEntry<'blog'>['data'] & {
 	headings?: MarkdownHeading[];

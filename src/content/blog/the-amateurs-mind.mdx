@@ -15,6 +15,7 @@ marginNote: "Use the arrows under the last board to step through the game."
 
 import Board from '../../components/chess/Board.astro';
 import Game from '../../components/chess/Game.astro';
+import ImbalanceReview from '../../components/chess/ImbalanceReview.astro';
 
 I wrote these notes while working through Jeremy Silman's *The Amateur's Mind*. The book changed how I look at a position: I stopped hunting for the "best move" and started asking what is different between the two sides, then made a plan around that difference.
 
@@ -157,11 +158,15 @@ I'm still working on this. When I go through a game afterwards, I can see the be
 
 The big change since reading the book: once I understand the imbalances in a position, I find good, often the best, moves. But in real games I rush. I need to learn to slow down. And sometimes I get tunnel vision and lose track of what my opponent is doing.
 
+<ImbalanceReview />
+
 ## Credits
 
 - **The book:** Jeremy Silman, *The Amateur's Mind: Turning Chess Misconceptions into Chess Mastery* (Siles Press). The ideas and the framework of imbalances are Silman's; any mistakes in these notes are mine.
 - **The original post:** my chess.com blog, [*Positional chess and plans*](https://www.chess.com/blog/fantom136/road-to-a-fida-title).
 - **Chess pieces:** the "cburnett" set by Colin M.L. Burnett, under the [GPL v2 or later](https://www.gnu.org/licenses/gpl-2.0.txt), as distributed by [lichess.org](https://github.com/lichess-org/lila).
 - **Cover photo:** made with Adobe Firefly.
+- **Chess engine in the turning-point tool:** [Stockfish](https://github.com/official-stockfish/Stockfish), free software under the [GPL v3](/engine/COPYING.txt), compiled for the browser by [Stockfish.js](https://github.com/nmrugg/stockfish.js). It runs on your own device; your game is not sent anywhere for the engine.
+- **Imbalance review:** based on the method in Jeremy Silman's *The Amateur's Mind*.
 
 **Rights holders:** if you hold the rights to *The Amateur's Mind* and would rather this note were not here, message me on [LinkedIn](https://www.linkedin.com/in/shashank136/) or [GitHub](https://github.com/shashank136) and I'll change it or take it down.
