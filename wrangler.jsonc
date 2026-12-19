@@ -38,6 +38,6 @@
 		"AI_MODELS": "z-ai/glm-5.3:free,google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free",
 		"AI_DAILY_GLOBAL_CAP": "45",
 		"AI_DAILY_PER_IP": "3",
-		"TURNSTILE_SITE_KEY": ""
+		"TURNSTILE_SITE_KEY": "0x4AAAAAAG3CSC-Wnuu-vuNj"
 	}
 }
