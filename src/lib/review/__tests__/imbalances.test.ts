@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseGame, type Color } from '../game';
-import { detectImbalances, detectMoveEffects, detectTactics, type Imbalance } from '../imbalances';
-import { MOCKUP_FEN, READER_GAME_BLACK } from './fixtures';
+import { detectImbalances, detectMoveEffects, detectTactics, openedFile, type Imbalance } from '../imbalances';
+import { MOCKUP_FEN, READER_GAME_BLACK, SAMISCH_E4 } from './fixtures';
 
 /** "owner/favours:text" for each imbalance, e.g. "user/user:e5 outpost". */
 const read = (fen: string, user: Color) => detectImbalances(fen, user).map((i: Imbalance) => `${i.owner}/${i.favours}:${i.text}`);
@@ -105,6 +105,18 @@ describe('detectMoveEffects', () => {
 	});
 	it('opened_file_for_opponent: exd5 hands the e-file to the rook on e8', () => {
 		expect(detectMoveEffects('r3r1k1/ppp2ppp/8/3p4/4P3/8/PPP2PPP/R3R1K1 w - - 0 20', 'e4d5', 'a1d1', false)).toContain('opened_file_for_opponent');
+	});
+	it('opened_file_for_opponent through the reply: 20.e4 fxe4 opens the f-file onto f2 (Sämisch–Nimzowitsch), named before the hole', () => {
+		expect(openedFile(SAMISCH_E4.fen, 'e2e4', 'f5e4')).toEqual({ file: 'f', target: 'f2', king: false, by: 'f5e4' });
+		expect(detectMoveEffects(SAMISCH_E4.fen, 'e2e4', 'g2f3', false, 'f5e4')).toEqual(['opened_file_for_opponent', 'created_hole']);
+		// without the reply, or when the reply doesn't take with a pawn, no file opens
+		expect(openedFile(SAMISCH_E4.fen, 'e2e4')).toBeNull();
+		expect(openedFile(SAMISCH_E4.fen, 'e2e4', 'h5f6')).toBeNull();
+	});
+	it('opened_file_toward_king: the same capture with the king on the f-file', () => {
+		const fen = 'r4rk1/6pp/8/5p2/8/8/4P1PP/R4K2 w - - 0 1';
+		expect(openedFile(fen, 'e2e4', 'f5e4')).toEqual({ file: 'f', target: 'f1', king: true, by: 'f5e4' });
+		expect(detectMoveEffects(fen, 'e2e4', 'a1a7', false, 'f5e4')).toContain('opened_file_toward_king');
 	});
 	it('gave_up_outpost: d5 takes away the pawn that guarded e5', () => {
 		expect(detectMoveEffects('4k3/pp6/8/8/3P4/8/PP3PPP/4K3 w - - 0 30', 'd4d5', 'e1e2', false)).toContain('gave_up_outpost');

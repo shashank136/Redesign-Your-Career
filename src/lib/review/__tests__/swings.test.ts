@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseGame, type Ply } from '../game';
-import { findSwings, lineToSan, MATE_CP, tagSwing, winPercent } from '../swings';
-import { evalsFor, IMMORTAL_GAME, MOCKUP_FEN, MOCKUP_GAME, OPERA_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS } from './fixtures';
+import { findSwings, lineToSan, MATE_CP, SLIDE_DROP, tagSwing, winPercent } from '../swings';
+import { evalsFor, IMMORTAL_GAME, MOCKUP_FEN, MOCKUP_GAME, OPERA_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS, SAMISCH_GAME, SAMISCH_MARKS } from './fixtures';
 
 const plies = (pgn: string): Ply[] => {
 	const g = parseGame(pgn);
@@ -45,12 +45,36 @@ describe('findSwings', () => {
 		expect(swings[1].winBefore).toBeCloseTo(63.5, 1);
 	});
 
+	it('a slow slide: three small drops in a row that add up to 10 points get a card of their own (Opera game, Black)', () => {
+		const p = plies(OPERA_GAME);
+		const evals = evalsFor(p, { 17: 0, 18: 30, 19: 30, 20: 80, 21: 80, 22: 120, 23: 1500, 24: 1500, 25: 1500, 26: MATE_CP }); // 2.8 + 4.5 + 3.6
+		evals[33] = { cp: -MATE_CP, pv: [] };
+		const { swings, closest } = findSwings(p, evals, 'b');
+		expect(closest).toBe(false);
+		expect(swings).toHaveLength(1);
+		const [s] = swings;
+		expect([`${s.ply.moveNumber}...${s.ply.san}`, `${s.slide!.last.moveNumber}...${s.slide!.last.san}`, s.tag]).toEqual(['9...b5', '11...Nbd7', 'positional']);
+		expect(s.drop).toBeGreaterThanOrEqual(SLIDE_DROP);
+		expect(s.slide!.moves).toEqual(p.slice(s.ply.index, s.slide!.last.index + 1).map((x) => x.uci)); // every move of the stretch, both sides
+		expect(s.slide!.endCp).toBe(-120); // the user's score after the last move
+	});
+
+	it('Sämisch–Nimzowitsch (White, real evals): 20.e4 is the big drop, and the slow slide before it is 13.Nxc6–17.Qd1', () => {
+		const p = plies(SAMISCH_GAME);
+		const { swings, closest } = findSwings(p, evalsFor(p, SAMISCH_MARKS), 'w');
+		expect(closest).toBe(false);
+		expect(swings.map((s) => `${s.ply.moveNumber}.${s.ply.san}${s.slide ? `–${s.slide.last.moveNumber}.${s.slide.last.san}` : ''} ${s.drop.toFixed(1)}`)).toEqual(['13.Nxc6–17.Qd1 17.0', '20.e4 14.9']);
+		// 17.Qd1–19.Rg1 loses only 7.6 between them by this engine (18.Nb1 even gains), short of SLIDE_DROP; 22–25 come after the big drop
+		const drops = Object.fromEntries(p.filter((x) => x.color === 'w' && x.moveNumber >= 17 && x.moveNumber <= 19).map((x) => [x.san, winPercent(SAMISCH_MARKS[x.index]) - winPercent(SAMISCH_MARKS[x.index + 1])]));
+		expect(Object.values(drops).reduce((a, b) => a + b, 0)).toBeLessThan(SLIDE_DROP);
+	});
+
 	it('Opera game (Black): no drop of 8+ in a live position gives the single closest one', () => {
 		const p = plies(OPERA_GAME);
 		const evals = evalsFor(p, {
 			17: 0, 18: 30, //   9...b5: drop ≈ 2.8
 			19: 30, 20: 80, //  10...cxb5: drop ≈ 4.5 (the closest)
-			21: 80, 22: 120, // 11...Nbd7: drop ≈ 3.6
+			21: 80, 22: 95, //  11...Nbd7: drop ≈ 1.3 (8.6 in all: short of a slow slide)
 			23: 1500, 24: 1500, 25: 1500, 26: MATE_CP, // lost from here on: skipped
 		});
 		evals[33] = { cp: -MATE_CP, pv: [] }; // checkmated: "score mate 0"

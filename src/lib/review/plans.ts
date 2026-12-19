@@ -20,6 +20,8 @@ export interface Theme {
 	squares: string[];
 	/** trades only: true when it swaps off the side's bad bishop or the opponent's outpost piece, false for the reverse */
 	good?: boolean;
+	/** themes of one piece: the square it stood on at the start of the line, so a route and the trade it ends in group together */
+	piece?: string;
 }
 
 const PIECE: Record<string, string> = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight', k: 'king', p: 'pawn' };
@@ -72,6 +74,16 @@ export function lineThemes(fen: string, uci: string[], side: Color = new Chess(f
 	const endgame = isEndgame(fen);
 	let king: { from: string; to: string; ply: number; color: Color } | null = null;
 	let traded = -1; // the last ply of the last trade, so a recapture isn't counted as a second one
+	// where each piece stood at the start of the line: of the piece that moves on each ply, and of the one it takes
+	const at = new Map<string, string>();
+	const movedFrom: string[] = [];
+	const takenFrom: (string | undefined)[] = [];
+	for (const m of moves) {
+		movedFrom.push(at.get(m.from) ?? m.from);
+		takenFrom.push(m.captured ? (at.get(m.to) ?? m.to) : undefined);
+		at.delete(m.from);
+		at.set(m.to, movedFrom.at(-1)!);
+	}
 
 	moves.forEach((m, i) => {
 		const before = i === 0 ? fen : moves[i - 1].after;
@@ -113,10 +125,10 @@ export function lineThemes(fen: string, uci: string[], side: Color = new Chess(f
 			routes.set(m.to, route);
 			if (m.piece === 'r' && fileOf(m.from) !== fileOf(m.to) && pawnsOn(after, side, fileOf(m.to)) === 0) {
 				const open = pawnsOn(after, other(side), fileOf(m.to)) === 0;
-				out.push({ kind: 'rook_to_file', key: `rook_to_file:${fileOf(m.to)}`, moves: longMove(m), text: `a rook to the ${open ? 'open' : 'half-open'} ${fileOf(m.to)}-file`, ply: i, squares: [m.to] });
+				out.push({ kind: 'rook_to_file', key: `rook_to_file:${fileOf(m.to)}`, moves: longMove(m), text: `a rook to the ${open ? 'open' : 'half-open'} ${fileOf(m.to)}-file`, ply: i, squares: [m.to], piece: movedFrom[i] });
 			}
 			if ((m.piece === 'n' || m.piece === 'b') && outpostSquares(m.after, side).includes(m.to))
-				out.push({ kind: 'outpost_reached', key: `outpost_reached:${m.to}`, moves: longMove(m), text: `a ${PIECE[m.piece]} on the ${m.to} outpost`, ply: i, squares: [m.to] });
+				out.push({ kind: 'outpost_reached', key: `outpost_reached:${m.to}`, moves: longMove(m), text: `a ${PIECE[m.piece]} on the ${m.to} outpost`, ply: i, squares: [m.to], piece: movedFrom[i] });
 		}
 
 		// a trade: a capture of a piece, taken straight back on the same square
@@ -133,7 +145,7 @@ export function lineThemes(fen: string, uci: string[], side: Color = new Chess(f
 			const took = mine ? { piece: t.first.captured!, square: t.first.to } : { piece: t.first.piece, square: t.first.from };
 			const good = badBishopSquares(t.at, side).includes(gave.square) || outpostSquares(t.at, other(side)).includes(took.square) ? true : badBishopSquares(t.at, other(side)).includes(took.square) || outpostSquares(t.at, side).includes(gave.square) ? false : undefined;
 			const text = good === true ? (gave.piece === 'b' && badBishopSquares(t.at, side).includes(gave.square) ? `trading off the bad bishop on ${gave.square}` : `trading off the ${PIECE[took.piece]} on the ${took.square} outpost`) : good === false ? `trading the ${PIECE[gave.piece]} for the bad bishop on ${took.square}` : `trading the ${gave.square} ${PIECE[gave.piece]} for the ${took.square} ${PIECE[took.piece]}`;
-			out.push({ kind: 'trade', key: `trade:${gave.piece}-${took.piece}`, moves: `${longMove(t.first)} ${longMove(t.back)}`, text, ply: t.ply, good, squares: [gave.square, took.square] });
+			out.push({ kind: 'trade', key: `trade:${gave.piece}-${took.piece}`, moves: `${longMove(t.first)} ${longMove(t.back)}`, text, ply: t.ply, good, squares: [gave.square, took.square], piece: mine ? movedFrom[t.ply] : takenFrom[t.ply] });
 		}
 	});
 
@@ -142,12 +154,12 @@ export function lineThemes(fen: string, uci: string[], side: Color = new Chess(f
 		const end = r.path.at(-1)!;
 		const outpost = outpostSquares(moves.at(-1)?.after ?? fen, side).includes(end) && (r.piece === 'n' || r.piece === 'b');
 		const moves_ = `${side === 'b' ? '…' : ''}${r.piece.toUpperCase()}${r.path.join('-')}`;
-		out.push({ kind: 'piece_route', key: `piece_route:${r.piece}:${end}`, moves: moves_, text: `the ${PIECE[r.piece]} heading for ${outpost ? `the ${end} outpost` : end}`, ply: r.ply, squares: r.path });
+		out.push({ kind: 'piece_route', key: `piece_route:${r.piece}:${end}`, moves: moves_, text: `the ${PIECE[r.piece]} heading for ${outpost ? `the ${end} outpost` : end}`, ply: r.ply, squares: r.path, piece: r.path[0] });
 	}
 	// every square a piece goes to, one move is enough: lines that agree on it share a key square (lowest priority)
 	for (const r of [...done, ...routes.values()])
 		for (let j = 1; r.color === side && j < r.path.length; j++)
-			out.push({ kind: 'piece_to', key: `piece_to:${r.piece}:${r.path[j]}`, moves: `${side === 'b' ? '…' : ''}${r.piece.toUpperCase()}${r.path[j - 1]}-${r.path[j]}`, text: `a ${PIECE[r.piece]} on ${r.path[j]}`, ply: r.ply, squares: [r.path[j - 1], r.path[j]] });
+			out.push({ kind: 'piece_to', key: `piece_to:${r.piece}:${r.path[j]}`, moves: `${side === 'b' ? '…' : ''}${r.piece.toUpperCase()}${r.path[j - 1]}-${r.path[j]}`, text: `a ${PIECE[r.piece]} on ${r.path[j]}`, ply: r.ply, squares: [r.path[j - 1], r.path[j]], piece: r.path[0] });
 	const k = king as { from: string; to: string; ply: number } | null;
 	if (k && k.to !== k.from) out.push({ kind: 'king_activation', key: 'king_activation', moves: `${side === 'b' ? '…' : ''}K${k.from}-${k.to}`, text: `the king walking up to ${k.to}`, ply: k.ply, squares: [k.from, k.to] });
 	return out.sort((a, b) => a.ply - b.ply);
@@ -224,7 +236,7 @@ export function prophylaxis(fen: string, line: string[], idea: string): Theme | 
 	};
 	const stopped = !now || now.captured !== want.captured || (lost(now) && !lost(want));
 	if (!stopped) return null;
-	return { kind: 'prophylaxis', key: `prophylaxis:${idea}`, moves: longMove(own), text: `stopping ${longMove(want)}`, ply: 0, squares: [own.from, own.to, want.to] };
+	return { kind: 'prophylaxis', key: `prophylaxis:${idea}`, moves: longMove(own), text: `stopping ${longMove(want)}`, ply: 0, squares: [own.from, own.to, want.to], ...(own.piece === 'p' ? {} : { piece: own.from }) };
 }
 
 /**
@@ -252,19 +264,43 @@ export function pawnsPoint(fen: string, side: Color): 'queenside' | 'kingside' |
 }
 
 export interface Plan {
-	/** themes in at least CONSENSUS of the lines, in the order of `line`; empty when the lines agree on nothing */
+	/** the themes of the chosen groups (main first), at most MAX_THEMES; empty when the lines agree on nothing */
 	themes: Theme[];
+	/** the same themes by piece or pawn break, the main one first; at most MAX_GROUPS */
+	groups: Theme[][];
 	/** the side to move's moves in all the lines, by board side (a-c, d-e, f-h) */
 	moves: Record<BoardSide, number>;
-	/** where most of those moves go; null on a tie */
+	/** where the main group plays (its key square's side of the board) */
 	side: BoardSide | null;
 	/** the opponent's themes 2 of the 3 lines share (their plan inside the same lines), most important first */
 	theirs: Theme[];
+	/** squares the opponent's pieces head for (their plan and their idea), for "cover e4 before Black's knight gets there" */
+	wants: { square: string; piece: string }[];
 	/** where the side's locked pawn chain points; null without one */
 	pawnsPoint: 'queenside' | 'kingside' | null;
-	/** the line with the most shared themes (UCI, at most PLAN_PLIES) and the position at its end: the target position */
+	/** the line with the most shared themes (UCI, at most PLAN_PLIES): the moves the AI may name in the plan */
 	line: string[];
+	/** the start of `line` up to the setup, stopped before the opponent gains something, and the position there: the target setup */
+	setup: string[];
 	target: string;
+}
+
+/** At most this many groups (one piece's route and trade, one pawn break …) make the plan sentence. */
+export const MAX_GROUPS = 2;
+/** The square a theme is about: where a route or trade ends, the pawn a break hits, the piece a kick hits. */
+export function keySquare(t: Theme): string {
+	switch (t.kind) {
+		case 'trade':
+			return t.squares[1];
+		case 'pawn_break':
+			return t.key.split(':')[1]; // the enemy pawn it goes for
+		case 'pawn_kick':
+			return t.squares[1];
+		case 'prophylaxis':
+			return t.squares[2];
+		default:
+			return t.squares.at(-1)!;
+	}
 }
 
 /** The plan in MultiPV lines from `fen` (side to move's): themes 2 of 3 lines share, and where on the board the moves go. `idea` is the opponent's idea line, for prophylaxis. */
@@ -282,29 +318,102 @@ export function extractPlan(fen: string, lines: string[][], idea: string[] = [])
 	const shared = (t: Theme) => count.get(t.key)! >= CONSENSUS;
 	const score = per.map((themes) => new Set(themes.filter(shared).map((t) => t.key)).size);
 	const best = score.indexOf(Math.max(...score));
-	const themes: Theme[] = [];
-	for (const t of [...per[best], ...per.flat()]) if (shared(t) && !themes.some((x) => x.key === t.key)) themes.push(t);
+	const all: Theme[] = [];
+	for (const t of [...per[best], ...per.flat()]) if (shared(t) && !all.some((x) => x.key === t.key)) all.push(t);
 	// a key square adds nothing when a bigger theme (route, file, outpost …) already uses that square
-	const covered = (t: Theme) => t.kind === 'piece_to' && themes.some((x) => x.kind !== 'piece_to' && x.squares.includes(t.squares[1]));
-	themes.splice(0, themes.length, ...themes.filter((t) => !covered(t)).sort(byPriority).slice(0, MAX_THEMES));
+	const covered = (t: Theme) => t.kind === 'piece_to' && all.some((x) => x.kind !== 'piece_to' && x.squares.includes(t.squares[1]));
+	const kept = all.filter((t) => !covered(t));
 	// the opponent's side of the same lines: their breaks, routes and files, not single moves or trades (ours already count those)
 	const theirs = consensus(cut.map((ms) => lineThemes(fen, ms.map((m) => m.lan), other(side)).filter((t) => t.kind !== 'piece_to' && t.kind !== 'trade')))
 		.sort(byPriority)
 		.filter((t, i, all) => all.findIndex((x) => x.moves === t.moves) === i)
 		.slice(0, MAX_THEIRS);
+	const passed = ideaFen(fen);
+	const ideaRoutes = passed ? lineThemes(passed, idea.slice(0, 10)).filter((t) => t.kind === 'piece_route') : [];
+	const wants = [...theirs, ...ideaRoutes]
+		.filter((t) => t.kind === 'piece_route' || t.kind === 'outpost_reached')
+		.map((t) => ({ square: t.squares.at(-1)!, piece: t.kind === 'piece_route' ? t.key.split(':')[1] : new Chess(fen).get(t.squares[0] as Square)?.type ?? 'n' }))
+		.filter((w, i, all) => all.findIndex((x) => x.square === w.square) === i);
+
+	// one group per piece (its route, the trade it ends in, its squares) or per pawn move; the main one is what most lines share
+	// scored with the key squares a bigger theme covers too (the bishop's f4 counts for its route), shown without them
+	const byGroup = new Map<string, Theme[]>();
+	for (const t of all) byGroup.set(t.piece ?? t.key, [...(byGroup.get(t.piece ?? t.key) ?? []), t]);
+	// a piece that only steps to a square backing a pawn break (a rook to its file, a bishop hitting its pawn) is part of that break's plan
+	for (const brk of all.filter((t) => t.kind === 'pawn_break' && byGroup.has(t.key))) {
+		const target = keySquare(brk);
+		for (const [k, g] of [...byGroup.entries()]) {
+			if (k !== g[0].piece || !g.every((t) => t.kind === 'piece_to' || t.kind === 'rook_to_file')) continue;
+			const rook = new Chess(fen).get(k as Square)?.type === 'r' && g.some((t) => t.squares.at(-1)![0] === brk.squares[0][0]);
+			if (rook || g.some((t) => covers(fen, t, target))) {
+				byGroup.set(brk.key, [...byGroup.get(brk.key)!, ...g]);
+				byGroup.delete(k);
+			}
+		}
+	}
+	const strong = (g: Theme[]) => (g.some((t) => t.kind !== 'piece_to') ? 1 : 0);
+	const top = (g: Theme[]) => Math.max(...g.map((t) => count.get(t.key)!));
+	const sum = (g: Theme[]) => g.reduce((n, t) => n + count.get(t.key)!, 0);
+	const rank = (g: Theme[]) => Math.min(...g.map((t) => PRIORITY.indexOf(t.kind)));
+	const stops = (g: Theme[]) => (g.some((t) => t.kind !== 'trade' && wants.some((w) => covers(fen, t, w.square))) ? 1 : 0);
+	const groups = [...byGroup.values()].sort((a, b) => top(b) - top(a) || strong(b) - strong(a) || sum(b) - sum(a) || rank(a) - rank(b));
+	const main = groups.shift();
+	// the second group: the one that also stops what the opponent wants, if any
+	groups.sort((a, b) => top(b) - top(a) || stops(b) - stops(a) || strong(b) - strong(a) || sum(b) - sum(a) || rank(a) - rank(b));
+	const chosen = (main ? [main, ...groups.slice(0, MAX_GROUPS - 1)] : []).map((g) => g.filter((t) => kept.includes(t)).sort(byPriority)).filter((g) => g.length);
+	const themes = chosen.flat().slice(0, MAX_THEMES);
+
 	const moves: Record<BoardSide, number> = { queenside: 0, centre: 0, kingside: 0 };
 	for (const ms of cut) for (const m of ms) if (m.color === side) moves[boardSide(m.to)]++;
-	const top = Math.max(...Object.values(moves));
-	const leaders = (Object.keys(moves) as BoardSide[]).filter((k) => moves[k] === top);
+	const setup = setupLine(cut[best], themes, wants, side);
 	return {
 		themes,
+		groups: chosen.map((g) => g.filter((t) => themes.includes(t))),
 		moves,
-		side: leaders.length === 1 ? leaders[0] : null,
+		side: main ? boardSide(keySquare(main[0])) : null,
 		theirs,
+		wants,
 		pawnsPoint: pawnsPoint(fen, side),
 		line: cut[best].map((m) => m.lan),
-		target: cut[best].at(-1)?.after ?? fen,
+		setup: setup.map((m) => m.lan),
+		target: setup.at(-1)?.after ?? fen,
 	};
+}
+
+/** Whether the piece of a theme ends on a square that attacks `square` (or stands on it). */
+export function covers(fen: string, t: Theme, square: string): boolean {
+	const end = t.squares.at(-1)!;
+	if (end === square) return true;
+	const g = new Chess(fen);
+	const piece = g.get((t.piece ?? t.squares[0]) as Square);
+	if (!piece || t.kind === 'pawn_break' || t.kind === 'pawn_kick') return false;
+	// the piece alone on its end square: does it attack `square`?
+	const lone = new Chess();
+	lone.clear();
+	lone.put(piece, end as Square);
+	for (const sq of g.board().flat()) if (sq && sq.square !== t.piece && sq.square !== end && sq.type !== 'k') lone.put({ type: sq.type, color: sq.color }, sq.square);
+	return lone.attackers(square as Square, piece.color).includes(end as Square);
+}
+
+/**
+ * The target setup: the line up to the last move of the plan's themes, stopped before the opponent gains something
+ * (takes material that isn't a recapture, or reaches a square they want), and always ending on the side's own move.
+ */
+function setupLine(line: Move[], themes: Theme[], wants: { square: string }[], side: Color): Move[] {
+	const last = Math.max(-1, ...themes.map((t) => t.ply + (t.kind === 'trade' ? 1 : 0)));
+	const recapture = (i: number) => !!line[i].captured && !!line[i - 1]?.captured && line[i - 1].to === line[i].to;
+	let end = Math.min(line.length - 1, last);
+	for (let i = 0; i <= end; i++) {
+		const m = line[i];
+		if (m.color === side) continue;
+		if ((m.captured && !recapture(i)) || wants.some((w) => w.square === m.to)) {
+			end = i - 1;
+			break;
+		}
+	}
+	// it ends on the side's own move, or on the recapture that finishes one of its trades
+	while (end >= 0 && line[end].color !== side && !recapture(end)) end--;
+	return line.slice(0, end + 1);
 }
 
 /** Whether the plan uses an imbalance: it touches the imbalance's squares, or works on it (a rook to its file, a trade of the bad bishop …). */

@@ -9,6 +9,10 @@ export const OPENING_MOVES = 8;
 /** A drop must be at least this many win-% points to count as a turning point. */
 export const MIN_DROP = 8;
 export const MAX_SWINGS = 3;
+/** A slow slide: at least SLIDE_MOVES (at most SLIDE_MAX) of the user's moves in a row, none a big drop, losing SLIDE_DROP win-% points between them. */
+export const SLIDE_MOVES = 3;
+export const SLIDE_MAX = 5;
+export const SLIDE_DROP = 10;
 /** Positions already decided (mover under 10% or over 90%) are skipped. */
 const DECIDED_LOW = 10;
 const DECIDED_HIGH = 90;
@@ -36,6 +40,8 @@ export interface Swing {
 	threat?: Eval;
 	/** positional turning points: the engine's 3 best lines (MultiPV) from the position before the move, for the plan */
 	lines?: string[][];
+	/** a slow slide: `ply` is its first move; its last move, every move of the stretch (UCI) and the user's score after the last one */
+	slide?: { last: Ply; moves: string[]; endCp: number };
 }
 
 export interface SwingResult {
@@ -101,22 +107,58 @@ export function tagSwing(fen: string, pv: string[], from = fen): SwingTag {
  */
 export function findSwings(plies: Ply[], evals: (Eval | undefined)[], user: Color): SwingResult {
 	const candidates: Swing[] = [];
+	const all: Swing[] = []; // every reviewed move of the user's, the engine's own choices too, for slow slides
 	for (const ply of plies) {
 		if (ply.color !== user || ply.moveNumber <= OPENING_MOVES) continue;
 		const before = evals[ply.index];
 		const after = evals[ply.index + 1];
-		if (!before || !after || before.pv[0] === ply.uci) continue; // the engine's own first choice is never a turning point
+		if (!before || !after) continue;
 		const winBefore = winPercent(before.cp);
 		const winAfter = 100 - winPercent(after.cp);
-		candidates.push({ ply, before, after, winBefore, winAfter, drop: winBefore - winAfter, tag: 'positional' });
+		const swing: Swing = { ply, before, after, winBefore, winAfter, drop: winBefore - winAfter, tag: 'positional' };
+		all.push(swing);
+		if (before.pv[0] !== ply.uci) candidates.push(swing); // the engine's own first choice is never a turning point
 	}
 	const live = candidates.filter((s) => s.winBefore >= DECIDED_LOW && s.winBefore <= DECIDED_HIGH);
 	const bySize = (a: Swing, b: Swing) => b.drop - a.drop;
 	let picked = live.filter((s) => s.drop >= MIN_DROP).sort(bySize).slice(0, MAX_SWINGS);
-	const closest = picked.length === 0;
+	const firstBig = Math.min(Infinity, ...picked.map((s) => s.ply.index));
+	const slide = picked.length < MAX_SWINGS ? findSlide(all, plies, evals, firstBig) : null;
+	const closest = picked.length === 0 && !slide;
 	if (closest) picked = (live.length ? live : candidates).sort(bySize).slice(0, 1);
 	return {
 		closest,
-		swings: picked.sort((a, b) => a.ply.index - b.ply.index).map((s) => ({ ...s, tag: tagSwing(s.ply.after, s.after.pv, s.ply.before) })),
+		swings: [...picked.map((s) => ({ ...s, tag: tagSwing(s.ply.after, s.after.pv, s.ply.before) })), ...(slide ? [slide] : [])].sort((a, b) => a.ply.index - b.ply.index),
+	};
+}
+
+/**
+ * The slow slide that hurt most before the game's first big drop (anywhere when there is none): SLIDE_MOVES to SLIDE_MAX of the
+ * user's moves in a row, none a big drop and all played while the game was still open, whose drops add up to SLIDE_DROP or
+ * more, starting and ending with a move that lost something (the first one not the engine's choice). Null when there is none.
+ */
+export function findSlide(moves: Swing[], plies: Ply[], evals: (Eval | undefined)[], before = Infinity): Swing | null {
+	let best: { from: number; to: number; sum: number } | null = null;
+	for (let i = 0; i < moves.length; i++)
+		for (let n = SLIDE_MOVES; n <= SLIDE_MAX && i + n <= moves.length; n++) {
+			const run = moves.slice(i, i + n);
+			const a = run[0];
+			const z = run[n - 1];
+			if (z.ply.index >= before || z.ply.moveNumber - a.ply.moveNumber !== n - 1) break; // past the big drop, or a gap
+			if (run.some((m) => m.drop >= MIN_DROP || m.winBefore < DECIDED_LOW || m.winBefore > DECIDED_HIGH)) break; // a big drop, or the game already decided
+			if (a.drop <= 0 || z.drop <= 0 || a.before.pv[0] === a.ply.uci) continue;
+			const sum = run.reduce((t, m) => t + m.drop, 0);
+			if (sum >= SLIDE_DROP && (!best || sum > best.sum)) best = { from: i, to: i + n - 1, sum };
+		}
+	if (!best) return null;
+	const a = moves[best.from];
+	const z = moves[best.to];
+	const end = evals[z.ply.index + 1]!;
+	return {
+		...a,
+		winAfter: z.winAfter,
+		drop: best.sum,
+		tag: 'positional',
+		slide: { last: z.ply, moves: plies.slice(a.ply.index, z.ply.index + 1).map((p) => p.uci), endCp: -end.cp },
 	};
 }

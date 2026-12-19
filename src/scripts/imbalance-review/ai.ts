@@ -91,7 +91,9 @@ export async function polish(root: HTMLElement, facts: GameFacts, say: (text: st
 	const config = (await fetch('/api/review')
 		.then((r) => (r.ok ? r.json() : null))
 		.catch(() => null)) as { enabled?: boolean; siteKey?: string } | null;
-	if (!config?.enabled || !config.siteKey || !facts.positions.length) return say(STATUS.off);
+	// slow slides stay rule-based: the server checks single moves only
+	const sent = facts.positions.filter((p) => !p.slide);
+	if (!config?.enabled || !config.siteKey || !sent.length) return say(STATUS.off);
 	say(STATUS.working);
 	let t: string;
 	try {
@@ -99,7 +101,7 @@ export async function polish(root: HTMLElement, facts: GameFacts, say: (text: st
 	} catch {
 		return void (current() && say(STATUS.bot_check));
 	}
-	const positions = facts.positions.map(({ id, fen, played, line, reply, evalBefore, evalAfter, idea, planLines }) => ({ id, fen, played, line, reply, evalBefore, evalAfter, idea, planLines }));
+	const positions = sent.map(({ id, fen, played, line, reply, evalBefore, evalAfter, idea, planLines }) => ({ id, fen, played, line, reply, evalBefore, evalAfter, idea, planLines }));
 	const res = await fetch('/api/review', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ side: facts.side, token: t, positions }) }).catch(() => null);
 	const data = (await res?.json().catch(() => null)) as { reviews?: ({ id: number } & Review)[]; fallback?: string } | null;
 	if (!current()) return;

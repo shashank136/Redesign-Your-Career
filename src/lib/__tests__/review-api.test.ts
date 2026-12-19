@@ -8,7 +8,7 @@ import { Chess } from 'chess.js';
 import { ideaFen } from '../review/plans';
 import { lineToSan } from '../review/swings';
 import { firstObject, MAX_BODY, movesIn, parseAiReviews, parseReviewRequest } from '../review/validate';
-import { evalsFor, MOCKUP_FEN, READER_GAME_BLACK, READER_MARKS, READER_PVS } from '../review/__tests__/fixtures';
+import { evalsFor, MOCKUP_FEN, READER_GAME_BLACK, READER_MARKS, READER_PVS, SAMISCH_E4 } from '../review/__tests__/fixtures';
 
 const POS = { id: 1, fen: MOCKUP_FEN, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], reply: ['Nxd7'], evalBefore: 188, evalAfter: 45 };
 const BODY = { side: 'w', token: 'tok', positions: [POS] };
@@ -132,6 +132,13 @@ describe('the plan and the opponent\'s idea: only moves cross the wire, the serv
 	it('keeps the plan: Plan text moves only from the consensus line, and the break still named', () => {
 		expect(parseAiReviews(answer({ plan: 'Play Nf2 and then bxc5 on the queenside.' }), facts())).toBe('move:plan:Nf2');
 		expect(parseAiReviews(answer({ plan: 'Play Be3 and keep the pieces on.' }), facts())).toBe('plan:dropped:pawn_break');
+	});
+
+	it('a route named by any square it goes to counts as kept ("with Bf4" for d2-f4-d6); dropping it is still refused', () => {
+		const e4 = [buildFacts(SAMISCH_E4)];
+		const plan = (text: string) => parseAiReviews(JSON.stringify({ positions: [{ id: 1, ...REVIEW, better: 'Bf3 was better.', miss: 'e4 opened the f-file.', plan: text }] }), e4);
+		expect(plan("Trade off your bad dark bishop with Bf4, and cover e4 with Bf3 before Black's knight gets there.")).toBeInstanceOf(Map);
+		expect(plan('Cover e4 with Bf3 and wait.')).toBe('plan:dropped:piece_route');
 	});
 
 	it('the largest request (3 turning points, every line at its limit, the longest token) stays under 8 KB', () => {

@@ -32,6 +32,8 @@ export interface PositionInput {
 	idea?: string[];
 	/** positional turning points: the engine's 3 best lines from `fen` (MultiPV, at most PLAN_PLIES each), SAN */
 	planLines?: string[][];
+	/** a slow slide (swings.ts): every move of the stretch from `fen`, SAN, starting and ending with the user's; `evalAfter` is after the last one. Browser only: never sent to /api/review */
+	slide?: string[];
 }
 
 export interface PositionFacts extends PositionInput {
@@ -86,7 +88,7 @@ export function buildFacts(input: PositionInput): PositionFacts {
 	const after = game.move(played.san[0]).after;
 	const reply = playLine(after, input.reply);
 	if (!reply) throw new Error('illegal move in facts');
-	const tag = tagSwing(after, reply.uci, input.fen);
+	const tag = input.slide ? 'positional' : tagSwing(after, reply.uci, input.fen);
 	const passed = ideaFen(input.fen);
 	const idea = passed && input.idea?.length ? playLine(passed, input.idea) : null;
 	const lines = (input.planLines ?? []).map((l) => playLine(input.fen, l));
@@ -101,7 +103,7 @@ export function buildFacts(input: PositionInput): PositionFacts {
 		best: line.san[0],
 		tag,
 		imbalances: detectImbalances(input.fen, side),
-		effects: detectMoveEffects(input.fen, played.uci[0], line.uci[0], tag === 'tactical'),
+		effects: detectMoveEffects(input.fen, played.uci[0], line.uci[0], tag === 'tactical', reply.uci[0]),
 		tactics: detectTactics(input.fen, played.uci[0]),
 		idea: idea?.san ?? [],
 		planLines: lines.map((l) => l!.san),
@@ -109,7 +111,8 @@ export function buildFacts(input: PositionInput): PositionFacts {
 		ideaUci: idea?.uci[0] ?? null,
 		plan: tag === 'positional' ? extractPlan(input.fen, lines.map((l) => l!.uci), idea?.uci) : null,
 	};
-	return { ...facts, step: skippedStep(facts) };
+	// a slide is a plan missing over several moves: the imbalances step
+	return { ...facts, step: input.slide ? 4 : skippedStep(facts) };
 }
 
 /** The input for a turning point found in the browser; null when the engine gave no line. */
@@ -120,5 +123,6 @@ export function swingInput(swing: Swing, id: number): PositionInput | null {
 	const passed = ideaFen(swing.ply.before);
 	const idea = passed && swing.threat ? lineToSan(passed, swing.threat.pv.slice(0, MAX_IDEA)) : [];
 	const planLines = (swing.lines ?? []).slice(0, MAX_PLAN_LINES).map((l) => lineToSan(swing.ply.before, l.slice(0, PLAN_PLIES))).filter((l) => l.length);
-	return { id, fen: swing.ply.before, played: swing.ply.san, line, reply, evalBefore: swing.before.cp, evalAfter: -swing.after.cp, idea, planLines };
+	const slide = swing.slide ? { slide: lineToSan(swing.ply.before, swing.slide.moves), evalAfter: swing.slide.endCp } : {};
+	return { id, fen: swing.ply.before, played: swing.ply.san, line, reply, evalBefore: swing.before.cp, evalAfter: -swing.after.cp, idea, planLines, ...slide };
 }

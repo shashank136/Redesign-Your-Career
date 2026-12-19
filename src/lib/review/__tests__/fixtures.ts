@@ -37,6 +37,34 @@ export const READER_PVS = {
 	37: ['a8d8', 'd5b4', 'c5b4', 'f1d1', 'd8d5', 'a1c1'],
 	38: ['d5b4', 'a7a5', 'b4c2', 'f8d8', 'f1d1', 'd4d3'],
 };
+/** Sämisch–Nimzowitsch, Copenhagen 1923 ("the Immortal Zugzwang Game"), reviewed as White. */
+export const SAMISCH_GAME =
+	'1. d4 Nf6 2. c4 e6 3. Nf3 b6 4. g3 Bb7 5. Bg2 Be7 6. Nc3 O-O 7. O-O d5 8. Ne5 c6 9. cxd5 cxd5 10. Bf4 a6 11. Rc1 b5 12. Qb3 Nc6 ' +
+	'13. Nxc6 Bxc6 14. h3 Qd7 15. Kh2 Nh5 16. Bd2 f5 17. Qd1 b4 18. Nb1 Bb5 19. Rg1 Bd6 20. e4 fxe4 21. Qxh5 Rxf2 22. Qg5 Raf8 ' +
+	'23. Kh1 R8f5 24. Qe3 Bd3 25. Rce1 h6 0-1';
+/** Its real evals from move 9 on (Node's build of the browser's Stockfish, depth 18 / 1.5 s), White's point of view. */
+export const SAMISCH_MARKS: Record<number, number> = {
+	16: 85, 17: 6, 18: 5, 19: 0, 20: 40, 21: 32, 22: 31, 23: 0, 24: 27, 25: 9, 26: 9, 27: -43, 28: -46, 29: -91, 30: -96, 31: -107, 32: -15,
+	33: -75, 34: -76, 35: -66, 36: -71, 37: -105, 38: -93, 39: -276, 40: -261, 41: -286, 42: -294, 43: -393, 44: -394, 45: -466, 46: -450,
+	47: -623, 48: -558, 49: -592, 50: -567,
+};
+/** The position before 20.e4, and the engine's facts there (depth 16): its line, its reply to 20.e4, Black's idea and three plan lines. */
+export const SAMISCH_E4 = {
+	id: 1,
+	fen: 'r4rk1/3q2pp/p2bp3/1b1p1p1n/1p1P4/6PP/PP1BPPBK/1NRQ2R1 w - - 4 20',
+	played: 'e4',
+	line: ['Bf3', 'Nf6', 'Bf4', 'Ne4', 'Bxd6', 'Qxd6'],
+	reply: ['fxe4', 'Qxh5', 'Rxf2', 'a3', 'bxa3', 'bxa3'],
+	evalBefore: -76,
+	evalAfter: -215,
+	idea: ['f4', 'Bf3', 'fxg3+', 'fxg3', 'Qf7', 'a3', 'bxa3', 'bxa3', 'Qg6'],
+	planLines: [
+		'Bf3 Nf6 Bf4 Ne4 Bxd6 Qxd6 Kg2 a5 e3 Rac8 Nd2 Qa6'.split(' '),
+		'a3 a5 Bf3 Nf6 Bf4 Ne4 Qb3 Nxf2 axb4 axb4 Bxd5 exd5'.split(' '),
+		'Qe1 a5 Bf3 Nf6 Bf4 Ne4 Nd2 a4 Bxd6 Qxd6 Bg2 a3'.split(' '),
+	],
+};
+
 export const SCHOLARS_MATE = '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#';
 
 /**
