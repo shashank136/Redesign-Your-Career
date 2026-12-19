@@ -2,12 +2,20 @@
 // cards (positions built in the browser). This only redraws the pieces.
 import { describeBoard, parseBoard, square } from '../lib/chess-board';
 
+/** An arrow on the board: the reader's move, the engine's best move, or the opponent's refutation. */
+export interface Arrow {
+	from: string;
+	to: string;
+	kind: 'played' | 'best' | 'refute';
+}
+
 export interface Step {
 	fen: string;
 	/** squares in sun (the last move, or the engine's move) */
 	marks: string[];
-	/** squares in grey (the reader's move, at a turning point) */
-	played?: string[];
+	/** class for `marks` instead of "mark" (the review shows the last move as "mark mark--last") */
+	markClass?: string;
+	arrows?: Arrow[];
 	/** announced in the aria-live status, e.g. "After 16...Qf6" */
 	label: string;
 	/** the board read out for screen readers; worked out from the FEN when missing */
@@ -17,10 +25,10 @@ const SVG = 'http://www.w3.org/2000/svg';
 const S = 45;
 
 /**
- * Redraws a board made by BoardSvg.astro: pieces from the FEN, `marks` in sun, `played` in grey (the Imbalance Review).
+ * Redraws a board made by BoardSvg.astro: pieces from the FEN, `marks` in sun (or `extra.markClass`), and `extra.arrows`.
  * `flip` turns the board so Black is at the bottom; square colours stay right because a 180° turn keeps them.
  */
-export function drawBoard(svg: SVGSVGElement, fen: string, marks: string[], played: string[] = [], flip = false) {
+export function drawBoard(svg: SVGSVGElement, fen: string, marks: string[], flip = false, extra: { markClass?: string; arrows?: Arrow[] } = {}) {
 	const at = (n: number) => (flip ? 7 - n : n) * S;
 	const pieces = svg.querySelector('.pieces')!;
 	const layer = svg.querySelector('.marks')!;
@@ -45,7 +53,8 @@ export function drawBoard(svg: SVGSVGElement, fen: string, marks: string[], play
 		r.setAttribute('height', String(S));
 		return r;
 	};
-	layer.replaceChildren(...played.map((sq) => rect(sq, 'mark mark--played')), ...marks.map((sq) => rect(sq, 'mark')));
+	layer.replaceChildren(...marks.map((sq) => rect(sq, extra.markClass ?? 'mark')));
+	drawArrows(svg, extra.arrows ?? [], at);
 	// The labels sit in fixed places: files along the bottom, ranks down the left.
 	const labels = [...(flip ? 'hgfedcba12345678' : 'abcdefgh87654321')];
 	svg.querySelectorAll('.coords text').forEach((t, i) => (t.textContent = labels[i]));
@@ -69,7 +78,7 @@ export function stepper(fig: HTMLElement, steps: Step[], start: number, opts: { 
 	const go = (to: number) => {
 		at = Math.max(0, Math.min(last, to));
 		const step = steps[at];
-		drawBoard(svg, step.fen, step.marks, step.played, opts.flip);
+		drawBoard(svg, step.fen, step.marks, opts.flip, { markClass: step.markClass, arrows: step.arrows });
 		status.textContent = step.label;
 		desc.textContent = step.text ?? describeBoard(step.fen);
 		buttons.forEach((b) => (Number(b.dataset.step) === at ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
@@ -101,6 +110,43 @@ export function stepper(fig: HTMLElement, steps: Step[], start: number, opts: { 
 	);
 	go(at);
 	return go;
+}
+
+/** Arrows above the pieces, made on first use so boards without arrows stay as BoardSvg drew them. */
+function drawArrows(svg: SVGSVGElement, arrows: Arrow[], at: (n: number) => number) {
+	let layer = svg.querySelector('.arrows');
+	if (!arrows.length) return void layer?.replaceChildren();
+	if (!layer) {
+		layer = document.createElementNS(SVG, 'g');
+		layer.setAttribute('class', 'arrows');
+		layer.setAttribute('aria-hidden', 'true');
+		svg.append(layer);
+	}
+	const centre = (sq: string) => [at(sq.charCodeAt(0) - 97) + S / 2, at(8 - Number(sq[1])) + S / 2];
+	layer.replaceChildren(
+		...arrows.map((a) => {
+			const [x1, y1] = centre(a.from);
+			const [x2, y2] = centre(a.to);
+			const len = Math.hypot(x2 - x1, y2 - y1);
+			const [ux, uy] = [(x2 - x1) / len, (y2 - y1) / len];
+			const head = 14;
+			const [bx, by] = [x2 - ux * head, y2 - uy * head]; // where the head starts
+			const g = document.createElementNS(SVG, 'g');
+			g.setAttribute('class', `arrow arrow--${a.kind}`);
+			g.setAttribute('data-move', a.from + a.to);
+			const line = (cls: string) => {
+				const l = document.createElementNS(SVG, 'line');
+				l.setAttribute('class', cls);
+				for (const [k, v] of [['x1', x1], ['y1', y1], ['x2', bx], ['y2', by]] as const) l.setAttribute(k, v.toFixed(1));
+				return l;
+			};
+			const tip = document.createElementNS(SVG, 'polygon');
+			const w = 9;
+			tip.setAttribute('points', [[x2, y2], [bx - uy * w, by + ux * w], [bx + uy * w, by - ux * w]].map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' '));
+			g.append(line('edge'), line('shaft'), tip);
+			return g;
+		}),
+	);
 }
 
 function setup(fig: HTMLElement) {

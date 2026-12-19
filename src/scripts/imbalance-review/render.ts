@@ -2,7 +2,7 @@
 import type { AnalyzeResult } from '../../lib/review/analyze';
 import { buildFacts, playLine, swingInput, type GameFacts, type PositionFacts } from '../../lib/review/facts';
 import type { Color, Ply } from '../../lib/review/game';
-import type { Step } from '../chess-game';
+import type { Arrow, Step } from '../chess-game';
 import { chipLabel, evalChange, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
 
 export interface BoardView {
@@ -15,11 +15,15 @@ export interface BoardView {
 	flip: boolean;
 }
 
+/** The last move: a light tint, not the engine's sun. */
+const LAST = 'mark mark--last';
+const arrow = (uci: string | undefined, kind: Arrow['kind']): Arrow[] => (uci ? [{ from: uci.slice(0, 2), to: uci.slice(2, 4), kind }] : []);
+
 const moveText = (p: Ply) => `${p.moveNumber}${p.color === 'w' ? '.' : '...'}${p.san}`;
 
 /** The positions of the whole game, as the Game viewer steps through them: the start, then after each move. */
 function gameSteps(plies: Ply[]): Step[] {
-	return [{ fen: plies[0].before, marks: [], label: 'Start position' }, ...plies.map((p) => ({ fen: p.after, marks: squares(p.uci), label: `After ${moveText(p)}` }))];
+	return [{ fen: plies[0].before, marks: [], label: 'Start position' }, ...plies.map((p) => ({ fen: p.after, marks: squares(p.uci), markClass: LAST, label: `After ${moveText(p)}` }))];
 }
 
 /** The move list under the board, in the Game viewer's markup: one button per move, numbered on White's moves. */
@@ -87,10 +91,10 @@ export function renderResults(root: HTMLElement, list: HTMLElement, result: Extr
 		);
 		fillReview(card, ruleReview(f, user));
 		const start = swing.ply.index;
+		// the position before the reader's move: arrows for it (grey), the engine's best (sun) and the opponent's refutation (red)
 		const turning: Step = {
-			fen: f.fen,
-			marks: squares(playLine(f.fen, [f.best])?.uci[0]),
-			played: squares(swing.ply.uci),
+			...steps[start],
+			arrows: [...arrow(swing.ply.uci, 'played'), ...arrow(playLine(f.fen, [f.best])?.uci[0], 'best'), ...(f.reply.length ? arrow(playLine(swing.ply.after, [f.reply[0]])?.uci[0], 'refute') : [])],
 			label: `${start ? steps[start].label : 'Start position'} · you played ${f.movePrefix}${f.played}`,
 		};
 		views.push({ steps: steps.map((st, i) => (i === start ? turning : st)), start, label: `Position before ${f.movePrefix}${f.played}${user === 'b' ? ', Black at the bottom' : ''}`, flip: user === 'b' });

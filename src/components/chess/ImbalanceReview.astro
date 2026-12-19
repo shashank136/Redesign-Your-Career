@@ -89,7 +89,12 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 			</div>
 			<ol class="chess-moves" aria-label="Moves"></ol>
 		</div>
-		<figcaption class="ir-legend"><span class="ir-key ir-key--played"></span>Your move <span class="ir-key ir-key--best"></span>Engine's move</figcaption>
+		<figcaption class="ir-legend">
+			<span><svg class="ir-key ir-key--arrow arrow--played" viewBox="0 0 28 12" aria-hidden="true"><line x1="2" y1="6" x2="17" y2="6"></line><polygon points="27,6 17,0 17,12"></polygon></svg>Your move</span>
+			<span><svg class="ir-key ir-key--arrow arrow--best" viewBox="0 0 28 12" aria-hidden="true"><line x1="2" y1="6" x2="17" y2="6"></line><polygon points="27,6 17,0 17,12"></polygon></svg>Engine's best</span>
+			<span><svg class="ir-key ir-key--arrow arrow--refute" viewBox="0 0 28 12" aria-hidden="true"><line x1="2" y1="6" x2="17" y2="6"></line><polygon points="27,6 17,0 17,12"></polygon></svg>Opponent's refutation</span>
+			<span><span class="ir-key ir-key--last"></span>Last move</span>
+		</figcaption>
 	</figure>
 </section>
 

@@ -50,6 +50,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 	});
 
 	const q = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(`.ir ${s}`)!;
+	const arrows = () => [...document.querySelectorAll('.ir-figure .arrow')].map((a) => `${a.getAttribute('class')!.replace('arrow arrow--', '')}:${a.getAttribute('data-move')}`);
 	const submit = async (pgn: string) => {
 		q<HTMLTextAreaElement>('#ir-pgn').value = pgn;
 		q<HTMLFormElement>('.ir-input').requestSubmit();
@@ -94,9 +95,10 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toContain('Black · bad light bishop');
 		expect(first.querySelector('[data-role="better"]')!.textContent).toBe("18.Ne5 was better. The engine's line: 18.Ne5 Bxb5 19.Qxb5.");
 		expect(first.querySelector('[data-role="rule"]')!.textContent).toBe("Never trade off your opponent's bad bishop. Let them keep it.");
-		// the board is in card 01: played squares grey, engine's move in sun
+		// the board is in card 01: arrows for your move (grey), the engine's (sun) and the refutation (red); the last move (17...Rac8) tinted
 		const marks = [...first.querySelectorAll('.ir-figure .marks rect')].map((r) => `${r.getAttribute('class')}:${r.getAttribute('x')},${r.getAttribute('y')}`);
-		expect(marks).toEqual(['mark mark--played:45,135', 'mark mark--played:135,45', 'mark:225,225', 'mark:180,135']);
+		expect(marks).toEqual(['mark mark--last:0,0', 'mark mark--last:90,0']);
+		expect(arrows()).toEqual(['played:b5d7', 'best:f3e5', 'refute:e7d7']);
 		expect(cards[1].querySelector<HTMLElement>('.ir-panel')!.hidden).toBe(true);
 		expect(q('[data-role="ai-status"]').textContent).toBe('Rule-based review');
 	});
@@ -181,8 +183,10 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		q('[data-side="b"]').click();
 		await submit(MOCKUP_GAME);
 		expect(q('.ir-card [data-role="line"]').textContent).toMatch(/^18\.\.\.Nxd7 /);
-		// 18...Nxd7 played (f6-d7, grey), 18...Qxd7 best (e7-d7, sun), seen from Black's side
-		expect(board()).toEqual({ wK: '45,0', files: 'hgfedcba', ranks: '12345678', marks: ['90,225', '180,270', '135,270', '180,270'], label: 'Position before 18...Nxd7, Black at the bottom' });
+		// seen from Black's side: the last move 18.Bxd7 (b5-d7) tinted, and your 18...Nxd7 arrow ending on d7
+		expect(board()).toEqual({ wK: '45,0', files: 'hgfedcba', ranks: '12345678', marks: ['270,180', '180,270'], label: 'Position before 18...Nxd7, Black at the bottom' });
+		expect(arrows()).toEqual(['played:f6d7', 'best:e7d7']);
+		expect(q('.ir-figure .arrow--played polygon').getAttribute('points')!.split(' ')[0]).toBe('202.5,292.5');
 		q('[data-side="w"]').click();
 	});
 
@@ -218,15 +222,16 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(q('.ir-figure [data-role="status"]').getAttribute('aria-live')).toBe('polite');
 		expect(q('.ir-figure .chess-board').getAttribute('tabindex')).toBe('0');
 
-		// card 01 opens on the position before 16...Qf6, with your move (grey) and the engine's (sun)
+		// card 01 opens on the position before 16...Qf6: your move, the engine's and White's refutation as arrows
 		expect(fig().closest('.ir-card')?.getAttribute('data-id')).toBe('1');
 		expect(status()).toBe('After 16.O-O · you played 16...Qf6');
 		expect(current()).toBe('O-O');
 		expect(pieceOn('d8')).toBe('bQ');
-		expect(marks()).toEqual(['mark mark--played', 'mark mark--played', 'mark', 'mark']);
+		expect(marks()).toEqual(['mark mark--last', 'mark mark--last']);
+		expect(arrows()).toEqual(['played:d8f6', 'best:b4c3', 'refute:c3d5']);
 
 		click('next');
-		expect([status(), current(), pieceOn('f6'), marks()]).toEqual(['After 16...Qf6', 'Qf6', 'bQ', ['mark', 'mark']]);
+		expect([status(), current(), pieceOn('f6'), marks(), arrows()]).toEqual(['After 16...Qf6', 'Qf6', 'bQ', ['mark mark--last', 'mark mark--last'], []]);
 		press('ArrowRight');
 		expect(status()).toBe('After 17.Qd4');
 		press('ArrowLeft');
