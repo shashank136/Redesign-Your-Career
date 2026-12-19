@@ -4,6 +4,7 @@ import { buildFacts, playLine, swingInput, type GameFacts, type PositionFacts } 
 import type { Color, Ply } from '../../lib/review/game';
 import { Chess } from 'chess.js';
 import type { Arrow, MoveItem, Step } from '../chess-game';
+import { describeIdea, ideaFen } from '../../lib/review/plans';
 import { step, stepSummary } from '../../lib/review/steps';
 import { chipLabel, evalChange, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
 
@@ -98,6 +99,11 @@ export function renderResults(
 			}),
 		);
 		fillReview(card, ruleReview(f, user));
+		// thinking step 1: what the opponent would play if it were their move
+		const passed = ideaFen(f.fen);
+		const idea = passed && swing.threat ? describeIdea(passed, swing.threat) : null;
+		card.querySelector('[data-role="idea"]')!.textContent = idea ?? '';
+		for (const el of card.querySelectorAll<HTMLElement>('[data-role="idea"], [data-role="idea-label"]')) el.hidden = !idea;
 		// the thinking step this move skipped: above the headline, and marked in the checklist
 		const skipped = step(f.step);
 		card.querySelector('[data-role="step"]')!.textContent = `Step ${skipped.n} skipped · ${skipped.name}`;

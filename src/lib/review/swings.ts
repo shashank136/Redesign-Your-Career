@@ -32,6 +32,8 @@ export interface Swing {
 	winAfter: number;
 	drop: number;
 	tag: SwingTag;
+	/** the engine's verdict with the opponent to move instead (their idea, plans.ts); missing when the user was in check */
+	threat?: Eval;
 }
 
 export interface SwingResult {

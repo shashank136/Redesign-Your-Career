@@ -217,6 +217,11 @@ function kingDanger(pos: Pos, color: Color): { score: number; squares: string[] 
 
 const kingShield = (fen: string, color: Color) => kingDanger(new Pos(fen), color).score;
 
+/** `color`'s outpost squares (outposts() above), for the plan themes in plans.ts. */
+export const outpostSquares = (fen: string, color: Color) => outposts(new Pos(fen), color);
+/** The squares of `color`'s bad bishops (badBishops() above). */
+export const badBishopSquares = (fen: string, color: Color) => badBishops(new Pos(fen), color).map((b) => b.sq);
+
 /** All imbalances in a position, from `user`'s point of view, most important first. */
 export function detectImbalances(fen: string, user: Color): Imbalance[] {
 	const pos = new Pos(fen);

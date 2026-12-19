@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeGame, type Progress } from '../analyze';
 import { parseGame } from '../game';
+import { ideaFen } from '../plans';
 import type { Eval } from '../swings';
 import { evalsFor, MOCKUP_GAME, SCHOLARS_MATE } from './fixtures';
 
@@ -48,15 +49,17 @@ describe('analyzeGame', () => {
 		const engine = tableEngine({ 34: 150, 35: -100 });
 		const progress: Progress[] = [];
 		const result = await analyzeGame(MOCKUP_GAME, 'w', engine.evaluate, (p) => progress.push(p));
-		// 44 plies; moves 1-8 are plies 0-15, so positions 16..44 are analysed.
-		expect(engine.asked).toHaveLength(29);
+		// 44 plies; moves 1-8 are plies 0-15, so positions 16..44 are analysed, then the one turning point with the opponent to move.
+		expect(engine.asked).toHaveLength(30);
 		expect(engine.asked[0]).toBe(mockPlies()[16].before);
 		expect(progress[0]).toEqual({ done: 0, total: 29, moveNumber: 9, lastMove: 22 });
-		expect(progress.at(-1)).toEqual({ done: 29, total: 29, moveNumber: 22, lastMove: 22 });
+		expect(progress.at(-2)).toEqual({ done: 29, total: 29, moveNumber: 22, lastMove: 22 });
+		expect(progress.at(-1)).toEqual({ done: 29, total: 29, moveNumber: 18, lastMove: 22, stage: 'ideas' });
 		expect(result.kind).toBe('done');
 		if (result.kind !== 'done') return;
 		expect(result.closest).toBe(false);
 		expect(result.swings.map((s) => s.ply.san)).toEqual(['Bxd7']);
+		expect(engine.asked.at(-1)).toBe(ideaFen(result.swings[0].ply.before));
 	});
 
 	it('gives a message for games under 10 moves without starting the engine', async () => {

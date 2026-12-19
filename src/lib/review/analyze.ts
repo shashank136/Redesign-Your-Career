@@ -1,5 +1,6 @@
 // PGN → engine verdicts → turning points. The engine is passed in, so tests can use known evals.
 import { parseGame, type Color, type Ply } from './game';
+import { ideaFen } from './plans';
 import { findSwings, OPENING_MOVES, type Eval, type Swing } from './swings';
 
 /** Games shorter than this many moves are not reviewed. */
@@ -14,6 +15,8 @@ export interface Progress {
 	/** the move being analysed, for "Analyzing move N of M" */
 	moveNumber: number;
 	lastMove: number;
+	/** after the game itself: reading the opponent's idea at each turning point */
+	stage?: 'ideas';
 }
 
 export type AnalyzeResult =
@@ -40,5 +43,14 @@ export async function analyzeGame(pgn: string, user: Color, evaluate: Evaluate, 
 	}
 	signal?.throwIfAborted();
 	onProgress?.({ done: fens.length, total: fens.length, moveNumber: lastMove, lastMove });
-	return { kind: 'done', plies, ...findSwings(plies, evals, user) };
+	const found = findSwings(plies, evals, user);
+	// Thinking step 1: the same search with the opponent to move shows what they want to do next.
+	for (const swing of found.swings) {
+		const fen = ideaFen(swing.ply.before);
+		if (!fen) continue;
+		onProgress?.({ done: fens.length, total: fens.length, moveNumber: swing.ply.moveNumber, lastMove, stage: 'ideas' });
+		swing.threat = await evaluate(fen, signal);
+	}
+	signal?.throwIfAborted();
+	return { kind: 'done', plies, ...found };
 }

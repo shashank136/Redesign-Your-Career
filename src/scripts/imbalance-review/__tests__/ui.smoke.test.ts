@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { evalsFor, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS } from '../../../lib/review/__tests__/fixtures';
 import { parseGame } from '../../../lib/review/game';
+import { ideaFen } from '../../../lib/review/plans';
 import type { Eval } from '../../../lib/review/swings';
 
 const built = 'dist/client/blog/the-amateurs-mind/index.html';
@@ -34,6 +35,8 @@ function fillTable() {
 	if ('error' in r) throw new Error(r.error);
 	const rEvals = evalsFor(r.plies, READER_MARKS, READER_PVS);
 	[...r.plies.map((p) => p.before), r.plies.at(-1)!.after].forEach((fen, i) => engine.table.set(fen, rEvals[i]));
+	// before 16...Qf6, with White to move instead: White's idea is to take on d5
+	engine.table.set(ideaFen(r.plies[31].before)!, { cp: 120, pv: ['c3d5'] });
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -239,6 +242,10 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		const marked = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('.ir-steps li')].filter((li) => li.hasAttribute('data-skipped') && !li.querySelector<HTMLElement>('.tag')!.hidden).map((li) => li.dataset.step);
 		expect(cards.map(marked)).toEqual([['6'], ['6'], ['2']]);
 		expect(cards[0].querySelectorAll('.ir-steps li')).toHaveLength(6);
+		// thinking step 1: the opponent's idea, first in the review; hidden on cards where the engine gave none
+		expect(cards[0].querySelector('[data-role="idea"]')!.textContent).toBe('Nc3xd5, taking your d5 pawn, hitting your b4 bishop');
+		expect(cards[0].querySelector('dt')!.textContent).toBe('Their idea');
+		expect(cards.map((c) => c.querySelector<HTMLElement>('[data-role="idea"]')!.hidden)).toEqual([false, true, true]);
 		expect(cards[0].querySelector('[data-role="step-rule"]')!.textContent).toBe('Before you play it, imagine the move is made and look at their checks, captures and threats.');
 		expect(status()).toBe('Before 16...Qf6 · your move');
 		expect(current()).toBe('O-O');

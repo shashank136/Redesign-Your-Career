@@ -105,7 +105,7 @@ export function initImbalanceReview() {
 				evaluate,
 				(p) => {
 					bar.value = p.done / p.total;
-					progressText.textContent = `Analyzing move ${p.moveNumber} of ${p.lastMove}`;
+					progressText.textContent = p.stage === 'ideas' ? `Reading your opponent's idea at move ${p.moveNumber}` : `Analyzing move ${p.moveNumber} of ${p.lastMove}`;
 				},
 				signal,
 			);
