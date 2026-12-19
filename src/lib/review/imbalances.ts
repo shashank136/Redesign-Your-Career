@@ -29,6 +29,10 @@ export const MOVE_EFFECTS = [
 	'weakened_king_shield',
 	'opened_file_for_opponent',
 	'ignored_development',
+	'allowed_fork',
+	'ignored_threat',
+	'removed_defender',
+	'left_piece_undefended',
 	'missed_tactic',
 ] as const;
 export type MoveEffect = (typeof MOVE_EFFECTS)[number];
@@ -294,6 +298,97 @@ const develops = (fen: string, uci: string, color: Color) => {
 	return m.san.startsWith('O-O') || ((m.piece === 'n' || m.piece === 'b') && rel(Number(m.from[1]), color) === 1);
 };
 
+export type TacticEffect = 'allowed_fork' | 'ignored_threat' | 'removed_defender' | 'left_piece_undefended';
+/** A tactical effect and the user's pieces it concerns, e.g. { effect: 'removed_defender', squares: ['d5'] }. */
+export interface Tactic {
+	effect: TacticEffect;
+	squares: string[];
+	/** allowed_fork: the opponent's forking move, SAN */
+	move?: string;
+}
+
+const pieceAt = (game: Chess, square: string) => game.get(square as Square);
+const valueOf = (type: string) => VALUE[type as Kind];
+const minValue = (game: Chess, squares: Square[]) => Math.min(...squares.map((s) => valueOf(pieceAt(game, s)!.type)));
+/** Some attacker is worth no more than the piece: trading on it is at least even for the attacker. */
+function threatened(game: Chess, square: string) {
+	const p = pieceAt(game, square)!;
+	const att = game.attackers(square as Square, other(p.color));
+	return att.length > 0 && minValue(game, att) <= valueOf(p.type);
+}
+/** Attacked and either undefended or attacked by something cheaper. */
+function loose(game: Chess, square: string) {
+	const p = pieceAt(game, square)!;
+	const att = game.attackers(square as Square, other(p.color));
+	if (!att.length) return false;
+	return game.attackers(square as Square, p.color).length === 0 || minValue(game, att) < valueOf(p.type);
+}
+const pieceSquares = (game: Chess, color: Color) =>
+	game.board().flatMap((row) => row.filter((s) => s && s.color === color && s.type !== 'k').map((s) => s!.square as string));
+
+/** The opponent's safe moves that attack two or more loose user pieces (not pawns; the king counts), keyed "from-to". */
+function forks(fen: string, user: Color): Map<string, { san: string; squares: string[] }> {
+	const out = new Map<string, { san: string; squares: string[] }>();
+	let game: Chess;
+	try {
+		game = new Chess(fen);
+	} catch {
+		return out;
+	}
+	for (const m of game.moves({ verbose: true })) {
+		const g = new Chess(m.after);
+		const forker = valueOf(m.piece);
+		const att = g.attackers(m.to, user);
+		if (att.length && (g.attackers(m.to, other(user)).length === 0 || minValue(g, att) < forker)) continue; // it would just be taken
+		const targets = g.board().flatMap((row) =>
+			row.filter((s) => s && s.color === user && s.type !== 'p' && g.attackers(s.square, other(user)).includes(m.to) && (s.type === 'k' || valueOf(s.type) > forker || g.attackers(s.square, user).length === 0)).map((s) => s!.square as string),
+		);
+		if (targets.length >= 2) out.set(`${m.from}-${m.to}`, { san: m.san, squares: targets });
+	}
+	return out;
+}
+
+/** The position with the other side to move (en passant cleared), or null when that isn't a legal position. */
+function passTurn(fen: string): string | null {
+	const f = fen.split(' ');
+	f[1] = f[1] === 'w' ? 'b' : 'w';
+	f[3] = '-';
+	try {
+		const g = new Chess(f.join(' '));
+		return g.isCheck() ? null : g.fen();
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Loose pieces and forks the user's move caused or left, counted by attackers and defenders before and after it.
+ * Each piece gets one label, first match: ignored_threat (threatened before, loose after), removed_defender
+ * (the piece that moved defended it, and it's loose now), left_piece_undefended (attacked with no defender after).
+ * allowed_fork: a safe opponent move now hits two loose pieces, and that fork wasn't there before the move.
+ */
+export function detectTactics(before: string, playedUci: string): Tactic[] {
+	const move = play(before, playedUci);
+	if (!move) return [];
+	const user = move.color;
+	const pre = new Chess(before);
+	const post = new Chess(move.after);
+	const found: Record<Exclude<TacticEffect, 'allowed_fork'>, string[]> = { ignored_threat: [], removed_defender: [], left_piece_undefended: [] };
+	for (const square of pieceSquares(post, user)) {
+		if (square === move.to) continue; // the moved piece itself
+		if (threatened(pre, square) && loose(post, square)) found.ignored_threat.push(square);
+		else if (pre.attackers(square as Square, user).includes(move.from) && loose(post, square)) found.removed_defender.push(square);
+		else if (post.attackers(square as Square, other(user)).length && !post.attackers(square as Square, user).length) found.left_piece_undefended.push(square);
+	}
+	const out: Tactic[] = [];
+	const passed = passTurn(before);
+	const old = passed ? forks(passed, user) : new Map();
+	const fork = [...forks(move.after, user)].find(([key]) => !old.has(key));
+	if (fork) out.push({ effect: 'allowed_fork', squares: fork[1].squares, move: fork[1].san });
+	for (const effect of ['ignored_threat', 'removed_defender', 'left_piece_undefended'] as const) if (found[effect].length) out.push({ effect, squares: found[effect] });
+	return out;
+}
+
 /**
  * What the user's move did, judged against the position before it and the engine's best move.
  * `tactical` is the swing tag from swings.ts; a tactical swing always gets missed_tactic.
@@ -320,6 +415,7 @@ export function detectMoveEffects(before: string, playedUci: string, bestUci: st
 	}
 	const lagging = backRankMinors(pre, user).length > 0 || uncastled(pre, user);
 	if (pre.game.moveNumber() <= 15 && lagging && bestUci && !develops(before, playedUci, user) && develops(before, bestUci, user)) out.push('ignored_development');
+	for (const t of detectTactics(before, playedUci)) out.push(t.effect);
 	if (tactical) out.push('missed_tactic');
 	return out;
 }

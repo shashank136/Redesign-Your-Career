@@ -3,7 +3,7 @@
 // jsdom has no Web Worker, so the engine is a stand-in that answers from a table of evals.
 import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { evalsFor, MOCKUP_GAME } from '../../../lib/review/__tests__/fixtures';
+import { evalsFor, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS } from '../../../lib/review/__tests__/fixtures';
 import { parseGame } from '../../../lib/review/game';
 import type { Eval } from '../../../lib/review/swings';
 
@@ -30,6 +30,10 @@ function fillTable() {
 	if ('error' in g) throw new Error(g.error);
 	const evals: Eval[] = evalsFor(g.plies, { 33: 188, 34: 188, 35: 45, 36: 120, 40: 120, 41: -60 }, { 34: ['f3e5', 'd7b5', 'e2b5'], 35: ['e7d7'], 40: ['g2g3', 'a6a5'] });
 	[...g.plies.map((p) => p.before), g.plies.at(-1)!.after].forEach((fen, i) => engine.table.set(fen, evals[i]));
+	const r = parseGame(READER_GAME_BLACK);
+	if ('error' in r) throw new Error(r.error);
+	const rEvals = evalsFor(r.plies, READER_MARKS, READER_PVS);
+	[...r.plies.map((p) => p.before), r.plies.at(-1)!.after].forEach((fen, i) => engine.table.set(fen, rEvals[i]));
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -42,10 +46,12 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		const html = readFileSync(built, 'utf8');
 		document.body.innerHTML = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)?.[1]?.replace(/<script[\s\S]*?<\/script>/g, '') ?? '';
 		fillTable();
+		Element.prototype.scrollIntoView = () => {}; // jsdom has no layout
 		(await import('../app')).initImbalanceReview();
 	});
 
 	const q = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(`.ir ${s}`)!;
+	const arrows = () => [...document.querySelectorAll('.ir-figure .arrow')].map((a) => `${a.getAttribute('class')!.replace('arrow arrow--', '')}:${a.getAttribute('data-move')}`);
 	const submit = async (pgn: string) => {
 		q<HTMLTextAreaElement>('#ir-pgn').value = pgn;
 		q<HTMLFormElement>('.ir-input').requestSubmit();
@@ -85,14 +91,16 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(cards).toHaveLength(2);
 		const first = cards[0];
 		expect(first.querySelector('.ir-row')!.getAttribute('aria-expanded')).toBe('true');
-		expect(first.querySelector('[data-role="line"]')!.textContent).toBe('18.Bxd7 · +1.9 → +0.5 · positional');
+		expect(first.querySelector('[data-role="line"]')!.textContent).toBe('18.Bxd7 · for you: +1.9 → +0.5 · positional');
 		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toContain('You · e5 outpost');
 		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toContain('Black · bad light bishop');
 		expect(first.querySelector('[data-role="better"]')!.textContent).toBe("18.Ne5 was better. The engine's line: 18.Ne5 Bxb5 19.Qxb5.");
 		expect(first.querySelector('[data-role="rule"]')!.textContent).toBe("Never trade off your opponent's bad bishop. Let them keep it.");
-		// the board is in card 01: played squares grey, engine's move in sun
+		// the board is in card 01: arrows for your move (grey) and the engine's (sun, drawn last, on top); the last move (17...Rac8) tinted
 		const marks = [...first.querySelectorAll('.ir-figure .marks rect')].map((r) => `${r.getAttribute('class')}:${r.getAttribute('x')},${r.getAttribute('y')}`);
-		expect(marks).toEqual(['mark mark--played:45,135', 'mark mark--played:135,45', 'mark:225,225', 'mark:180,135']);
+		expect(marks).toEqual(['mark mark--last:0,0', 'mark mark--last:90,0']);
+		expect(arrows()).toEqual(['played:b5d7', 'best:f3e5']);
+		expect(q('.ir-figure .chess-board').getAttribute('aria-label')).toBe('Before 18.Bxd7, your move');
 		expect(cards[1].querySelector<HTMLElement>('.ir-panel')!.hidden).toBe(true);
 		expect(q('[data-role="ai-status"]').textContent).toBe('Rule-based review');
 	});
@@ -104,7 +112,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(cards[0].querySelector<HTMLElement>('.ir-panel')!.hidden).toBe(true);
 		expect(cards[1].querySelector('.ir-row')!.getAttribute('aria-expanded')).toBe('true');
 		expect(cards[1].querySelector('.ir-figure')).not.toBeNull();
-		expect(q('[data-role="board-desc"]').textContent).toContain('White: King g1');
+		expect(q('[data-role="desc"]').textContent).toContain('White: King g1');
 	});
 
 	it('copies the facts-only prompt', async () => {
@@ -123,7 +131,9 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
 			urls.push(`${init?.method ?? 'GET'} ${url}`);
 			if (!init) return Response.json({ enabled: true, siteKey: 'site-key' });
-			expect(Object.keys(JSON.parse(String(init.body)))).toEqual(['side', 'token', 'positions']);
+			const body = JSON.parse(String(init.body));
+			expect(Object.keys(body)).toEqual(['side', 'token', 'positions']);
+			expect(Object.keys(body.positions[0])).toEqual(['id', 'fen', 'played', 'line', 'reply', 'evalBefore', 'evalAfter']);
 			return Response.json(answer);
 		});
 		window.turnstile = { render: (_el, opts) => ((opts.callback as (t: string) => void)('tok'), 'w1'), remove: () => {} };
@@ -139,6 +149,24 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(q('[data-role="ai-status"]').textContent).toBe('Free AI is out for today · showing rule-based review');
 		expect(q('.ir-card [data-role="headline"]').textContent).toBe("You traded off Black's bad bishop");
 		expect(q('[data-act="copy"]').hidden).toBe(false);
+
+		// each fallback code has its own message
+		for (const [code, text] of [
+			['ai_error', 'The free AI is busy or down · showing rule-based review'],
+			['failed_checks', "The AI's answer failed our move checks · showing rule-based review"],
+			['bot_check', "Couldn't confirm you're not a bot · showing rule-based review"],
+		]) {
+			answer = { fallback: code };
+			await submit(MOCKUP_GAME);
+			await until(() => q('[data-role="ai-status"]').textContent === text);
+			expect(q('[data-role="ai-status"]').textContent).toBe(text);
+		}
+		// a Turnstile failure in the browser says so too, and sends nothing
+		urls.length = 0;
+		window.turnstile = { render: (_el, opts) => ((opts['error-callback'] as () => void)(), 'w2'), remove: () => {} };
+		await submit(MOCKUP_GAME);
+		await until(() => q('[data-role="ai-status"]').textContent!.startsWith("Couldn't"));
+		expect(urls).toEqual(['GET /api/review']);
 		vi.unstubAllGlobals();
 		delete window.turnstile;
 	});
@@ -152,13 +180,120 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 			label: q('.ir-figure .chess-board').getAttribute('aria-label'),
 		});
 		await submit(MOCKUP_GAME);
-		expect(board()).toMatchObject({ wK: '270,315', files: 'abcdefgh', ranks: '87654321', label: 'Position before 18.Bxd7' });
+		expect(board()).toMatchObject({ wK: '270,315', files: 'abcdefgh', ranks: '87654321', label: 'Before 18.Bxd7, your move' });
 
 		q('[data-side="b"]').click();
 		await submit(MOCKUP_GAME);
 		expect(q('.ir-card [data-role="line"]').textContent).toMatch(/^18\.\.\.Nxd7 /);
-		// 18...Nxd7 played (f6-d7, grey), 18...Qxd7 best (e7-d7, sun), seen from Black's side
-		expect(board()).toEqual({ wK: '45,0', files: 'hgfedcba', ranks: '12345678', marks: ['90,225', '180,270', '135,270', '180,270'], label: 'Position before 18...Nxd7, Black at the bottom' });
+		// seen from Black's side: the last move 18.Bxd7 (b5-d7) tinted, and your 18...Nxd7 arrow ending on d7
+		expect(board()).toEqual({ wK: '45,0', files: 'hgfedcba', ranks: '12345678', marks: ['270,180', '180,270'], label: 'Before 18...Nxd7, your move, Black at the bottom' });
+		expect(arrows()).toEqual(['played:f6d7', 'best:e7d7']);
+		expect(q('.ir-figure .arrow--played polygon').getAttribute('points')!.split(' ')[0]).toBe('202.5,292.5');
+		q('[data-side="w"]').click();
+	});
+
+	it('shows the pattern line above the cards only when a piece is loose in 2+ turning points', async () => {
+		q('[data-side="b"]').click();
+		await submit(READER_GAME_BLACK);
+		const pattern = q('[data-role="pattern"]');
+		expect(pattern.hidden).toBe(false);
+		expect(pattern.textContent).toBe('Pattern: your d5 pawn and b4 bishop were left loose in 3 of 3 turning points.');
+		expect(pattern.nextElementSibling).toBe(q('.ir-list'));
+		expect([...document.querySelectorAll('.ir-card [data-role="line"]')].map((l) => l.textContent)).toEqual([
+			'16...Qf6 · for you: +0.1 → −4.7 · tactical',
+			'18...c5 · for you: +0.2 → −1.7 · tactical',
+			'19...cxd4 · for you: −1.7 → −5.5 · tactical',
+		]);
+		q('[data-side="w"]').click();
+		await submit(MOCKUP_GAME);
+		expect(pattern.hidden).toBe(true);
+	});
+
+	it('each card holds the whole game: opens before your move, steps with buttons, keys and the move list', async () => {
+		const fig = () => q('.ir-figure');
+		const status = () => q('.ir-figure [data-role="status"]').textContent;
+		const current = () => q('.ir-figure .chess-moves [aria-current="step"]')?.textContent ?? null;
+		const pieceOn = (sq: string) => q(`.ir-figure .pieces use[data-square="${sq}"]`)?.getAttribute('href')?.split('#')[1] ?? null;
+		const marks = () => [...document.querySelectorAll('.ir-figure .marks rect')].map((r) => r.getAttribute('class'));
+		const press = (key: string) => q('.ir-figure .chess-board').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+		const click = (go: string) => q(`.ir-figure [data-go="${go}"]`).click();
+
+		q('[data-side="b"]').click();
+		await submit(READER_GAME_BLACK);
+		expect(document.querySelectorAll('.ir-figure .chess-moves button')).toHaveLength(41);
+		expect(q('.ir-figure [data-role="status"]').getAttribute('aria-live')).toBe('polite');
+		expect(q('.ir-figure .chess-board').getAttribute('tabindex')).toBe('0');
+
+		// card 01 opens on the position before 16...Qf6: your move and the engine's as arrows; the refutation comes after your move
+		expect(fig().closest('.ir-card')?.getAttribute('data-id')).toBe('1');
+		expect(status()).toBe('Before 16...Qf6 · your move');
+		expect(current()).toBe('O-O');
+		expect(pieceOn('d8')).toBe('bQ');
+		expect(marks()).toEqual(['mark mark--last', 'mark mark--last']);
+		expect(arrows()).toEqual(['played:d8f6', 'best:b4c3']);
+
+		click('next');
+		expect([status(), current(), pieceOn('f6'), marks(), arrows()]).toEqual(['After 16...Qf6', 'Qf6', 'bQ', ['mark mark--last', 'mark mark--last'], ['refute:c3d5']]);
+		expect(q('.ir-figure .chess-board').getAttribute('aria-label')).toBe('After 16...Qf6, Black at the bottom');
+		click('next');
+		expect(arrows()).toEqual([]);
+		click('back');
+		press('ArrowRight');
+		expect(status()).toBe('After 17.Qd4');
+		press('ArrowLeft');
+		press('ArrowLeft');
+		expect(status()).toBe('Before 16...Qf6 · your move');
+		click('start');
+		expect([status(), q('.ir-figure [data-go="back"]').getAttribute('aria-disabled')]).toEqual(['Start position', 'true']);
+		click('end');
+		expect([status(), current(), q('.ir-figure [data-go="next"]').getAttribute('aria-disabled')]).toEqual(['After 21.Nd3', 'Nd3', 'true']);
+
+		// a move in the list jumps there
+		[...document.querySelectorAll<HTMLButtonElement>('.ir-figure .chess-moves button')].find((b) => b.textContent === 'Qxd4')!.click();
+		expect([status(), current()]).toEqual(['After 17...Qxd4', 'Qxd4']);
+
+		// "Show what could happen" steps through White's refutation line, and back
+		q('.ir-card .ir-row').click();
+		const toggle = q<HTMLButtonElement>('.ir-figure [data-act="line"]');
+		const listed = () => [...document.querySelectorAll('.ir-figure .chess-moves button')].map((b) => b.textContent);
+		expect([toggle.hidden, toggle.textContent, toggle.getAttribute('aria-pressed')]).toEqual([false, 'Show what could happen', 'false']);
+		toggle.click();
+		expect([toggle.textContent, toggle.getAttribute('aria-pressed')]).toEqual(['Back to the game', 'true']);
+		expect(status()).toBe('After 16...Qf6 · what could happen next');
+		expect(listed()).toEqual(['Nxd5', 'Qe5', 'Nxb4', 'Rad8', 'Qc2', 'Rh8']);
+		expect(arrows()).toEqual(['refute:c3d5']);
+		click('next');
+		expect([status(), current(), pieceOn('d5')]).toEqual(['After 17.Nxd5 · engine line', 'Nxd5', 'wN']);
+		expect(q('.ir-figure .chess-board').getAttribute('aria-label')).toBe('After 17.Nxd5, engine line, Black at the bottom');
+		click('end');
+		expect(status()).toBe('After 19...Rh8 · engine line');
+		toggle.click();
+		expect([status(), listed().length, toggle.textContent]).toEqual(['Before 16...Qf6 · your move', 41, 'Show what could happen']);
+
+		// previous / next turning point
+		const tp = (name: string) => q<HTMLButtonElement>(`.ir-figure [data-act="${name}"]`);
+		expect([tp('prev-tp').getAttribute('aria-disabled'), tp('next-tp').getAttribute('aria-disabled')]).toEqual(['true', 'false']);
+		tp('prev-tp').click(); // disabled: stays
+		expect(fig().closest('.ir-card')?.getAttribute('data-id')).toBe('1');
+		tp('next-tp').click();
+		expect([fig().closest('.ir-card')?.getAttribute('data-id'), status()]).toEqual(['2', 'Before 18...c5 · your move']);
+		expect(q('.ir-card:nth-child(2) .ir-row').getAttribute('aria-expanded')).toBe('true');
+		// 18...c5 and the engine's 18...c6 both start on c7: drawn side by side (9px apart), the engine's on top
+		expect(arrows()).toEqual(['played:c7c5', 'best:c7c6']);
+		const x1 = [...document.querySelectorAll('.ir-figure .arrow .shaft')].map((l) => Number(l.getAttribute('x1')));
+		expect(Math.abs(x1[0] - x1[1])).toBe(9);
+		tp('next-tp').click();
+		expect([fig().closest('.ir-card')?.getAttribute('data-id'), tp('next-tp').getAttribute('aria-disabled'), status()]).toEqual(['3', 'true', 'Before 19...cxd4 · your move']);
+		expect(document.activeElement).toBe(tp('next-tp'));
+		tp('prev-tp').click();
+		tp('prev-tp').click();
+		expect(fig().closest('.ir-card')?.getAttribute('data-id')).toBe('1');
+
+		// card 02 starts at its own turning point, and one click is one step (the old card's listeners are gone)
+		q('.ir-card:nth-child(2) .ir-row').click();
+		expect(status()).toBe('Before 18...c5 · your move');
+		click('next');
+		expect(status()).toBe('After 18...c5');
 		q('[data-side="w"]').click();
 	});
 

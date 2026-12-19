@@ -1,5 +1,5 @@
 // Checks for /api/review: the request may hold only chess facts, and the AI's answer must match the schema and
-// mention no move that isn't the move played, the best move or part of the engine line for that position.
+// mention no move that isn't the move played, the best move, part of the engine line or the opponent's best reply line.
 import { Chess } from 'chess.js';
 import { MAX_LINE, playLine, type PositionFacts, type PositionInput } from './facts';
 import type { Color } from './game';
@@ -21,18 +21,19 @@ const shortString = (v: unknown, max: number): v is string => typeof v === 'stri
 const isEval = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= MATE_CP;
 
 function position(v: unknown, side: Color): PositionInput | null {
-	if (!isObj(v) || !onlyKeys(v, ['id', 'fen', 'played', 'line', 'evalBefore', 'evalAfter'])) return null;
-	const { id, fen, played, line, evalBefore, evalAfter } = v;
+	if (!isObj(v) || !onlyKeys(v, ['id', 'fen', 'played', 'line', 'reply', 'evalBefore', 'evalAfter'])) return null;
+	const { id, fen, played, line, reply, evalBefore, evalAfter } = v;
 	if (!Number.isInteger(id) || (id as number) < 1 || (id as number) > MAX_POSITIONS) return null;
 	if (!shortString(fen, 100) || !shortString(played, 10) || !isEval(evalBefore) || !isEval(evalAfter)) return null;
 	if (!Array.isArray(line) || line.length < 1 || line.length > MAX_LINE || !line.every((m) => shortString(m, 10))) return null;
+	if (!Array.isArray(reply) || reply.length > MAX_LINE || !reply.every((m) => shortString(m, 10))) return null;
 	try {
 		if (new Chess(fen).turn() !== side) return null; // the user is the side to move in every position
 	} catch {
 		return null;
 	}
-	if (!playLine(fen, [played]) || !playLine(fen, line)) return null;
-	return { id: id as number, fen, played, line: line as string[], evalBefore, evalAfter };
+	if (!playLine(fen, [played]) || !playLine(fen, line) || !playLine(fen, [played, ...reply])) return null;
+	return { id: id as number, fen, played, line: line as string[], reply: reply as string[], evalBefore, evalAfter };
 }
 
 /** The parsed request, or null for anything that isn't exactly the expected chess facts. */
@@ -58,11 +59,32 @@ export const movesIn = (text: string) => (text.match(MOVE) ?? []).map(strip);
 
 const LIMIT: Record<(typeof REVIEW_KEYS)[number], number> = { headline: 80, imbalances: 400, plan: 300, miss: 400, better: 300, rule: 240 };
 
+/**
+ * The first balanced {...} block in a model's answer, skipping code fences and any prose around it
+ * (braces inside JSON strings don't count). Null when there is none.
+ */
+export function firstObject(text: string): string | null {
+	const start = text.indexOf('{');
+	if (start < 0) return null;
+	let depth = 0;
+	let inString = false;
+	for (let i = start; i < text.length; i++) {
+		const c = text[i];
+		if (inString) {
+			if (c === '\\') i++;
+			else if (c === '"') inString = false;
+		} else if (c === '"') inString = true;
+		else if (c === '{') depth++;
+		else if (c === '}' && --depth === 0) return text.slice(start, i + 1);
+	}
+	return null;
+}
+
 /** The AI's reviews by id, or a short reason (for the server log) when the answer breaks the schema or names a move it may not. */
 export function parseAiReviews(content: string, facts: PositionFacts[]): Map<number, Review> | string {
 	let json: unknown;
 	try {
-		json = JSON.parse(content.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));
+		json = JSON.parse(firstObject(content) ?? '');
 	} catch {
 		return 'not_json';
 	}
@@ -72,7 +94,7 @@ export function parseAiReviews(content: string, facts: PositionFacts[]): Map<num
 		if (!isObj(item) || !onlyKeys(item, ['id', ...REVIEW_KEYS])) return 'schema_keys';
 		const f = facts.find((p) => p.id === item.id);
 		if (!f || out.has(f.id)) return 'bad_id';
-		const allowed = new Set([f.played, f.best, ...f.line].map(strip));
+		const allowed = new Set([f.played, f.best, ...f.line, ...f.reply].map(strip));
 		const review = {} as Review;
 		for (const key of REVIEW_KEYS) {
 			const text = item[key];

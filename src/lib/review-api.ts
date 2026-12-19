@@ -27,9 +27,12 @@ const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const TWO_DAYS = 2 * 24 * 60 * 60;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
-const fallback = (code: Fallback, status = 200) => json({ fallback: code }, status);
-/** One line per outcome for `wrangler tail`: codes, statuses and model ids only; never keys, headers or text. */
+/** One line per outcome for Workers Logs / `wrangler tail`: codes, statuses and model ids only; never keys, headers or text. */
 const log = (fields: Record<string, unknown>) => console.log(JSON.stringify({ route: 'api/review', ...fields }));
+const fallback = (code: Fallback, status = 200, detail: Record<string, unknown> = {}) => {
+	log({ fallback: code, ...detail });
+	return json({ fallback: code }, status);
+};
 
 /** Only free models, so a typo in the config can never cost money. */
 export const freeModels = (list = '') =>
@@ -69,10 +72,7 @@ export async function handleReview(request: Request, env: ReviewEnv, fetcher: ty
 	const ip = request.headers.get('cf-connecting-ip') ?? '';
 	const verify = await fetcher(SITEVERIFY, { method: 'POST', body: new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY!, response: input.token, remoteip: ip }) }).catch(() => null);
 	const verdict = verify?.ok ? ((await verify.json().catch(() => null)) as { success?: boolean } | null) : null;
-	if (!verdict?.success) {
-		log({ fallback: 'bot_check', siteverify: verify?.status ?? 'unreachable' });
-		return fallback('bot_check');
-	}
+	if (!verdict?.success) return fallback('bot_check', 200, { siteverify: verify?.status ?? 'unreachable' });
 
 	// Daily caps. The IP is stored hashed. shortcut: KV is eventually consistent, so a burst can overshoot a cap by a few calls; use a Durable Object if that ever matters.
 	const kv = env.REVIEW_KV!;
@@ -80,7 +80,8 @@ export async function handleReview(request: Request, env: ReviewEnv, fetcher: ty
 	const ipKey = `ip:${await sha256(ip)}:${day}`;
 	const globalKey = `global:${day}`;
 	const [ipCount, globalCount] = (await Promise.all([kv.get(ipKey), kv.get(globalKey)])).map((v) => Number(v) || 0);
-	if (ipCount >= cap(env.AI_DAILY_PER_IP) || globalCount >= cap(env.AI_DAILY_GLOBAL_CAP)) return fallback('quota');
+	if (ipCount >= cap(env.AI_DAILY_PER_IP)) return fallback('quota', 200, { cap: 'ip' });
+	if (globalCount >= cap(env.AI_DAILY_GLOBAL_CAP)) return fallback('quota', 200, { cap: 'global' });
 
 	const facts = input.positions.map(buildFacts);
 	const { system, user } = buildPrompt({ side: input.side, positions: facts });
@@ -89,26 +90,24 @@ export async function handleReview(request: Request, env: ReviewEnv, fetcher: ty
 	const res = await fetcher(OPENROUTER, {
 		method: 'POST',
 		headers: { authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'content-type': 'application/json', 'HTTP-Referer': 'https://themindtrail.com', 'X-Title': 'The Mindtrail imbalance review' },
-		body: JSON.stringify({ models: freeModels(env.AI_MODELS), response_format: { type: 'json_object' }, max_tokens: 1200, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
-		signal: AbortSignal.timeout(25_000),
-	}).catch((e: Error) => {
-		log({ fallback: 'ai_error', upstream: e?.name === 'TimeoutError' ? 'timeout' : 'unreachable', ms: Date.now() - started });
-		return null;
-	});
-	if (!res) return fallback('ai_error');
-	if (!res.ok) {
-		const code = res.status === 429 ? 'quota' : 'ai_error';
-		log({ fallback: code, upstream: res.status, ms: Date.now() - started });
-		return fallback(code);
-	}
+		// The free models all reason before answering, and reasoning counts against max_tokens: keep it short and
+		// leave room for the JSON (1200 tokens once ran out before any answer: finish "length", no content).
+		body: JSON.stringify({
+			models: freeModels(env.AI_MODELS),
+			response_format: { type: 'json_object' },
+			reasoning: { effort: 'low', exclude: true },
+			max_tokens: 6000,
+			messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+		}),
+		signal: AbortSignal.timeout(40_000),
+	}).catch((e: Error) => ({ failed: e?.name === 'TimeoutError' ? 'timeout' : 'unreachable' }) as const);
+	if ('failed' in res) return fallback('ai_error', 200, { upstream: res.failed, ms: Date.now() - started });
+	if (!res.ok) return fallback(res.status === 429 ? 'quota' : 'ai_error', 200, { upstream: res.status, ms: Date.now() - started });
 	const data = (await res.json().catch(() => null)) as { model?: unknown; choices?: { finish_reason?: unknown; message?: { content?: unknown } }[] } | null;
 	const content = data?.choices?.[0]?.message?.content;
 	const checked = typeof content === 'string' ? parseAiReviews(content, facts) : 'no_content';
 	const meta = { model: data?.model, finish: data?.choices?.[0]?.finish_reason, ms: Date.now() - started };
-	if (typeof checked === 'string') {
-		log({ fallback: 'failed_checks', reason: checked, ...meta });
-		return fallback('failed_checks');
-	}
+	if (typeof checked === 'string') return fallback('failed_checks', 200, { reason: checked, ...meta });
 	log({ ok: true, ...meta });
 	return json({ reviews: [...checked].map(([id, review]) => ({ id, ...review })) });
 }

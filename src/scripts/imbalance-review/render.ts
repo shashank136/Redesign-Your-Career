@@ -1,16 +1,54 @@
 // Turns an analysis into the turning-point cards: card 01 open, the rest collapsed rows. Text only via textContent.
 import type { AnalyzeResult } from '../../lib/review/analyze';
 import { buildFacts, playLine, swingInput, type GameFacts, type PositionFacts } from '../../lib/review/facts';
-import type { Color } from '../../lib/review/game';
-import { chipLabel, formatEval, keyImbalances, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
+import type { Color, Ply } from '../../lib/review/game';
+import { Chess } from 'chess.js';
+import type { Arrow, MoveItem, Step } from '../chess-game';
+import { chipLabel, evalChange, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
 
 export interface BoardView {
-	fen: string;
-	played: string[];
-	best: string[];
-	label: string;
+	/** every position of the game; `start` is the one before the reader's move, with its arrows */
+	steps: Step[];
+	start: number;
+	moves: MoveItem[];
+	/** "Show what could happen": the position after the reader's move, then the opponent's refutation line; null without one */
+	line: { steps: Step[]; moves: MoveItem[] } | null;
+	/** this card's place among the turning points */
+	index: number;
+	count: number;
 	/** Black at the bottom, for a reader who played Black */
 	flip: boolean;
+}
+
+/** The last move: a light tint, not the engine's sun. */
+const LAST = 'mark mark--last';
+const arrow = (uci: string | undefined, kind: Arrow['kind']): Arrow[] => (uci ? [{ from: uci.slice(0, 2), to: uci.slice(2, 4), kind }] : []);
+
+const moveText = (p: Ply) => `${p.moveNumber}${p.color === 'w' ? '.' : '...'}${p.san}`;
+
+/** The positions of the whole game, as the Game viewer steps through them: the start, then after each move. */
+function gameSteps(plies: Ply[]): Step[] {
+	return [{ fen: plies[0].before, marks: [], label: 'Start position' }, ...plies.map((p) => ({ fen: p.after, marks: squares(p.uci), markClass: LAST, label: `After ${moveText(p)}` }))];
+}
+
+const gameMoves = (plies: Ply[]): MoveItem[] =>
+	plies.map((p, i) => ({ num: p.color === 'w' ? `${p.moveNumber}.` : i === 0 ? `${p.moveNumber}...` : undefined, san: p.san, label: `After ${moveText(p)}` }));
+
+/** The refutation line from the position after the reader's move: steps (that position first) and move list items. */
+function refutationLine(after: string, reply: string[], playedText: string): BoardView['line'] {
+	if (!reply.length) return null;
+	const game = new Chess(after);
+	const steps: Step[] = [{ fen: after, marks: [], label: `After ${playedText} · what could happen next`, arrows: arrow(playLine(after, [reply[0]])?.uci[0], 'refute') }];
+	const moves: MoveItem[] = [];
+	for (const [i, san] of reply.entries()) {
+		const white = game.turn() === 'w';
+		const n = game.moveNumber();
+		const m = game.move(san);
+		const text = `${n}${white ? '.' : '...'}${m.san}`;
+		moves.push({ num: white ? `${n}.` : i === 0 ? `${n}...` : undefined, san: m.san, label: `After ${text}, the engine's line` });
+		steps.push({ fen: m.after, marks: [m.from, m.to], markClass: LAST, label: `After ${text} · engine line` });
+	}
+	return { steps, moves };
 }
 
 const squares = (uci?: string) => (uci ? [uci.slice(0, 2), uci.slice(2, 4)] : []);
@@ -20,12 +58,20 @@ export function fillReview(card: HTMLElement, review: Review) {
 	for (const key of REVIEW_KEYS) card.querySelector(`[data-role="${key}"]`)!.textContent = review[key];
 }
 
-export function renderResults(root: HTMLElement, list: HTMLElement, result: Extract<AnalyzeResult, { kind: 'done' }>, user: Color, open: (card: HTMLElement, view: BoardView) => void): GameFacts {
+export function renderResults(
+	root: HTMLElement,
+	list: HTMLElement,
+	result: Extract<AnalyzeResult, { kind: 'done' }>,
+	user: Color,
+	open: (card: HTMLElement, view: BoardView, show: (index: number) => void) => void,
+): GameFacts {
 	const tpl = root.querySelector<HTMLTemplateElement>('#ir-card')!;
 	const positions: PositionFacts[] = [];
 	const cards: HTMLElement[] = [];
 	const views: BoardView[] = [];
 	list.replaceChildren();
+	const steps = gameSteps(result.plies);
+	const moves = gameMoves(result.plies);
 
 	for (const swing of result.swings) {
 		const input = swingInput(swing, positions.length + 1);
@@ -40,7 +86,7 @@ export function renderResults(root: HTMLElement, list: HTMLElement, result: Extr
 		panel.id = `ir-panel-${f.id}`;
 		row.setAttribute('aria-controls', panel.id);
 		card.querySelector('[data-role="num"]')!.textContent = n;
-		card.querySelector('[data-role="line"]')!.textContent = `${f.movePrefix}${f.played} · ${formatEval(f.evalBefore)} → ${formatEval(f.evalAfter)} · ${f.tag}`;
+		card.querySelector('[data-role="line"]')!.textContent = `${f.movePrefix}${f.played} · ${evalChange(f)} · ${f.tag}`;
 		card.querySelector('[data-role="chips"]')!.replaceChildren(
 			...keyImbalances(f).map((i) => {
 				const li = document.createElement('li');
@@ -51,7 +97,23 @@ export function renderResults(root: HTMLElement, list: HTMLElement, result: Extr
 			}),
 		);
 		fillReview(card, ruleReview(f, user));
-		views.push({ fen: f.fen, played: squares(playLine(f.fen, [f.played])?.uci[0]), best: squares(playLine(f.fen, [f.best])?.uci[0]), label: `Position before ${f.movePrefix}${f.played}${user === 'b' ? ', Black at the bottom' : ''}`, flip: user === 'b' });
+		const start = swing.ply.index;
+		// before the reader's move: their move (grey) and the engine's best (sun); after it: the opponent's refutation (red)
+		const turning: Step = {
+			...steps[start],
+			arrows: [...arrow(swing.ply.uci, 'played'), ...arrow(playLine(f.fen, [f.best])?.uci[0], 'best')],
+			label: `Before ${f.movePrefix}${f.played} · your move`,
+		};
+		const refuted: Step = { ...steps[start + 1], arrows: arrow(playLine(swing.ply.after, f.reply.slice(0, 1))?.uci[0], 'refute') };
+		views.push({
+			steps: steps.map((st, i) => (i === start ? turning : i === start + 1 ? refuted : st)),
+			start,
+			moves,
+			line: refutationLine(swing.ply.after, f.reply, `${f.movePrefix}${f.played}`),
+			index: views.length,
+			count: 0, // set below, once every card is in
+			flip: user === 'b',
+		});
 		cards.push(card);
 		list.append(card);
 	}
@@ -61,8 +123,13 @@ export function renderResults(root: HTMLElement, list: HTMLElement, result: Extr
 			c.querySelector('.ir-row')!.setAttribute('aria-expanded', String(i === j));
 			c.querySelector<HTMLElement>('.ir-panel')!.hidden = i !== j;
 			c.classList.toggle('is-open', i === j);
-			if (i === j) open(c, views[j]);
+			if (i === j) open(c, views[j], show);
 		});
+	views.forEach((v) => (v.count = views.length));
+	const pattern = root.querySelector<HTMLElement>('[data-role="pattern"]')!;
+	const text = patternLine(positions);
+	pattern.textContent = text ?? '';
+	pattern.hidden = !text;
 	cards.forEach((c, i) => c.querySelector('.ir-row')!.addEventListener('click', () => show(i)));
 	if (cards.length) show(0);
 	return { side: user, positions };

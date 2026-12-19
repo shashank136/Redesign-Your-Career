@@ -1,8 +1,16 @@
 ---
 // The Imbalance Review tool (Layout A): paste a game, Stockfish finds up to 3 turning points in the browser,
 // each gets a rule-based review built on Silman's imbalances. Styles: src/styles/imbalance-review.css
-// (imported by BlogPost.astro, like chess.css). Logic: src/scripts/imbalance-review/app.ts.
+// (imported by BlogPost.astro and the /tools/game-review/ page, like chess.css). Logic: src/scripts/imbalance-review/app.ts.
+import { GAME_REVIEW } from '../../lib/departments';
 import BoardSvg from './BoardSvg.astro';
+
+interface Props {
+	/** On its own page (/tools/game-review/): the title is the page's h1 and there is no "full page" link. */
+	page?: boolean;
+}
+const { page = false } = Astro.props;
+const Title = page ? 'h1' : 'h2';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 // Turnstile (the bot check before the optional AI polish) is allowed on this page only.
@@ -11,10 +19,10 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 ---
 
 <section class="ir" aria-labelledby="ir-title">
-	<p class="kicker">Try it on your own game</p>
-	<h2 id="ir-title">Find the three moments your game turned.</h2>
+	{!page && <p class="kicker">Try it on your own game</p>}
+	<Title id="ir-title">Find the three moments your game turned.</Title>
 	<p class="ir-deck">Paste a game and pick your colour. Stockfish finds where your moves cost the most, and each turning point gets a review built on Silman's imbalances.</p>
-	<p class="ir-free"><span class="tag">Free</span> runs in your browser</p>
+	<p class="ir-free"><span class="tag">Free</span> runs in your browser{!page && <> · <a class="text-link" href={GAME_REVIEW.href}>Open as a full page →</a></>}</p>
 
 	<form class="ir-input" novalidate>
 		<label for="ir-pgn" class="kicker">Your game (PGN)</label>
@@ -41,6 +49,7 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 			<h3 data-role="count"></h3>
 			<p data-role="meta"></p>
 		</div>
+		<p class="ir-pattern" data-role="pattern" hidden></p>
 		<ol class="ir-list"></ol>
 		<div class="ir-foot">
 			<p data-role="ai-status" aria-live="polite"></p>
@@ -77,8 +86,30 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 	<!-- One board, moved into whichever card is open. -->
 	<figure class="chess ir-figure" hidden>
 		<BoardSvg fen={START} describedBy="ir-board-desc" label="Position before the move" />
-		<p class="sr-only" id="ir-board-desc" data-role="board-desc"></p>
-		<figcaption class="ir-legend"><span class="ir-key ir-key--played"></span>Your move <span class="ir-key ir-key--best"></span>Engine's move</figcaption>
+		<p class="sr-only" id="ir-board-desc" data-role="desc"></p>
+		<p class="chess-turn-status" data-role="status" aria-live="polite"></p>
+		<div class="chess-ui">
+			<div class="chess-controls" role="group" aria-label="Step through the game">
+				<button type="button" data-go="start" aria-label="Start position">⏮</button>
+				<button type="button" data-go="back" aria-label="Previous move" aria-keyshortcuts="ArrowLeft">◀</button>
+				<button type="button" data-go="next" aria-label="Next move" aria-keyshortcuts="ArrowRight">▶</button>
+				<button type="button" data-go="end" aria-label="Last move">⏭</button>
+			</div>
+			<ol class="chess-moves" aria-label="Moves"></ol>
+			<div class="ir-acts">
+				<button type="button" data-act="line" aria-pressed="false">Show what could happen</button>
+				<div class="ir-tp" role="group" aria-label="Turning points">
+					<button type="button" data-act="prev-tp">◀ Previous turning point</button>
+					<button type="button" data-act="next-tp">Next turning point ▶</button>
+				</div>
+			</div>
+		</div>
+		<figcaption class="ir-legend">
+			<span><svg class="ir-key ir-key--arrow arrow--played" viewBox="0 0 28 12" aria-hidden="true"><line x1="2" y1="6" x2="17" y2="6"></line><polygon points="27,6 17,0 17,12"></polygon></svg>Your move</span>
+			<span><svg class="ir-key ir-key--arrow arrow--best" viewBox="0 0 28 12" aria-hidden="true"><line x1="2" y1="6" x2="17" y2="6"></line><polygon points="27,6 17,0 17,12"></polygon></svg>Engine's best</span>
+			<span><svg class="ir-key ir-key--arrow arrow--refute" viewBox="0 0 28 12" aria-hidden="true"><line x1="2" y1="6" x2="17" y2="6"></line><polygon points="27,6 17,0 17,12"></polygon></svg>Opponent's refutation</span>
+			<span><span class="ir-key ir-key--last"></span>Last move</span>
+		</figcaption>
 	</figure>
 </section>
 

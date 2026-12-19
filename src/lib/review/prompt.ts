@@ -4,7 +4,8 @@ import type { GameFacts } from './facts';
 export const SYSTEM_PROMPT = [
 	"You are a chess coach who explains positions using Jeremy Silman's imbalance method.",
 	'Use ONLY the facts provided. Do not invent moves, pieces, squares or evaluations.',
-	'Only mention moves that appear in "played", "best" or "line" for that position.',
+	'Only mention moves that appear in "played", "best", "line" or "opponent_reply" for that position.',
+	'"opponent_reply" is the opponent\'s best answer to the move played. For a "tactical" position, explain what it wins.',
 	'Write for a club player: short, concrete sentences.',
 	'Return JSON only, matching the schema.',
 ].join('\n');
@@ -33,11 +34,13 @@ export function promptFacts(facts: GameFacts) {
 			played: p.played,
 			best: p.best,
 			line: p.line,
-			eval_before_pawns: pawns(p.evalBefore),
-			eval_after_pawns: pawns(p.evalAfter),
+			opponent_reply: p.reply,
+			eval_before_for_you_pawns: pawns(p.evalBefore),
+			eval_after_for_you_pawns: pawns(p.evalAfter),
 			kind: p.tag,
 			imbalances: p.imbalances.map((i) => ({ type: i.type, owner: i.owner === 'user' ? 'you' : 'opponent', favours: i.favours === 'user' ? 'you' : i.favours, squares: i.squares })),
 			move_effects: p.effects,
+			loose_pieces: p.tactics.map((t) => ({ effect: t.effect, squares: t.squares })),
 		})),
 	};
 }

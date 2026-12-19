@@ -1,9 +1,8 @@
 // The Imbalance Review page logic. Everything heavy (chess.js, the review code, the Stockfish worker) is
 // imported only when the reader clicks "Find turning points", so the article doesn't load it otherwise.
-import { describeBoard } from '../../lib/chess-board';
 import type { Color } from '../../lib/review/game';
 import type { GameFacts } from '../../lib/review/facts';
-import { drawBoard } from '../chess-game';
+import { fillMoveList, stepper } from '../chess-game';
 import type { Engine } from './engine';
 import type { BoardView } from './render';
 
@@ -86,11 +85,11 @@ export function initImbalanceReview() {
 				signal,
 			);
 			if (result.kind !== 'done') return showError(result.message);
+			results.hidden = false; // before the cards: card 01's board and move list need a layout to scroll to the current move
 			facts = review.renderResults(root, list, result, user, openCard);
 			$('[data-role="count"]').textContent = !result.swings.length ? "No turning points: after the opening you played the engine's first choice every time." : result.closest ? 'No big swings on your moves. Here is the closest one.' : `${result.swings.length} turning point${result.swings.length > 1 ? 's' : ''}`;
 			$('[data-role="meta"]').textContent = `You played ${NAME[user]} · ${result.plies.at(-1)!.moveNumber} moves · biggest drops in your winning chances after move 8`;
 			status.textContent = 'Rule-based review';
-			results.hidden = false;
 			const shown = facts;
 			void import('./ai').then((ai) => ai.polish(root, shown, (text) => (status.textContent = text)));
 		} catch (err) {
@@ -104,12 +103,44 @@ export function initImbalanceReview() {
 		}
 	});
 
-	/** Puts the one board into an opened card and draws its position. */
-	function openCard(card: HTMLElement, r: BoardView) {
+	/**
+	 * Puts the one board into an opened card, on the position before the reader's move, ready to step through the game,
+	 * flip to the refutation line ("Show what could happen") or move on to another turning point.
+	 */
+	let wired: AbortController | null = null;
+	const act = (name: string) => figure.querySelector<HTMLButtonElement>(`[data-act="${name}"]`)!;
+	function openCard(card: HTMLElement, r: BoardView, show: (index: number) => void) {
 		card.querySelector('[data-role="board"]')!.append(figure);
 		figure.hidden = false;
-		drawBoard(svg, r.fen, r.best, r.played, r.flip);
-		svg.setAttribute('aria-label', r.label);
-		$('[data-role="board-desc"]').textContent = describeBoard(r.fen);
+		svg.setAttribute('tabindex', '0'); // ←/→ work when the board has focus
+		const toggle = act('line');
+		toggle.hidden = !r.line;
+		act('prev-tp').setAttribute('aria-disabled', String(r.index === 0));
+		act('next-tp').setAttribute('aria-disabled', String(r.index === r.count - 1));
+		act('prev-tp').parentElement!.hidden = r.count < 2;
+
+		const mode = (line: boolean) => {
+			wired?.abort(); // the previous card's (or mode's) listeners
+			wired = new AbortController();
+			const signal = wired.signal;
+			const set = line && r.line ? r.line : { steps: r.steps, moves: r.moves };
+			fillMoveList(figure.querySelector<HTMLElement>('.chess-moves')!, set.moves);
+			stepper(figure, set.steps, line ? 0 : r.start, { flip: r.flip, keys: figure, signal, name: true });
+			toggle.setAttribute('aria-pressed', String(line));
+			toggle.textContent = line ? 'Back to the game' : 'Show what could happen';
+			toggle.addEventListener('click', () => mode(!line), { signal });
+			for (const [name, to] of [['prev-tp', r.index - 1], ['next-tp', r.index + 1]] as const)
+				act(name).addEventListener(
+					'click',
+					() => {
+						if (to < 0 || to >= r.count) return;
+						show(to); // opens that card, which moves the board into it
+						figure.closest('.ir-card')?.scrollIntoView({ block: 'start' });
+						act(name).focus(); // moving the board drops focus; keep it on the button just used
+					},
+					{ signal },
+				);
+		};
+		mode(false);
 	}
 }

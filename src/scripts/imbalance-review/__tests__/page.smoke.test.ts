@@ -1,0 +1,42 @@
+// The standalone Game review page and its links, checked on the built site (run `npm run build` first).
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { departmentFor, DEPARTMENTS, GAME_REVIEW } from '../../../lib/departments';
+
+const page = 'dist/client/tools/game-review/index.html';
+const article = 'dist/client/blog/the-amateurs-mind/index.html';
+const read = (f: string) => readFileSync(f, 'utf8');
+const csp = (html: string) => /<meta http-equiv="content-security-policy" content="([^"]*)"/.exec(html)?.[1] ?? '';
+
+describe('Game review in the Toolkit', () => {
+	it('is a Toolkit page, folio 06, after Defog', () => {
+		expect(GAME_REVIEW).toEqual({ name: 'Game review', href: '/tools/game-review/', page: '06' });
+		expect(DEPARTMENTS[0].more?.map((m) => m.name)).toEqual(['Defog', 'Game review']);
+		expect(departmentFor('/tools/game-review/')).toBe('toolkit');
+	});
+});
+
+describe.skipIf(!existsSync(page))('the built page', () => {
+	it('has the tool, one h1 (the tool title), its folio and the credits', () => {
+		const html = read(page);
+		expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+		expect(html).toMatch(/<h1 id="ir-title"[^>]*>Find the three moments your game turned\.<\/h1>/);
+		expect(html).toContain('P. 06');
+		expect(html).toContain('href="/engine/COPYING.txt"');
+		expect(html).not.toContain('Open as a full page');
+		expect(html.match(/runs in your browser/gi)).toHaveLength(1); // the badge only, not the folio too
+		expect(html).not.toContain('Try it on your own game');
+	});
+	it('allows Turnstile on this page (and the article) only', () => {
+		for (const f of [page, article]) {
+			expect(csp(read(f))).toContain('script-src');
+			expect(csp(read(f))).toMatch(/script-src[^;]*https:\/\/challenges\.cloudflare\.com/);
+			expect(csp(read(f))).toContain('frame-src https://challenges.cloudflare.com');
+		}
+		for (const f of ['dist/client/index.html', 'dist/client/planner/index.html', 'dist/client/defog/index.html']) expect(csp(read(f))).not.toContain('challenges.cloudflare.com');
+	});
+	it('is in the header nav, and the article links to it', () => {
+		expect(read('dist/client/planner/index.html')).toContain('href="/tools/game-review/"');
+		expect(read(article)).toMatch(/<a class="text-link" href="\/tools\/game-review\/">Open as a full page →<\/a>/);
+	});
+});

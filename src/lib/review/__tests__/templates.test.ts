@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { buildFacts, swingInput } from '../facts';
 import { parseGame } from '../game';
 import { buildPrompt, copyPromptText, SYSTEM_PROMPT } from '../prompt';
-import { findSwings } from '../swings';
-import { chipLabel, formatEval, formatLine, keyImbalances, RULE, ruleReview } from '../templates';
-import { evalsFor, MOCKUP_FEN, MOCKUP_GAME } from './fixtures';
+import { findSwings, MATE_CP } from '../swings';
+import { chipLabel, evalChange, formatEval, formatLine, keyImbalances, patternLine, refutation, RULE, ruleReview } from '../templates';
+import { evalsFor, MOCKUP_FEN, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS } from './fixtures';
 
 // The mockup card: 18.Bxd7 played, 18.Ne5 as the engine's move (a stand-in line; see fixtures.ts).
-const mockup = () => buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], evalBefore: 188, evalAfter: 45 });
+const mockup = () => buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], reply: ['Nxd7'], evalBefore: 188, evalAfter: 45 });
 
 describe('formatEval / formatLine', () => {
 	it('formats pawns and mates from the user side', () => {
@@ -26,11 +26,11 @@ describe('buildFacts', () => {
 		expect(f.imbalances.map((i) => i.text)).toContain('e5 outpost');
 	});
 	it('rejects an illegal played move or line', () => {
-		expect(() => buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bxa8', line: ['Ne5'], evalBefore: 0, evalAfter: 0 })).toThrow();
-		expect(() => buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bxd7', line: ['Ne5', 'Ne5'], evalBefore: 0, evalAfter: 0 })).toThrow();
+		expect(() => buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bxa8', line: ['Ne5'], reply: [], evalBefore: 0, evalAfter: 0 })).toThrow();
+		expect(() => buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bxd7', line: ['Ne5', 'Ne5'], reply: [], evalBefore: 0, evalAfter: 0 })).toThrow();
 	});
 	it('stores canonical SAN', () => {
-		expect(buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bbxd7', line: ['Nf3e5'], evalBefore: 0, evalAfter: 0 })).toMatchObject({ played: 'Bxd7', best: 'Ne5' });
+		expect(buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bbxd7', line: ['Nf3e5'], reply: [], evalBefore: 0, evalAfter: 0 })).toMatchObject({ played: 'Bxd7', best: 'Ne5' });
 	});
 });
 
@@ -42,26 +42,26 @@ describe('ruleReview', () => {
 			headline: "You traded off Black's bad bishop",
 			imbalances: "You are up a pawn. Black's light-squared bishop is bad: its own pawns on b7, h7, e6, d5 hem it in. You have an outpost on e5: no Black pawn can ever drive a piece away from it.",
 			plan: 'Plant a knight on e5.',
-			miss: "18.Bxd7 traded your good bishop for Black's bad bishop. The evaluation went from +1.9 to +0.5.",
+			miss: "18.Bxd7 traded your good bishop for Black's bad bishop. Your evaluation went from +1.9 to +0.5.",
 			better: "18.Ne5 was better. The engine's line: 18.Ne5 Bxb5 19.Qxb5.",
 			rule: "Never trade off your opponent's bad bishop. Let them keep it.",
 		});
 	});
 
 	it('from Black: words flip to the user', () => {
-		const f = buildFacts({ id: 2, fen: '2r2rk1/pp1Bq1pp/4pn2/3p1p2/3P1P2/2P1PN2/PP2Q1PP/2R2RK1 b - - 0 18', played: 'Qxd7', line: ['Nxd7', 'Ne5', 'Nxe5', 'dxe5'], evalBefore: -100, evalAfter: -200 });
+		const f = buildFacts({ id: 2, fen: '2r2rk1/pp1Bq1pp/4pn2/3p1p2/3P1P2/2P1PN2/PP2Q1PP/2R2RK1 b - - 0 18', played: 'Qxd7', line: ['Nxd7', 'Ne5', 'Nxe5', 'dxe5'], reply: ['Ne5'], evalBefore: -100, evalAfter: -200 });
 		const r = ruleReview(f, 'b');
 		expect(r.better).toBe('18...Nxd7 was better.'); // a line over 3 moves isn't shown
 		expect(r.imbalances).toMatch(/^White is /);
-		expect(r.miss).toMatch(/^18\.\.\.Qxd7 .* The evaluation went from −1\.0 to −2\.0\.$/);
+		expect(r.miss).toMatch(/^18\.\.\.Qxd7 .* Your evaluation went from −1\.0 to −2\.0\.$/);
 	});
 
 	it('a quiet move with no effect gets the positional rule', () => {
-		const f = buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Kh1', line: ['Bd3', 'a6'], evalBefore: 188, evalAfter: 100 });
+		const f = buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Kh1', line: ['Bd3', 'a6'], reply: ['a6'], evalBefore: 188, evalAfter: 100 });
 		const r = ruleReview(f, 'w');
 		expect(f.effects).toEqual([]);
 		expect(r.headline).toBe("The move didn't fit the position");
-		expect(r.miss).toBe("18.Kh1 didn't make use of the imbalances. The evaluation went from +1.9 to +1.0.");
+		expect(r.miss).toBe("18.Kh1 didn't make use of the imbalances. Your evaluation went from +1.9 to +1.0.");
 		expect(r.rule).toBe(RULE.positional);
 		expect(r.plan).toBe('Plant a knight on e5.');
 	});
@@ -71,8 +71,82 @@ describe('ruleReview', () => {
 		if ('error' in g) throw new Error(g.error);
 		const evals = evalsFor(g.plies, { 34: 188, 35: 45 }, { 34: ['f3e5', 'd7b5', 'e2b5'] });
 		const input = swingInput(findSwings(g.plies, evals, 'w').swings[0], 1);
-		expect(input).toEqual({ id: 1, fen: g.plies[34].before, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], evalBefore: 188, evalAfter: 45 });
+		expect(input).toEqual({ id: 1, fen: g.plies[34].before, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], reply: [], evalBefore: 188, evalAfter: 45 });
 		expect(ruleReview(buildFacts(input!), 'w').better).toBe("18.Ne5 was better. The engine's line: 18.Ne5 Bxb5 19.Qxb5.");
+	});
+});
+
+describe("the reader's game as Black, swing finder to facts", () => {
+	it('16...Qf6, 18...c5, 19...cxd4: tactical, with the new move effects and the reply line', () => {
+		const g = parseGame(READER_GAME_BLACK);
+		if ('error' in g) throw new Error(g.error);
+		const facts = findSwings(g.plies, evalsFor(g.plies, READER_MARKS, READER_PVS), 'b').swings.map((s, i) => buildFacts(swingInput(s, i + 1)!));
+		expect(facts.map((f) => [f.played, f.tag, f.effects, f.reply.slice(0, 2)])).toEqual([
+			['Qf6', 'tactical', ['allowed_fork', 'removed_defender', 'missed_tactic'], ['Nxd5', 'Qe5']],
+			['c5', 'tactical', ['created_hole', 'left_piece_undefended', 'missed_tactic'], ['Nxd5', 'Rad8']],
+			['cxd4', 'tactical', ['ignored_threat', 'missed_tactic'], ['Nxb4', 'a5']],
+		]);
+	});
+});
+
+describe('tactical swings: the opponent\'s refutation, not an imbalance plan', () => {
+	const reviews = () => {
+		const g = parseGame(READER_GAME_BLACK);
+		if ('error' in g) throw new Error(g.error);
+		return findSwings(g.plies, evalsFor(g.plies, READER_MARKS, READER_PVS), 'b').swings.map((s, i) => buildFacts(swingInput(s, i + 1)!));
+	};
+	it('names the refutation and what it takes and hits', () => {
+		const [qf6, c5, cxd4] = reviews().map((f) => ruleReview(f, 'b'));
+		expect(qf6.miss).toBe('After 16...Qf6, White can play 17.Nxd5, taking your d5 pawn and hitting your queen and your bishop. Your evaluation went from +0.1 to −4.7.');
+		expect(c5.miss).toBe('After 18...c5, White can play 19.Nxd5, taking your d5 pawn. Your evaluation went from +0.2 to −1.7.');
+		expect(cxd4.miss).toBe('After 19...cxd4, White can play 20.Nxb4, taking your bishop. Your evaluation went from −1.7 to −5.5.');
+	});
+	it('headline and rule come from the tactic; the plan points at the loose squares, not at an imbalance', () => {
+		const [qf6, c5, cxd4] = reviews().map((f) => ruleReview(f, 'b'));
+		expect([qf6.headline, c5.headline, cxd4.headline]).toEqual(['You allowed White a fork', 'You left a piece undefended', 'You ignored a threat']);
+		expect([qf6.rule, c5.rule, cxd4.rule]).toEqual([RULE.allowed_fork, RULE.left_piece_undefended, RULE.ignored_threat]);
+		expect(qf6.plan).toBe('Before any plan, check what White can hit after your move: f6, b4 and d5.');
+		expect(cxd4.plan).toBe('Before any plan, check what White can hit after your move: b4.');
+		for (const r of [qf6, c5, cxd4]) expect(r.plan).not.toMatch(/outpost|knight on|rooks|bishops|space|passed/);
+		expect(c5.imbalances).toContain('outpost'); // the imbalance text and chips stay
+	});
+	it('check and mate are named; a tactical swing with no reply line falls back to the positional text', () => {
+		const f = buildFacts({ id: 1, fen: '6k1/1p3ppp/8/8/8/8/5PPP/R5K1 b - - 0 30', played: 'b6', line: ['h6'], reply: ['Ra8#'], evalBefore: 0, evalAfter: -MATE_CP });
+		expect(f.tag).toBe('tactical');
+		expect(refutation(f, 'b')).toBe('After 30...b6, White can play 31.Ra8#, with mate.');
+		const check = buildFacts({ id: 1, fen: '6k1/1p3pp1/7p/8/8/8/5PPP/R5K1 b - - 0 30', played: 'b6', line: ['Kh7'], reply: ['Ra8+'], evalBefore: 0, evalAfter: 0 });
+		expect(refutation(check, 'b')).toBe('After 30...b6, White can play 31.Ra8+, with check.');
+		expect(refutation({ ...f, reply: [] }, 'b')).toBeNull();
+		expect(ruleReview({ ...f, reply: [] }, 'b').miss).toMatch(/^30\.\.\.b6 /);
+	});
+});
+
+describe('evalChange', () => {
+	it('labels the evaluation as the reader\'s, for White and for Black alike', () => {
+		expect(evalChange({ evalBefore: 6, evalAfter: -474 })).toBe('for you: +0.1 → −4.7');
+		expect(evalChange({ evalBefore: 188, evalAfter: 45 })).toBe('for you: +1.9 → +0.5');
+		expect(evalChange({ evalBefore: -165, evalAfter: -MATE_CP })).toBe('for you: −1.7 → a forced mate against you');
+	});
+});
+
+describe('patternLine', () => {
+	const reader = () => {
+		const g = parseGame(READER_GAME_BLACK);
+		if ('error' in g) throw new Error(g.error);
+		return findSwings(g.plies, evalsFor(g.plies, READER_MARKS, READER_PVS), 'b').swings.map((s, i) => buildFacts(swingInput(s, i + 1)!));
+	};
+	it('the reader\'s game: d5 and b4 are loose again and again', () => {
+		expect(patternLine(reader())).toBe('Pattern: your d5 pawn and b4 bishop were left loose in 3 of 3 turning points.');
+	});
+	it('one repeated piece, counted in the turning points that involve it', () => {
+		const [qf6, c5] = reader();
+		expect(patternLine([qf6, c5])).toBe('Pattern: your d5 pawn was left loose in 2 of 2 turning points.');
+	});
+	it('none when no piece repeats, or with a single turning point', () => {
+		const [qf6, c5, cxd4] = reader();
+		expect(patternLine([c5, cxd4])).toBeNull(); // d5 once, b4 once
+		expect(patternLine([qf6])).toBeNull();
+		expect(patternLine([mockup(), mockup()])).toBeNull(); // positional, nothing loose
 	});
 });
 
@@ -85,7 +159,7 @@ describe('prompt', () => {
 		expect(json).toEqual({
 			you_play: 'White',
 			positions: [
-				expect.objectContaining({ id: 1, move_number: 18, played: 'Bxd7', best: 'Ne5', line: ['Ne5', 'Bxb5', 'Qxb5'], eval_before_pawns: 1.9, eval_after_pawns: 0.5, kind: 'positional', move_effects: ['traded_good_piece_for_bad_bishop'] }),
+				expect.objectContaining({ id: 1, move_number: 18, played: 'Bxd7', best: 'Ne5', line: ['Ne5', 'Bxb5', 'Qxb5'], eval_before_for_you_pawns: 1.9, eval_after_for_you_pawns: 0.5, kind: 'positional', move_effects: ['traded_good_piece_for_bad_bishop'] }),
 			],
 		});
 		expect(json.positions[0].imbalances).toContainEqual({ type: 'outpost', owner: 'you', favours: 'you', squares: ['e5'] });

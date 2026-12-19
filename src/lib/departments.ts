@@ -18,9 +18,11 @@ export interface SubPage {
 
 /** Defog: in the Toolkit beside the planner, on its own folio page. */
 export const DEFOG: SubPage = { name: 'Defog', href: '/defog/', page: '05' };
+/** Game review: the Imbalance Review on its own page, also in the Toolkit. */
+export const GAME_REVIEW: SubPage = { name: 'Game review', href: '/tools/game-review/', page: '06' };
 
 export const DEPARTMENTS: Department[] = [
-	{ key: 'toolkit', dept: 'Toolkit', name: 'Planner', href: '/planner/', page: '04', more: [DEFOG] },
+	{ key: 'toolkit', dept: 'Toolkit', name: 'Planner', href: '/planner/', page: '04', more: [DEFOG, GAME_REVIEW] },
 	{ key: 'features', dept: 'Features', name: 'Notes', href: '/blog/', page: '10' },
 	{ key: 'workshop', dept: 'Workshop', name: 'Projects', href: '/projects/', page: '22' },
 	{ key: 'field-log', dept: 'Field log', name: 'Expeditions', href: '/expeditions/', page: '30' },

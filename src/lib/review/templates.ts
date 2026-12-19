@@ -3,7 +3,7 @@
 import { Chess, type Square } from 'chess.js';
 import type { PositionFacts } from './facts';
 import type { Color } from './game';
-import type { Imbalance, ImbalanceType, MoveEffect, Who } from './imbalances';
+import type { Imbalance, ImbalanceType, MoveEffect, TacticEffect, Who } from './imbalances';
 import { MATE_CP } from './swings';
 
 /** The review of one turning point. The AI's JSON uses the same keys. */
@@ -28,6 +28,9 @@ export function formatEval(cp: number): string {
 	const pawns = (Math.sign(cp) * Math.round(Math.abs(cp) / 10)) / 10;
 	return pawns > 0 ? `+${pawns.toFixed(1)}` : pawns < 0 ? `−${Math.abs(pawns).toFixed(1)}` : '0.0';
 }
+
+/** "for you: +0.1 → −4.7": the evaluation before and after the move, always from the reader's side. */
+export const evalChange = (f: { evalBefore: number; evalAfter: number }) => `for you: ${formatEval(f.evalBefore)} → ${formatEval(f.evalAfter)}`;
 
 /** Numbers a SAN line played from `fen`: "18.Bd3 a6 19.Rc2", or "18...Nd7 19.Rc2". */
 export function formatLine(fen: string, line: string[]): string {
@@ -130,6 +133,10 @@ const MISS: Record<MoveEffect, (move: string, them: string, played: string) => s
 	weakened_king_shield: (m) => `${m} pushed a pawn away from your king.`,
 	opened_file_for_opponent: (m, t) => `${m} opened a file for ${t}'s rook.`,
 	ignored_development: (m) => `${m} spent a move while pieces were still undeveloped.`,
+	allowed_fork: (m, t) => `${m} let ${t} fork two of your pieces.`,
+	ignored_threat: (m) => `${m} left a threatened piece where it was.`,
+	removed_defender: (m) => `${m} took a defender away from one of your pieces.`,
+	left_piece_undefended: (m) => `${m} left one of your pieces undefended.`,
 	missed_tactic: (m) => `${m} missed a tactic.`,
 };
 
@@ -140,6 +147,10 @@ const HEADLINE: Record<MoveEffect, (them: string) => string> = {
 	weakened_king_shield: () => "You loosened your king's pawn cover",
 	opened_file_for_opponent: (t) => `You opened a file for ${t}`,
 	ignored_development: () => 'You fell behind in development',
+	allowed_fork: (t) => `You allowed ${t} a fork`,
+	ignored_threat: () => 'You ignored a threat',
+	removed_defender: () => 'You took away a defender',
+	left_piece_undefended: () => 'You left a piece undefended',
 	missed_tactic: () => 'A tactic slipped past you',
 };
 
@@ -150,9 +161,71 @@ export const RULE: Record<MoveEffect | 'positional', string> = {
 	weakened_king_shield: "Leave the pawns in front of your king alone unless you're attacking.",
 	opened_file_for_opponent: 'Before a pawn capture, look at which file it opens and whose rook gets it.',
 	ignored_development: 'In the opening, develop and castle before you go hunting.',
+	allowed_fork: 'Before you move, check every square where one enemy piece could hit two of yours.',
+	ignored_threat: 'When a piece is attacked, deal with it first: move it, defend it or trade it.',
+	removed_defender: 'Before you move a piece, check what it was guarding.',
+	left_piece_undefended: 'Loose pieces drop off. Count attackers and defenders before you move.',
 	missed_tactic: 'When there are checks and captures on the board, look at them first.',
 	positional: "Every move should fit the imbalances. If it doesn't use one, look again.",
 };
+
+const listed = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
+
+/**
+ * The opponent's refutation in words, from the engine's reply line: "After 16...Qf6, White can play 17.Nxd5,
+ * taking your d5 pawn and hitting your queen and your bishop." Null when there is no reply line.
+ */
+export function refutation(f: PositionFacts, user: Color): string | null {
+	if (!f.reply.length) return null;
+	const game = new Chess(f.fen);
+	game.move(f.played);
+	const reply = game.move(f.reply[0]);
+	const parts: string[] = [];
+	if (reply.captured) parts.push(`taking your ${reply.captured === 'p' ? `${reply.to} pawn` : PIECE[reply.captured]}`);
+	const value: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+	const hit = game
+		.board()
+		.flat()
+		.filter((s) => s && s.color === user && s.type !== 'p' && s.type !== 'k' && game.attackers(s.square, other(user)).includes(reply.to))
+		.filter((s) => value[s!.type] > value[reply.piece] || game.attackers(s!.square, user).length === 0)
+		.map((s) => s!);
+	const names = hit.map((s) => `your ${PIECE[s.type]}${hit.filter((t) => t.type === s.type).length > 1 ? ` on ${s.square}` : ''}`);
+	if (names.length) parts.push(`hitting ${listed(names)}`);
+	if (game.isCheckmate()) parts.push('with mate');
+	else if (game.isCheck()) parts.push('with check');
+	const what = parts.length ? `, ${parts.join(' and ').replace(' and with', ' with')}` : '';
+	return `After ${f.movePrefix}${f.played}, ${NAME[other(user)]} can play ${replyNumber(f)}${reply.san}${what}.`;
+}
+
+/** "17." or "17..." before the opponent's reply. */
+const replyNumber = (f: PositionFacts) => (f.movePrefix.endsWith('...') ? `${f.moveNumber + 1}.` : `${f.moveNumber}...`);
+
+const TACTIC_ORDER: TacticEffect[] = ['allowed_fork', 'ignored_threat', 'removed_defender', 'left_piece_undefended'];
+
+/**
+ * One summary line when the same piece (same square and kind, after the user's move) is loose or forked in 2 or more
+ * turning points: "Pattern: your d5 pawn and b4 bishop were left loose in 3 of 3 turning points." Null otherwise.
+ */
+export function patternLine(positions: PositionFacts[]): string | null {
+	const value: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+	const seen = new Map<string, { label: string; value: number; ids: Set<number> }>();
+	for (const f of positions) {
+		const game = new Chess(f.fen);
+		game.move(f.played);
+		for (const square of new Set(f.tactics.flatMap((t) => t.squares))) {
+			const piece = game.get(square as Square);
+			if (!piece || piece.type === 'k') continue;
+			const key = `${square}${piece.type}`;
+			const item = seen.get(key) ?? { label: `${square} ${PIECE[piece.type]}`, value: value[piece.type], ids: new Set<number>() };
+			item.ids.add(f.id);
+			seen.set(key, item);
+		}
+	}
+	const repeated = [...seen.values()].filter((i) => i.ids.size >= 2).sort((a, b) => b.ids.size - a.ids.size || a.value - b.value);
+	if (!repeated.length) return null;
+	const touched = positions.filter((f) => repeated.some((i) => i.ids.has(f.id))).length;
+	return `Pattern: your ${listed(repeated.map((i) => i.label))} ${repeated.length > 1 ? 'were' : 'was'} left loose in ${touched} of ${positions.length} turning points.`;
+}
 
 /** The 2-3 imbalances the review leads with (and shows as chips). */
 export const keyImbalances = (f: PositionFacts) => f.imbalances.slice(0, 3);
@@ -161,22 +234,40 @@ export const keyImbalances = (f: PositionFacts) => f.imbalances.slice(0, 3);
 export function ruleReview(f: PositionFacts, user: Color): Review {
 	const them = NAME[other(user)];
 	const move = `${f.movePrefix}${f.played}`;
-	const effect = f.effects[0];
 	const key = keyImbalances(f);
 	const imbalances = key.length
 		? key.map((i) => IMBALANCE_SENTENCE[i.type](i, words(i.owner, user), f.fen)).join(' ')
 		: 'The position is balanced: no imbalance stands out.';
+	const evals = `Your evaluation went from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.`;
+	const line = f.line.length > 1 && f.line.length <= 3 ? ` The engine's line: ${formatLine(f.fen, f.line)}.` : '';
+	const better = `${f.movePrefix}${f.best} was better.${line}`;
+	const refuted = f.tag === 'tactical' ? refutation(f, user) : null;
+	if (refuted) {
+		// a tactical swing: lead with the opponent's refutation, not with an imbalance plan
+		const tactic = TACTIC_ORDER.map((e) => f.tactics.find((t) => t.effect === e)).find((t) => t);
+		const effect: MoveEffect = tactic?.effect ?? 'missed_tactic';
+		const loose = [...new Set(f.tactics.flatMap((t) => t.squares))];
+		return {
+			headline: HEADLINE[effect](them),
+			imbalances,
+			plan: loose.length
+				? `Before any plan, check what ${them} can hit after your move: ${listed(loose)}.`
+				: `Before any plan, look at every check and capture ${them} has.`,
+			miss: `${refuted} ${evals}`,
+			better,
+			rule: RULE[effect],
+		};
+	}
+	const effect = f.effects[0];
 	const byPlan = [...f.imbalances].sort((a, b) => PLAN_ORDER.indexOf(a.type) - PLAN_ORDER.indexOf(b.type));
 	const plan = byPlan.map((i) => planFor(i, user, f.fen)).find((p) => p) ?? 'Nothing clearly favours you yet: improve your worst-placed piece.';
 	const cause = effect ? MISS[effect](move, them, f.played) : `${move} didn't make use of the imbalances.`;
-	const miss = `${cause} The evaluation went from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.`;
-	const line = f.line.length > 1 && f.line.length <= 3 ? ` The engine's line: ${formatLine(f.fen, f.line)}.` : '';
 	return {
 		headline: effect ? HEADLINE[effect](them) : "The move didn't fit the position",
 		imbalances,
 		plan,
-		miss,
-		better: `${f.movePrefix}${f.best} was better.${line}`,
+		miss: `${cause} ${evals}`,
+		better,
 		rule: RULE[effect ?? 'positional'],
 	};
 }

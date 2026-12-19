@@ -2,6 +2,8 @@
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "redesign-your-career",
 	"compatibility_date": "2026-11-30",
+	// Workers Logs: keeps console output (e.g. /api/review's one-line outcome codes) searchable in the dashboard.
+	"observability": { "enabled": true, "head_sampling_rate": 1 },
 	"assets": {
 		"directory": "./dist",
 		"not_found_handling": "404-page",

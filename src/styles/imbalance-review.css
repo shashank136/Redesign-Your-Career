@@ -161,9 +161,7 @@
 .ir-line {
 	font-size: 14px;
 	font-weight: 600;
-	letter-spacing: 1px;
-	text-transform: uppercase;
-	color: var(--grey);
+	color: var(--grey); /* no uppercase: chess notation is case-sensitive (Qf6, not QF6) */
 }
 .ir-head {
 	font: 800 20px/1.2 var(--font-display);
@@ -184,24 +182,78 @@
 .ir-legend {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 6px;
+	gap: 6px 14px;
 	align-items: center;
+}
+.ir-legend > span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
 }
 .ir-key {
 	display: inline-block;
 	width: 14px;
 	height: 14px;
-	border: 2px solid var(--ink);
-	margin-left: 6px;
 }
-.ir-key--played,
-.chess-board .mark--played {
-	background: var(--grey);
-	fill: var(--grey);
-	opacity: 0.55;
-}
-.ir-key--best {
+.ir-key--last,
+.chess-board .mark--last {
 	background: var(--sun);
+	fill: var(--sun);
+	opacity: 0.35;
+}
+.ir-key--last {
+	border: 1px solid var(--ink);
+}
+.ir-key--arrow {
+	width: 28px;
+	height: 12px;
+	overflow: visible;
+}
+/* Arrows: an ink outline under each, so the sun one reads on light squares. Red has no site token: it is this tool's own. */
+.ir {
+	--ir-red: #d62839;
+}
+.chess-board .arrow,
+.ir-key--arrow {
+	stroke-linecap: round;
+}
+.chess-board .arrow line,
+.ir-key--arrow line {
+	stroke-width: 7px;
+}
+.chess-board .arrow .edge {
+	stroke: var(--ink);
+	stroke-width: 10px;
+}
+.chess-board .arrow polygon,
+.ir-key--arrow polygon {
+	stroke: var(--ink);
+	stroke-width: 1.5px;
+	stroke-linejoin: round;
+}
+.arrow--played .shaft,
+.ir-key--arrow.arrow--played line {
+	stroke: var(--grey);
+}
+.arrow--played polygon {
+	fill: var(--grey);
+}
+.arrow--best .shaft,
+.ir-key--arrow.arrow--best line {
+	stroke: var(--sun);
+}
+.arrow--best polygon {
+	fill: var(--sun);
+}
+.arrow--refute .shaft,
+.ir-key--arrow.arrow--refute line {
+	stroke: var(--ir-red);
+}
+.arrow--refute polygon {
+	fill: var(--ir-red);
+}
+.chess-board .arrows {
+	opacity: 0.9;
 }
 .prose .ir-chips {
 	display: flex;
@@ -236,6 +288,14 @@
 .ir-detail dd {
 	margin: 0;
 }
+.prose .ir-pattern {
+	margin: 12px 0 0;
+	padding: 10px 14px;
+	border: 3px solid var(--ink);
+	background: var(--sun);
+	color: var(--ink);
+	font-weight: 700;
+}
 .prose .ir-rule {
 	margin: 14px 0 0;
 	padding: 12px 14px;
@@ -258,4 +318,53 @@
 	margin: 0;
 	font-size: 15px;
 	color: var(--grey);
+}
+
+/* Under the move list: the refutation toggle and the turning-point buttons, styled like the Game viewer's controls. */
+.ir-acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 12px;
+}
+.ir-tp {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.ir-acts button {
+	min-height: 44px;
+	padding: 0 12px;
+	border: 2px solid var(--ink);
+	background: var(--paper);
+	color: var(--ink);
+	font: 700 14px var(--font-body);
+	cursor: pointer;
+}
+.ir-acts button[aria-pressed='true'] {
+	background: var(--ink);
+	color: var(--paper);
+}
+.ir-acts button[aria-disabled='true'] {
+	opacity: 0.4;
+	cursor: default;
+}
+
+/* The review's move list: compact and capped at three rows, scrolling inside (the stepper keeps the current move in view). */
+.ir-figure .chess-moves {
+	max-height: 152px;
+	overflow-y: auto;
+	gap: 4px 2px;
+	margin-top: 10px;
+	padding: 2px;
+	border-top: 1px solid var(--line);
+	border-bottom: 1px solid var(--line);
+}
+.ir-figure .chess-moves button {
+	padding: 0 6px;
+	min-width: 0;
+}
+.ir-figure .chess-moves .num {
+	min-width: 0;
+	margin-left: 6px;
 }
