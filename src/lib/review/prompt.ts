@@ -52,6 +52,7 @@ export function promptFacts(facts: GameFacts) {
 						where_to_play: p.plan.side,
 						pawns_point: p.plan.pawnsPoint,
 						shared_themes: p.plan.themes.map((t) => ({ kind: t.kind, about: t.text, good: t.good })),
+						opponent_themes: p.plan.theirs.map((t) => ({ kind: t.kind, about: t.text })),
 					}
 				: null,
 		})),

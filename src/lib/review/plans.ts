@@ -4,7 +4,7 @@ import { Chess, type Move, type Square } from 'chess.js';
 import type { Color } from './game';
 import { badBishopSquares, outpostSquares, passTurn, type Imbalance } from './imbalances';
 
-export type ThemeKind = 'piece_route' | 'pawn_break' | 'pawn_kick' | 'rook_to_file' | 'outpost_reached' | 'trade' | 'king_activation' | 'prophylaxis';
+export type ThemeKind = 'piece_route' | 'pawn_break' | 'pawn_kick' | 'rook_to_file' | 'outpost_reached' | 'trade' | 'king_activation' | 'prophylaxis' | 'piece_to';
 
 export interface Theme {
 	kind: ThemeKind;
@@ -144,6 +144,10 @@ export function lineThemes(fen: string, uci: string[], side: Color = new Chess(f
 		const moves_ = `${side === 'b' ? '…' : ''}${r.piece.toUpperCase()}${r.path.join('-')}`;
 		out.push({ kind: 'piece_route', key: `piece_route:${r.piece}:${end}`, moves: moves_, text: `the ${PIECE[r.piece]} heading for ${outpost ? `the ${end} outpost` : end}`, ply: r.ply, squares: r.path });
 	}
+	// every square a piece goes to, one move is enough: lines that agree on it share a key square (lowest priority)
+	for (const r of [...done, ...routes.values()])
+		for (let j = 1; r.color === side && j < r.path.length; j++)
+			out.push({ kind: 'piece_to', key: `piece_to:${r.piece}:${r.path[j]}`, moves: `${side === 'b' ? '…' : ''}${r.piece.toUpperCase()}${r.path[j - 1]}-${r.path[j]}`, text: `a ${PIECE[r.piece]} on ${r.path[j]}`, ply: r.ply, squares: [r.path[j - 1], r.path[j]] });
 	const k = king as { from: string; to: string; ply: number } | null;
 	if (k && k.to !== k.from) out.push({ kind: 'king_activation', key: 'king_activation', moves: `${side === 'b' ? '…' : ''}K${k.from}-${k.to}`, text: `the king walking up to ${k.to}`, ply: k.ply, squares: [k.from, k.to] });
 	return out.sort((a, b) => a.ply - b.ply);
@@ -180,6 +184,22 @@ export function describeIdea(fen: string, pv: string[]): string | null {
 	const theme = IDEA_ORDER.map((k) => themes.find((t) => t.kind === k)).find((t) => t);
 	if (theme) return `${theme.kind === 'piece_route' ? theme.moves : longMove(first)}, ${theme.text}`;
 	return longMove(first);
+}
+
+/** Most important first when the lines share more themes than the review shows. */
+const PRIORITY: ThemeKind[] = ['pawn_break', 'pawn_kick', 'outpost_reached', 'piece_route', 'rook_to_file', 'prophylaxis', 'trade', 'king_activation', 'piece_to'];
+const byPriority = (a: Theme, b: Theme) => PRIORITY.indexOf(a.kind) - PRIORITY.indexOf(b.kind) || a.ply - b.ply;
+/** At most this many shared themes make the plan, and this many the opponent's. */
+export const MAX_THEMES = 4;
+const MAX_THEIRS = 2;
+
+/** One theme per key that CONSENSUS of the lines share, taken from the first line that has it. */
+function consensus(per: Theme[][]): Theme[] {
+	const count = new Map<string, number>();
+	for (const themes of per) for (const key of new Set(themes.map((t) => t.key))) count.set(key, (count.get(key) ?? 0) + 1);
+	const out: Theme[] = [];
+	for (const t of per.flat()) if (count.get(t.key)! >= CONSENSUS && !out.some((x) => x.key === t.key)) out.push(t);
+	return out;
 }
 
 /** Plies of each engine line read for the plan (MultiPV lines run 10-12 plies). */
@@ -238,6 +258,8 @@ export interface Plan {
 	moves: Record<BoardSide, number>;
 	/** where most of those moves go; null on a tie */
 	side: BoardSide | null;
+	/** the opponent's themes 2 of the 3 lines share (their plan inside the same lines), most important first */
+	theirs: Theme[];
 	/** where the side's locked pawn chain points; null without one */
 	pawnsPoint: 'queenside' | 'kingside' | null;
 	/** the line with the most shared themes (UCI, at most PLAN_PLIES) and the position at its end: the target position */
@@ -262,6 +284,14 @@ export function extractPlan(fen: string, lines: string[][], idea: string[] = [])
 	const best = score.indexOf(Math.max(...score));
 	const themes: Theme[] = [];
 	for (const t of [...per[best], ...per.flat()]) if (shared(t) && !themes.some((x) => x.key === t.key)) themes.push(t);
+	// a key square adds nothing when a bigger theme (route, file, outpost …) already uses that square
+	const covered = (t: Theme) => t.kind === 'piece_to' && themes.some((x) => x.kind !== 'piece_to' && x.squares.includes(t.squares[1]));
+	themes.splice(0, themes.length, ...themes.filter((t) => !covered(t)).sort(byPriority).slice(0, MAX_THEMES));
+	// the opponent's side of the same lines: their breaks, routes and files, not single moves or trades (ours already count those)
+	const theirs = consensus(cut.map((ms) => lineThemes(fen, ms.map((m) => m.lan), other(side)).filter((t) => t.kind !== 'piece_to' && t.kind !== 'trade')))
+		.sort(byPriority)
+		.filter((t, i, all) => all.findIndex((x) => x.moves === t.moves) === i)
+		.slice(0, MAX_THEIRS);
 	const moves: Record<BoardSide, number> = { queenside: 0, centre: 0, kingside: 0 };
 	for (const ms of cut) for (const m of ms) if (m.color === side) moves[boardSide(m.to)]++;
 	const top = Math.max(...Object.values(moves));
@@ -270,6 +300,7 @@ export function extractPlan(fen: string, lines: string[][], idea: string[] = [])
 		themes,
 		moves,
 		side: leaders.length === 1 ? leaders[0] : null,
+		theirs,
 		pawnsPoint: pawnsPoint(fen, side),
 		line: cut[best].map((m) => m.lan),
 		target: cut[best].at(-1)?.after ?? fen,

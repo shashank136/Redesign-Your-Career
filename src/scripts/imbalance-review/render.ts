@@ -5,7 +5,7 @@ import type { Color, Ply } from '../../lib/review/game';
 import { Chess } from 'chess.js';
 import { drawBoard, type Arrow, type MoveItem, type Step } from '../chess-game';
 import { step, stepSummary } from '../../lib/review/steps';
-import { chipLabel, evalChange, formatLine, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
+import { chipLabel, evalChange, formatLine, ideaLine, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
 import { lineToSan } from '../../lib/review/swings';
 
 export interface BoardView {
@@ -100,8 +100,9 @@ export function renderResults(
 		);
 		fillReview(card, ruleReview(f, user));
 		// thinking step 1: what the opponent would play if it were their move
-		card.querySelector('[data-role="idea"]')!.textContent = f.ideaText ?? '';
-		for (const el of card.querySelectorAll<HTMLElement>('[data-role="idea"], [data-role="idea-label"]')) el.hidden = !f.ideaText;
+		const idea = ideaLine(f);
+		card.querySelector('[data-role="idea"]')!.textContent = idea ?? '';
+		for (const el of card.querySelectorAll<HTMLElement>('[data-role="idea"], [data-role="idea-label"]')) el.hidden = !idea;
 		// the target position: the end of the engine line the plan comes from
 		const target = card.querySelector<HTMLElement>('[data-role="target"]')!;
 		target.hidden = !f.plan?.themes.length;

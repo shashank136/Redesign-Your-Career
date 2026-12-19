@@ -9,7 +9,9 @@ const POS3 = '1r4k1/5p1p/1p3np1/pR6/P1Pr3P/2R2B2/1P4P1/7K w - - 0 1';
 const POS4 = 'r1br2k1/ppp2pbp/6p1/8/2qN1P2/2P1B3/PP3QPP/R4RK1 b - - 0 1';
 const POS5 = 'r1bq1rk1/pppnnpbp/3p2p1/3Pp3/2P1P3/2NN4/PP2BPPP/R1BQ1RK1 w - - 0 1';
 
-const kinds = (fen: string, line: string[]) => lineThemes(fen, line).map((t) => `${t.key} · ${t.moves} · ${t.text}`);
+// single key squares (piece_to) have their own test
+const bigger = (fen: string, line: string[]) => lineThemes(fen, line).filter((t) => t.kind !== 'piece_to');
+const kinds = (fen: string, line: string[]) => bigger(fen, line).map((t) => `${t.key} · ${t.moves} · ${t.text}`);
 
 describe('lineThemes', () => {
 	it('a pawn that hits an enemy pawn and is alone on its file opens that file (Position 5: c4-c5)', () => {
@@ -22,7 +24,7 @@ describe('lineThemes', () => {
 
 	it('two moves of the same piece are a route, keyed by where it ends (Position 3: …Nf6-d7-c5)', () => {
 		const black = ideaFen(POS3)!;
-		expect(lineThemes(black, ['f6d7', 'f3e2', 'd7c5']).map((t) => [t.key, t.moves, t.text])).toEqual([['piece_route:n:c5', '…Nf6-d7-c5', 'the knight heading for c5']]);
+		expect(bigger(black, ['f6d7', 'f3e2', 'd7c5']).map((t) => [t.key, t.moves, t.text])).toEqual([['piece_route:n:c5', '…Nf6-d7-c5', 'the knight heading for c5']]);
 	});
 
 	it('a rook moving to a file without its own pawns', () => {
@@ -31,13 +33,17 @@ describe('lineThemes', () => {
 
 	it('a capture taken straight back is one trade, from the side to move', () => {
 		const ruyLopez = 'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4';
-		const [trade] = lineThemes(ruyLopez, ['b5c6', 'd7c6']);
+		const [trade] = bigger(ruyLopez, ['b5c6', 'd7c6']);
 		expect(trade).toMatchObject({ kind: 'trade', key: 'trade:b-n', moves: 'Bb5xc6 …d7xc6', text: 'trading the b5 bishop for the c6 knight', good: undefined });
 	});
 
 	it('only the side to move counts, and the king walks only in an endgame', () => {
 		expect(kinds('8/5k2/8/8/8/8/5K2/8 w - - 0 1', ['f2e3', 'f7e7', 'e3d4'])).toEqual(['king_activation · Kf2-d4 · the king walking up to d4']);
 		expect(kinds(POS5, ['g1h1'])).toEqual([]);
+	});
+
+	it('every square a piece goes to is a key square, even after one move', () => {
+		expect(lineThemes(POS5, ['c1e3', 'f7f5', 'e3g5']).filter((t) => t.kind === 'piece_to').map((t) => `${t.key} · ${t.moves} · ${t.text}`)).toEqual(['piece_to:b:e3 · Bc1-e3 · a bishop on e3', 'piece_to:b:g5 · Be3-g5 · a bishop on g5']);
 	});
 
 	it('stops at the first illegal move', () => {
@@ -99,14 +105,16 @@ describe('prophylaxis', () => {
 describe('extractPlan', () => {
 	it('keeps the themes 2 of the 3 lines share, counts moves by board side and picks the target line (Position 5)', () => {
 		const plan = extractPlan(POS5, POS5_LINES, ['f7f5'])!;
-		expect(plan.themes.map((t) => t.key)).toEqual(['pawn_break:c5']);
+		// key squares come after the break, and at most MAX_THEMES are kept; Black's side of the same lines is their plan
+		expect(plan.themes.map((t) => t.key)).toEqual(['pawn_break:c5', 'piece_to:b:e3', 'piece_to:r:b1']);
+		expect(plan.theirs.map((t) => `${t.moves} · ${t.text}`)).toEqual(['…f7-f5 · opening the f-file', '…c7-c5 · opening the c-file']);
 		expect(plan.moves).toEqual({ queenside: 10, centre: 3, kingside: 5 });
 		expect([plan.side, plan.pawnsPoint]).toEqual(['queenside', 'queenside']);
-		expect(plan.line).toEqual(POS5_LINES[0]);
+		expect(plan.line).toEqual(POS5_LINES[1]); // the line sharing the most themes: the break, Be3 and Rb1
 		const end = new Chess(POS5);
-		for (const m of POS5_LINES[0]) end.move({ from: m.slice(0, 2), to: m.slice(2, 4) });
+		for (const m of POS5_LINES[1]) end.move({ from: m.slice(0, 2), to: m.slice(2, 4) });
 		expect(plan.target).toBe(end.fen());
-		expect(planText(plan)).toBe("Where to play: the queenside (10 of your 18 moves in the engine's lines; your pawns point there too). Ideal setup: the b4xc5 break, opening the b-file.");
+		expect(planText(plan)).toBe("Where to play: the queenside (10 of your 18 moves in the engine's lines; your pawns point there too). Ideal setup: the b4xc5 break, opening the b-file, a bishop on e3 and a rook on b1.");
 	});
 
 	it('with no shared theme the plan is thinking step 5, and a single line is not enough', () => {

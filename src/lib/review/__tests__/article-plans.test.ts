@@ -67,7 +67,7 @@ const ARTICLE_CASES: Case[] = [
 		fen: hedgehog.fen(),
 		article: 'White avoids trades; Black waits for a well-timed …b5 or …d5.',
 		expect: 'Black’s idea …b6-b5 or …d6-d5, and no trade in White’s plan',
-		match: (p, idea) => /^…(b6-b5|d6-d5)/.test(idea ?? '') && !has(p, (_, k) => k.startsWith('trade:')),
+		match: (p, idea) => (/^…(b6-b5|d6-d5)/.test(idea ?? '') || p.theirs.some((t) => /^…(b6-b5|d6-d5)/.test(t.moves))) && !has(p, (_, k) => k.startsWith('trade:')),
 	},
 ];
 
@@ -79,7 +79,7 @@ function nodePort() {
 }
 
 describe("the article's six positions (real engine, depth 16)", () => {
-	it('matches at least the known 3 of 6, and lists the misses', async () => {
+	it('matches at least 4 of 6 (the known ones), and lists the misses', async () => {
 		const engine = await startEngine(nodePort(), GO);
 		const rows: { name: string; ok: boolean; got: string; expect: string }[] = [];
 		for (const c of ARTICLE_CASES) {
@@ -88,13 +88,13 @@ describe("the article's six positions (real engine, depth 16)", () => {
 			const { lines } = await engine.evaluate(c.fen, undefined, 3);
 			const plan = extractPlan(c.fen, lines!, threat?.pv)!;
 			const idea = passed && threat ? describeIdea(passed, threat.pv) : null;
-			const got = `${plan.side ?? 'no side'} · ${plan.themes.map((t) => `${t.moves} (${t.kind})`).join(', ') || 'no shared theme'} · their idea ${idea ?? '-'}`;
+			const got = `${plan.side ?? 'no side'} · ${plan.themes.map((t) => `${t.moves} (${t.kind})`).join(', ') || 'no shared theme'} · their idea ${idea ?? '-'} · their plan ${plan.theirs.map((t) => t.moves).join(', ') || '-'}`;
 			rows.push({ name: c.name, ok: c.match(plan, idea), got, expect: c.expect });
 		}
 		engine.quit();
 		const matched = rows.filter((r) => r.ok);
 		console.log(`\nArticle plans matched: ${matched.length} of ${rows.length}\n${rows.map((r) => `${r.ok ? 'MATCH' : 'MISS '} ${r.name}: expected ${r.expect}\n       got ${r.got}`).join('\n')}`);
-		// a floor, not the target (4): a change that loses one of today's matches fails here
-		expect(matched.map((r) => r.name)).toEqual(expect.arrayContaining(['Position 3', 'Position 4', 'Position 5']));
+		// the target is 4 of 6: a change that loses one of today's matches fails here
+		expect(matched.map((r) => r.name)).toEqual(expect.arrayContaining(['Position 3', 'Position 4', 'Position 5', 'Position 6']));
 	}, 120_000);
 });

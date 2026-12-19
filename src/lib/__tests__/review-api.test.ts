@@ -102,7 +102,7 @@ describe('the plan and the opponent\'s idea: only moves cross the wire, the serv
 		expect(req).not.toBeNull();
 		const f = buildFacts(req!.positions[0]);
 		expect(f.ideaText).toBe('…f7-f5, opening the f-file');
-		expect(f.plan!.themes.map((t) => t.key)).toEqual(['pawn_break:c5']);
+		expect(f.plan!.themes.map((t) => t.key)).toEqual(['pawn_break:c5', 'piece_to:b:e3', 'piece_to:r:b1']);
 	});
 	it.each([
 		['plan text', { ...PLANNED, planText: 'Attack the king' }],

@@ -267,6 +267,8 @@ function setup(t: Theme): string {
 			return `the king on ${end}`;
 		case 'prophylaxis':
 			return `first ${t.text.replace('stopping', 'stop')}`;
+		case 'piece_to':
+			return t.text;
 	}
 }
 
@@ -289,6 +291,8 @@ function themeReason(t: Theme): string {
 			return 'brings the king up the board';
 		case 'prophylaxis':
 			return t.text.replace('stopping', 'stops');
+		case 'piece_to':
+			return `puts ${t.text}`;
 	}
 }
 
@@ -304,6 +308,17 @@ function isLoose(game: Chess, square: string): boolean {
 	if (!p) return false;
 	const att = game.attackers(square as Square, other(p.color));
 	return att.length > 0 && (game.attackers(square as Square, p.color).length === 0 || Math.min(...att.map((a) => VALUE[game.get(a)!.type])) < VALUE[p.type]);
+}
+
+/**
+ * The "Their idea" row: the opponent's free move, then what they play for in the engine's lines when it adds something:
+ * "…O-O. In the engine's lines they play for …b6-b5, hitting the c4 pawn."
+ */
+export function ideaLine(f: PositionFacts): string | null {
+	const theirs = (f.plan?.theirs ?? []).filter((t) => !f.ideaText?.startsWith(t.moves));
+	const plan = theirs.length ? `In the engine's lines they play for ${listed(theirs.map((t) => `${t.moves}, ${t.text}`))}.` : '';
+	if (!f.ideaText) return plan || null;
+	return plan ? `${f.ideaText}. ${plan}` : f.ideaText;
 }
 
 /**
