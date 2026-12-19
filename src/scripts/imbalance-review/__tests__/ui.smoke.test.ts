@@ -46,6 +46,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		const html = readFileSync(built, 'utf8');
 		document.body.innerHTML = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)?.[1]?.replace(/<script[\s\S]*?<\/script>/g, '') ?? '';
 		fillTable();
+		Element.prototype.scrollIntoView = () => {}; // jsdom has no layout
 		(await import('../app')).initImbalanceReview();
 	});
 
@@ -245,6 +246,38 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		// a move in the list jumps there
 		[...document.querySelectorAll<HTMLButtonElement>('.ir-figure .chess-moves button')].find((b) => b.textContent === 'Qxd4')!.click();
 		expect([status(), current()]).toEqual(['After 17...Qxd4', 'Qxd4']);
+
+		// "Show what could happen" steps through White's refutation line, and back
+		q('.ir-card .ir-row').click();
+		const toggle = q<HTMLButtonElement>('.ir-figure [data-act="line"]');
+		const listed = () => [...document.querySelectorAll('.ir-figure .chess-moves button')].map((b) => b.textContent);
+		expect([toggle.hidden, toggle.textContent, toggle.getAttribute('aria-pressed')]).toEqual([false, 'Show what could happen', 'false']);
+		toggle.click();
+		expect([toggle.textContent, toggle.getAttribute('aria-pressed')]).toEqual(['Back to the game', 'true']);
+		expect(status()).toBe('After 16...Qf6 · what could happen next');
+		expect(listed()).toEqual(['Nxd5', 'Qe5', 'Nxb4', 'Rad8', 'Qc2', 'Rh8']);
+		expect(arrows()).toEqual(['refute:c3d5']);
+		click('next');
+		expect([status(), current(), pieceOn('d5')]).toEqual(['After 17.Nxd5 · engine line', 'Nxd5', 'wN']);
+		click('end');
+		expect(status()).toBe('After 19...Rh8 · engine line');
+		toggle.click();
+		expect([status(), listed().length, toggle.textContent]).toEqual(['After 16.O-O · you played 16...Qf6', 41, 'Show what could happen']);
+
+		// previous / next turning point
+		const tp = (name: string) => q<HTMLButtonElement>(`.ir-figure [data-act="${name}"]`);
+		expect([tp('prev-tp').getAttribute('aria-disabled'), tp('next-tp').getAttribute('aria-disabled')]).toEqual(['true', 'false']);
+		tp('prev-tp').click(); // disabled: stays
+		expect(fig().closest('.ir-card')?.getAttribute('data-id')).toBe('1');
+		tp('next-tp').click();
+		expect([fig().closest('.ir-card')?.getAttribute('data-id'), status()]).toEqual(['2', 'After 18.exd4 · you played 18...c5']);
+		expect(q('.ir-card:nth-child(2) .ir-row').getAttribute('aria-expanded')).toBe('true');
+		tp('next-tp').click();
+		expect([fig().closest('.ir-card')?.getAttribute('data-id'), tp('next-tp').getAttribute('aria-disabled'), status()]).toEqual(['3', 'true', 'After 19.Nxd5 · you played 19...cxd4']);
+		expect(document.activeElement).toBe(tp('next-tp'));
+		tp('prev-tp').click();
+		tp('prev-tp').click();
+		expect(fig().closest('.ir-card')?.getAttribute('data-id')).toBe('1');
 
 		// card 02 starts at its own turning point, and one click is one step (the old card's listeners are gone)
 		q('.ir-card:nth-child(2) .ir-row').click();

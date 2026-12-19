@@ -2,7 +2,7 @@
 // imported only when the reader clicks "Find turning points", so the article doesn't load it otherwise.
 import type { Color } from '../../lib/review/game';
 import type { GameFacts } from '../../lib/review/facts';
-import { stepper } from '../chess-game';
+import { fillMoveList, stepper } from '../chess-game';
 import type { Engine } from './engine';
 import type { BoardView } from './render';
 
@@ -103,15 +103,45 @@ export function initImbalanceReview() {
 		}
 	});
 
-	/** Puts the one board into an opened card, on the position before the reader's move, ready to step through the game. */
+	/**
+	 * Puts the one board into an opened card, on the position before the reader's move, ready to step through the game,
+	 * flip to the refutation line ("Show what could happen") or move on to another turning point.
+	 */
 	let wired: AbortController | null = null;
-	function openCard(card: HTMLElement, r: BoardView) {
+	const act = (name: string) => figure.querySelector<HTMLButtonElement>(`[data-act="${name}"]`)!;
+	function openCard(card: HTMLElement, r: BoardView, show: (index: number) => void) {
 		card.querySelector('[data-role="board"]')!.append(figure);
 		figure.hidden = false;
-		wired?.abort(); // the previous card's listeners
-		wired = new AbortController();
 		svg.setAttribute('aria-label', r.label);
 		svg.setAttribute('tabindex', '0'); // ←/→ work when the board has focus
-		stepper(figure, r.steps, r.start, { flip: r.flip, keys: figure, signal: wired.signal });
+		const toggle = act('line');
+		toggle.hidden = !r.line;
+		act('prev-tp').setAttribute('aria-disabled', String(r.index === 0));
+		act('next-tp').setAttribute('aria-disabled', String(r.index === r.count - 1));
+		act('prev-tp').parentElement!.hidden = r.count < 2;
+
+		const mode = (line: boolean) => {
+			wired?.abort(); // the previous card's (or mode's) listeners
+			wired = new AbortController();
+			const signal = wired.signal;
+			const set = line && r.line ? r.line : { steps: r.steps, moves: r.moves };
+			fillMoveList(figure.querySelector<HTMLElement>('.chess-moves')!, set.moves);
+			stepper(figure, set.steps, line ? 0 : r.start, { flip: r.flip, keys: figure, signal });
+			toggle.setAttribute('aria-pressed', String(line));
+			toggle.textContent = line ? 'Back to the game' : 'Show what could happen';
+			toggle.addEventListener('click', () => mode(!line), { signal });
+			for (const [name, to] of [['prev-tp', r.index - 1], ['next-tp', r.index + 1]] as const)
+				act(name).addEventListener(
+					'click',
+					() => {
+						if (to < 0 || to >= r.count) return;
+						show(to); // opens that card, which moves the board into it
+						figure.closest('.ir-card')?.scrollIntoView({ block: 'start' });
+						act(name).focus(); // moving the board drops focus; keep it on the button just used
+					},
+					{ signal },
+				);
+		};
+		mode(false);
 	}
 }

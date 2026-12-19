@@ -2,13 +2,20 @@
 import type { AnalyzeResult } from '../../lib/review/analyze';
 import { buildFacts, playLine, swingInput, type GameFacts, type PositionFacts } from '../../lib/review/facts';
 import type { Color, Ply } from '../../lib/review/game';
-import type { Arrow, Step } from '../chess-game';
+import { Chess } from 'chess.js';
+import type { Arrow, MoveItem, Step } from '../chess-game';
 import { chipLabel, evalChange, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
 
 export interface BoardView {
-	/** every position of the game; `start` is the one before the reader's move, with it in grey and the engine's in sun */
+	/** every position of the game; `start` is the one before the reader's move, with its arrows */
 	steps: Step[];
 	start: number;
+	moves: MoveItem[];
+	/** "Show what could happen": the position after the reader's move, then the opponent's refutation line; null without one */
+	line: { steps: Step[]; moves: MoveItem[] } | null;
+	/** this card's place among the turning points */
+	index: number;
+	count: number;
 	/** the board's accessible name */
 	label: string;
 	/** Black at the bottom, for a reader who played Black */
@@ -26,27 +33,24 @@ function gameSteps(plies: Ply[]): Step[] {
 	return [{ fen: plies[0].before, marks: [], label: 'Start position' }, ...plies.map((p) => ({ fen: p.after, marks: squares(p.uci), markClass: LAST, label: `After ${moveText(p)}` }))];
 }
 
-/** The move list under the board, in the Game viewer's markup: one button per move, numbered on White's moves. */
-function fillMoveList(ol: HTMLElement, plies: Ply[]) {
-	ol.replaceChildren(
-		...plies.map((p, i) => {
-			const li = document.createElement('li');
-			if (p.color === 'w' || i === 0) {
-				const num = document.createElement('span');
-				num.className = 'num';
-				num.setAttribute('aria-hidden', 'true');
-				num.textContent = p.color === 'w' ? `${p.moveNumber}.` : `${p.moveNumber}...`;
-				li.append(num);
-			}
-			const b = document.createElement('button');
-			b.type = 'button';
-			b.dataset.step = String(i + 1);
-			b.setAttribute('aria-label', `After ${moveText(p)}`);
-			b.textContent = p.san;
-			li.append(b);
-			return li;
-		}),
-	);
+const gameMoves = (plies: Ply[]): MoveItem[] =>
+	plies.map((p, i) => ({ num: p.color === 'w' ? `${p.moveNumber}.` : i === 0 ? `${p.moveNumber}...` : undefined, san: p.san, label: `After ${moveText(p)}` }));
+
+/** The refutation line from the position after the reader's move: steps (that position first) and move list items. */
+function refutationLine(after: string, reply: string[], playedText: string): BoardView['line'] {
+	if (!reply.length) return null;
+	const game = new Chess(after);
+	const steps: Step[] = [{ fen: after, marks: [], label: `After ${playedText} · what could happen next`, arrows: arrow(playLine(after, [reply[0]])?.uci[0], 'refute') }];
+	const moves: MoveItem[] = [];
+	for (const [i, san] of reply.entries()) {
+		const white = game.turn() === 'w';
+		const n = game.moveNumber();
+		const m = game.move(san);
+		const text = `${n}${white ? '.' : '...'}${m.san}`;
+		moves.push({ num: white ? `${n}.` : i === 0 ? `${n}...` : undefined, san: m.san, label: `After ${text}, the engine's line` });
+		steps.push({ fen: m.after, marks: [m.from, m.to], markClass: LAST, label: `After ${text} · engine line` });
+	}
+	return { steps, moves };
 }
 
 const squares = (uci?: string) => (uci ? [uci.slice(0, 2), uci.slice(2, 4)] : []);
@@ -56,15 +60,20 @@ export function fillReview(card: HTMLElement, review: Review) {
 	for (const key of REVIEW_KEYS) card.querySelector(`[data-role="${key}"]`)!.textContent = review[key];
 }
 
-export function renderResults(root: HTMLElement, list: HTMLElement, result: Extract<AnalyzeResult, { kind: 'done' }>, user: Color, open: (card: HTMLElement, view: BoardView) => void): GameFacts {
+export function renderResults(
+	root: HTMLElement,
+	list: HTMLElement,
+	result: Extract<AnalyzeResult, { kind: 'done' }>,
+	user: Color,
+	open: (card: HTMLElement, view: BoardView, show: (index: number) => void) => void,
+): GameFacts {
 	const tpl = root.querySelector<HTMLTemplateElement>('#ir-card')!;
 	const positions: PositionFacts[] = [];
 	const cards: HTMLElement[] = [];
 	const views: BoardView[] = [];
-	const moves = root.querySelector<HTMLElement>('.ir-figure .chess-moves')!; // before the old cards (and the board inside one) go
 	list.replaceChildren();
 	const steps = gameSteps(result.plies);
-	fillMoveList(moves, result.plies);
+	const moves = gameMoves(result.plies);
 
 	for (const swing of result.swings) {
 		const input = swingInput(swing, positions.length + 1);
@@ -97,7 +106,16 @@ export function renderResults(root: HTMLElement, list: HTMLElement, result: Extr
 			arrows: [...arrow(swing.ply.uci, 'played'), ...arrow(playLine(f.fen, [f.best])?.uci[0], 'best'), ...(f.reply.length ? arrow(playLine(swing.ply.after, [f.reply[0]])?.uci[0], 'refute') : [])],
 			label: `${start ? steps[start].label : 'Start position'} · you played ${f.movePrefix}${f.played}`,
 		};
-		views.push({ steps: steps.map((st, i) => (i === start ? turning : st)), start, label: `Position before ${f.movePrefix}${f.played}${user === 'b' ? ', Black at the bottom' : ''}`, flip: user === 'b' });
+		views.push({
+			steps: steps.map((st, i) => (i === start ? turning : st)),
+			start,
+			moves,
+			line: refutationLine(swing.ply.after, f.reply, `${f.movePrefix}${f.played}`),
+			index: views.length,
+			count: 0, // set below, once every card is in
+			label: `Position before ${f.movePrefix}${f.played}${user === 'b' ? ', Black at the bottom' : ''}`,
+			flip: user === 'b',
+		});
 		cards.push(card);
 		list.append(card);
 	}
@@ -107,8 +125,9 @@ export function renderResults(root: HTMLElement, list: HTMLElement, result: Extr
 			c.querySelector('.ir-row')!.setAttribute('aria-expanded', String(i === j));
 			c.querySelector<HTMLElement>('.ir-panel')!.hidden = i !== j;
 			c.classList.toggle('is-open', i === j);
-			if (i === j) open(c, views[j]);
+			if (i === j) open(c, views[j], show);
 		});
+	views.forEach((v) => (v.count = views.length));
 	const pattern = root.querySelector<HTMLElement>('[data-role="pattern"]')!;
 	const text = patternLine(positions);
 	pattern.textContent = text ?? '';

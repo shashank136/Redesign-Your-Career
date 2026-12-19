@@ -319,3 +319,33 @@
 	font-size: 15px;
 	color: var(--grey);
 }
+
+/* Under the move list: the refutation toggle and the turning-point buttons, styled like the Game viewer's controls. */
+.ir-acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 12px;
+}
+.ir-tp {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.ir-acts button {
+	min-height: 44px;
+	padding: 0 12px;
+	border: 2px solid var(--ink);
+	background: var(--paper);
+	color: var(--ink);
+	font: 700 14px var(--font-body);
+	cursor: pointer;
+}
+.ir-acts button[aria-pressed='true'] {
+	background: var(--ink);
+	color: var(--paper);
+}
+.ir-acts button[aria-disabled='true'] {
+	opacity: 0.4;
+	cursor: default;
+}

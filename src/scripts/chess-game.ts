@@ -149,6 +149,37 @@ function drawArrows(svg: SVGSVGElement, arrows: Arrow[], at: (n: number) => numb
 	);
 }
 
+/** One button in a move list. */
+export interface MoveItem {
+	/** "16." or "16..." before the move, when it starts a numbered pair */
+	num?: string;
+	san: string;
+	label: string;
+}
+
+/** The move list under the board, in the Game viewer's markup: one button per move, numbered on White's moves. */
+export function fillMoveList(ol: HTMLElement, items: MoveItem[]) {
+	ol.replaceChildren(
+		...items.map((m, i) => {
+			const li = document.createElement('li');
+			if (m.num) {
+				const num = document.createElement('span');
+				num.className = 'num';
+				num.setAttribute('aria-hidden', 'true');
+				num.textContent = m.num;
+				li.append(num);
+			}
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.dataset.step = String(i + 1);
+			b.setAttribute('aria-label', m.label);
+			b.textContent = m.san;
+			li.append(b);
+			return li;
+		}),
+	);
+}
+
 function setup(fig: HTMLElement) {
 	const steps: Step[] = JSON.parse(fig.dataset.steps ?? '[]');
 	if (!steps.length) return;

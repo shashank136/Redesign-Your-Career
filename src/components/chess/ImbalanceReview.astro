@@ -88,6 +88,13 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 				<button type="button" data-go="end" aria-label="Last move">⏭</button>
 			</div>
 			<ol class="chess-moves" aria-label="Moves"></ol>
+			<div class="ir-acts">
+				<button type="button" data-act="line" aria-pressed="false">Show what could happen</button>
+				<div class="ir-tp" role="group" aria-label="Turning points">
+					<button type="button" data-act="prev-tp">◀ Previous turning point</button>
+					<button type="button" data-act="next-tp">Next turning point ▶</button>
+				</div>
+			</div>
 		</div>
 		<figcaption class="ir-legend">
 			<span><svg class="ir-key ir-key--arrow arrow--played" viewBox="0 0 28 12" aria-hidden="true"><line x1="2" y1="6" x2="17" y2="6"></line><polygon points="27,6 17,0 17,12"></polygon></svg>Your move</span>
