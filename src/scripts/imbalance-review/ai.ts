@@ -9,6 +9,7 @@ const TURNSTILE = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=
 export const STATUS: Record<string, string> = {
 	off: 'Rule-based review',
 	working: 'Rule-based review · asking a free AI to polish it…',
+	ask: "Tick the box below to confirm you're human, and a free AI will polish the review",
 	done: 'Polished by a free AI · every move checked by code',
 	quota: 'Free AI is out for today · showing rule-based review',
 	bot_check: "Couldn't confirm you're not a bot · showing rule-based review",
@@ -39,19 +40,47 @@ function loadTurnstile(): Promise<Turnstile> {
 	});
 }
 
-async function token(el: HTMLElement, sitekey: string): Promise<string> {
-	const ts = await loadTurnstile();
+/** How long the bot check may take on its own, and how long a reader gets when Turnstile asks them to click. */
+export const SILENT_WAIT = 10_000;
+export const CLICK_WAIT = 30_000;
+
+/**
+ * A Turnstile token. Fails after SILENT_WAIT (the script loading included) unless Turnstile asks the reader to
+ * click its box, which calls `ask` and allows CLICK_WAIT from then. A stuck check never holds the review up long.
+ */
+export function token(el: HTMLElement, sitekey: string, ask: () => void = () => {}): Promise<string> {
 	return new Promise((resolve, reject) => {
-		const id = ts.render(el, {
-			sitekey,
-			appearance: 'interaction-only',
-			callback: (t: string) => {
-				resolve(t);
-				ts.remove(id);
-			},
-			'error-callback': () => reject(new Error('bot check failed')),
-		});
-		setTimeout(() => reject(new Error('bot check timed out')), 30_000);
+		let id: string | undefined;
+		let ts: Turnstile | undefined;
+		let timer = 0;
+		let settled = false;
+		const finish = (err: Error | null, t = '') => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			if (id !== undefined) ts?.remove(id);
+			if (err) reject(err);
+			else resolve(t);
+		};
+		const wait = (ms: number) => {
+			clearTimeout(timer);
+			timer = window.setTimeout(() => finish(new Error('bot check timed out')), ms);
+		};
+		wait(SILENT_WAIT);
+		loadTurnstile().then((t) => {
+			if (settled) return;
+			ts = t;
+			id = t.render(el, {
+				sitekey,
+				appearance: 'interaction-only',
+				callback: (tok: string) => finish(null, tok),
+				'error-callback': () => finish(new Error('bot check failed')),
+				'before-interactive-callback': () => {
+					ask();
+					wait(CLICK_WAIT);
+				},
+			});
+		}, finish);
 	});
 }
 
@@ -66,7 +95,7 @@ export async function polish(root: HTMLElement, facts: GameFacts, say: (text: st
 	say(STATUS.working);
 	let t: string;
 	try {
-		t = await token(root.querySelector<HTMLElement>('[data-role="turnstile"]')!, config.siteKey);
+		t = await token(root.querySelector<HTMLElement>('[data-role="turnstile"]')!, config.siteKey, () => current() && say(STATUS.ask));
 	} catch {
 		return void (current() && say(STATUS.bot_check));
 	}
