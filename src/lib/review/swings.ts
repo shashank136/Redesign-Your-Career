@@ -91,7 +91,8 @@ export function tagSwing(fen: string, pv: string[]): SwingTag {
 /**
  * The user's turning points. `evals[i]` is the verdict on the position before ply i (evals[plies.length] is
  * the final position); entries may be missing for the opening. Returns up to 3 drops of MIN_DROP or more,
- * biggest first, then put back in game order. With none, returns the single biggest drop as `closest`.
+ * biggest first, then put back in game order. With none, returns the single biggest drop as `closest`
+ * (or no swing at all when every move was the engine's first choice).
  */
 export function findSwings(plies: Ply[], evals: (Eval | undefined)[], user: Color): SwingResult {
 	const candidates: Swing[] = [];
@@ -99,7 +100,7 @@ export function findSwings(plies: Ply[], evals: (Eval | undefined)[], user: Colo
 		if (ply.color !== user || ply.moveNumber <= OPENING_MOVES) continue;
 		const before = evals[ply.index];
 		const after = evals[ply.index + 1];
-		if (!before || !after) continue;
+		if (!before || !after || before.pv[0] === ply.uci) continue; // the engine's own first choice is never a turning point
 		const winBefore = winPercent(before.cp);
 		const winAfter = 100 - winPercent(after.cp);
 		candidates.push({ ply, before, after, winBefore, winAfter, drop: winBefore - winAfter, tag: 'positional' });

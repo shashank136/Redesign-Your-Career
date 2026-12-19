@@ -72,14 +72,27 @@ describe('findSwings', () => {
 			{
 				// 11.Rg1 position: the best line 11.h4 is quiet → positional
 				20: ['h2h4', 'b5c4'],
-				// 15.Bxf4 position: best line starts with a capture and wins material → tactical
-				28: ['c1f4', 'g5f6', 'b1c3'],
+				// 15.Bxf4 position: best line 15.Nxg7+ Bxg7 starts with a capture and changes material → tactical
+				28: ['f5g7', 'f8g7'],
 			},
 		);
 		evals[30] = undefined; // a missing eval can't make a swing (16.Nc3)
 		const { swings, closest } = findSwings(p, evals, 'w');
 		expect(closest).toBe(false);
 		expect(swings.map((s) => `${s.ply.moveNumber}.${s.ply.san}:${s.tag}`)).toEqual(['11.Rg1:positional', '15.Bxf4:tactical']);
+	});
+});
+
+describe('findSwings: the engine\'s own move', () => {
+	it('is never a turning point, not even the closest one', () => {
+		const p = plies(OPERA_GAME);
+		// every Black move from move 9 is the engine's first choice, one of them with a small "drop" from search noise
+		const evals = evalsFor(p, { 19: 30, 20: 80 }, Object.fromEntries(p.map((ply) => [ply.index, [ply.uci]])));
+		expect(findSwings(p, evals, 'b')).toEqual({ closest: true, swings: [] });
+		// a non-engine move with a small drop is still offered as the closest
+		const pvs = Object.fromEntries(p.map((ply) => [ply.index, [ply.index === 19 ? 'd8d7' : ply.uci]]));
+		const { swings } = findSwings(p, evalsFor(p, { 19: 30, 20: 80 }, pvs), 'b');
+		expect(swings.map((s) => s.ply.san)).toEqual(['cxb5']);
 	});
 });
 
