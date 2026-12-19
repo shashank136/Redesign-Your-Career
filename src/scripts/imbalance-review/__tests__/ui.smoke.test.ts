@@ -325,4 +325,28 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(q('.ir-error').textContent).toBe('Analysis cancelled.');
 		expect(q('.ir-progress').hidden).toBe(true);
 	});
+
+	it('"Copy link to this review" puts the game and side in the fragment, and opening it fills the form', async () => {
+		q('[data-side="b"]').click();
+		await submit(READER_GAME_BLACK);
+		let copied = '';
+		Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => void (copied = t) }, configurable: true });
+		q('[data-act="link"]').click();
+		await until(() => copied !== '');
+		const url = new URL(copied);
+		expect(url.pathname + url.search).toBe(location.pathname); // nothing in the query: the game is only in the fragment
+		const shared = new URLSearchParams(url.hash.slice(1));
+		expect([shared.get('pgn'), shared.get('side')]).toEqual([READER_GAME_BLACK, 'b']);
+		expect(q('[data-role="ai-status"]').textContent).toMatch(/^Link copied/);
+
+		// open it: the form is filled (no analysis starts until the button is pressed)
+		const started = engine.started;
+		q<HTMLTextAreaElement>('#ir-pgn').value = '';
+		q('[data-side="w"]').click();
+		location.hash = url.hash;
+		await until(() => q<HTMLTextAreaElement>('#ir-pgn').value !== '');
+		expect([q<HTMLTextAreaElement>('#ir-pgn').value, q('[data-side="b"]').getAttribute('aria-pressed'), engine.started]).toEqual([READER_GAME_BLACK, 'true', started]);
+		history.replaceState(null, '', location.pathname);
+		q('[data-side="w"]').click();
+	});
 });

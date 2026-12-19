@@ -3,7 +3,7 @@ import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import ContentsList, { type ContentsItem } from '../ContentsList.astro';
 import { categoryLabel } from '../../lib/categories';
-import { DEFOG, department, GAME_REVIEW, PLANNER } from '../../lib/departments';
+import { department, TOOLS } from '../../lib/departments';
 import { readingMinutes } from '../../lib/notes';
 
 interface Props {
@@ -16,28 +16,8 @@ const page = (key: Parameters<typeof department>[0]) => department(key).page;
 
 // Every row points at something that exists; a row is left out when its target doesn't.
 const rows: Array<ContentsItem | undefined> = [
-	{
-		num: PLANNER.page,
-		kicker: 'Toolkit · Free to use',
-		title: 'The Planner',
-		deck: 'Sort what matters, block your day, print it. No account.',
-		href: '/planner/',
-		highlight: true,
-	},
-	{
-		num: DEFOG.page,
-		kicker: 'Toolkit · Free to use',
-		title: 'Defog',
-		deck: 'Empty your mind, one page a night. Free · no account · saved on this device.',
-		href: '/defog/',
-	},
-	{
-		num: GAME_REVIEW.page,
-		kicker: 'Toolkit · Free to use',
-		title: 'Game review',
-		deck: 'Find the three moments your chess game turned.',
-		href: GAME_REVIEW.href,
-	},
+	// the tools, from the registry (src/data/tools.ts); the first is the sun-coloured row
+	...TOOLS.map((t, i) => ({ num: t.page, kicker: 'Toolkit · Free to use', title: t.name, deck: t.shortDescription, href: t.href, highlight: i === 0 })),
 	note && {
 		num: page('features'),
 		kicker: `Feature · ${categoryLabel(note.data.category)} · ${readingMinutes(note.body)} min`,

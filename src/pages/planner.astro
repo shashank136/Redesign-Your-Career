@@ -1,22 +1,20 @@
 ---
 import { Font } from 'astro:assets';
-import shot from '../assets/projects/planner.png';
 import PlannerApp from '../components/PlannerApp.astro';
+import ToolGuide from '../components/ToolGuide.astro';
+import { PLANNER } from '../data/tools';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { HAND_FONTS } from '../scripts/planner/types';
 import '../styles/planner.css';
 ---
 
-<BaseLayout
-	title="Planner · The Mindtrail"
-	description="Free planner: sort tasks by urgency and importance, then time-block your day. Handwriting fonts, printable, no account."
-	image={shot}
->
+<BaseLayout tool={PLANNER}>
 	<Fragment slot="head">
 		{HAND_FONTS.map((f) => <Font cssVariable={f.cssVar} />)}
 	</Fragment>
 
 	<PlannerApp mode="visitor" />
+	<ToolGuide tool={PLANNER} />
 
 	<script>
 		import '../scripts/planner/main';

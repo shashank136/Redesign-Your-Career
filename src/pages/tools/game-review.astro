@@ -2,6 +2,7 @@
 // The Imbalance Review on its own page, in the Toolkit. The same component as in "The Amateur's Mind".
 import ImbalanceReview from '../../components/chess/ImbalanceReview.astro';
 import Folio from '../../components/Folio.astro';
+import ToolGuide from '../../components/ToolGuide.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { GAME_REVIEW } from '../../lib/departments';
 import '../../components/chess/chess.css';
@@ -13,10 +14,7 @@ Astro.csp?.insertScriptResource('https://challenges.cloudflare.com');
 Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 ---
 
-<BaseLayout
-	title="Game review — The Mindtrail"
-	description="Paste a chess game: Stockfish finds the three moves that cost you most, and each gets a review built on Silman's imbalances. Free, in your browser."
->
+<BaseLayout tool={GAME_REVIEW}>
 	<div class="wrap gr">
 		<Folio dept="toolkit" page={GAME_REVIEW.page} label="Toolkit · Game review" />
 		<div class="prose gr-body">
@@ -29,6 +27,7 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 			</p>
 		</div>
 	</div>
+	<ToolGuide tool={GAME_REVIEW} />
 </BaseLayout>
 
 <style>

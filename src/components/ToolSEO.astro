@@ -1,0 +1,38 @@
+---
+// The <head> of a tool page: the site's usual head (canonical URL, Open Graph, Twitter) filled from the tool's
+// registry entry, plus JSON-LD: a WebApplication and an FAQPage built from the same FAQ that ToolGuide shows.
+import { toolTitle, type Tool } from '../data/tools';
+import BaseHead from './BaseHead.astro';
+
+interface Props {
+	tool: Tool;
+}
+const { tool } = Astro.props;
+const url = new URL(tool.href, Astro.site).href;
+const jsonLd = {
+	'@context': 'https://schema.org',
+	'@graph': [
+		{
+			'@type': 'WebApplication',
+			name: tool.name,
+			alternateName: tool.primaryKeyword,
+			url,
+			description: tool.metaDescription,
+			applicationCategory: tool.category,
+			operatingSystem: 'Any (web browser)',
+			isAccessibleForFree: true,
+			offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+			image: new URL(tool.ogImage, Astro.site).href,
+		},
+		{
+			'@type': 'FAQPage',
+			mainEntity: tool.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+		},
+	],
+};
+// "<" escaped so no text in the data can end the script element
+const data = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
+---
+
+<BaseHead title={toolTitle(tool)} description={tool.metaDescription} ogImage={tool.ogImage} />
+<script type="application/ld+json" set:html={data} />

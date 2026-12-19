@@ -1,6 +1,6 @@
-import defogImage from '../assets/projects/defog-card-square.jpg';
-import plannerImage from '../assets/projects/planner.png';
-import gameReviewImage from '../assets/covers/the-amateurs-mind-card.webp';
+import { DEFOG, GAME_REVIEW, PLANNER, TOOLS, type Tool } from '../data/tools';
+
+export { DEFOG, GAME_REVIEW, PLANNER, TOOLS, type Tool };
 
 /** The magazine's five departments. `page` is the decorative folio number: fixed, and the same on every page. */
 export interface Department {
@@ -12,48 +12,8 @@ export interface Department {
 	href: string;
 	page: string;
 	/** The department's own pages (the tools), each with its own folio; they highlight the department in the nav. */
-	more?: SubPage[];
+	more?: Tool[];
 }
-export interface SubPage {
-	name: string;
-	href: string;
-	page: string;
-}
-
-/** One tool in the Toolkit: the /tools/ page, the nav and the home page read this list. Add a tool by adding one entry. */
-export interface Tool extends SubPage {
-	/** One line: what it does, and where your data stays. */
-	deck: string;
-	/** A small picture for its card (src/assets). */
-	image: ImageMetadata;
-	alt: string;
-}
-
-export const PLANNER: Tool = {
-	name: 'Planner',
-	href: '/planner/',
-	page: '04',
-	deck: 'Sort what matters, block your day, print it. Saved on this device.',
-	image: plannerImage,
-	alt: 'The planner: a priority matrix with handwritten tasks in four boxes',
-};
-export const DEFOG: Tool = {
-	name: 'Defog',
-	href: '/defog/',
-	page: '05',
-	deck: 'Empty your mind, one page a night. Saved on this device.',
-	image: defogImage,
-	alt: 'A brush-drawn head in profile, a tangle of blue lines where the thoughts are',
-};
-export const GAME_REVIEW: Tool = {
-	name: 'Game review',
-	href: '/tools/game-review/',
-	page: '06',
-	deck: 'Find the three moments your chess game turned. Runs in your browser.',
-	image: gameReviewImage,
-	alt: "The cover of the note The Amateur's Mind",
-};
-export const TOOLS: Tool[] = [PLANNER, DEFOG, GAME_REVIEW];
 
 /** The header shows one link per department; a tool's page highlights "Toolkit". */
 export const DEPARTMENTS: Department[] = [

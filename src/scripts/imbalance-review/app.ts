@@ -28,6 +28,8 @@ export function initImbalanceReview() {
 	let side: Color = 'w';
 	let running: AbortController | null = null;
 	let facts: GameFacts | null = null;
+	/** the game and side of the review on screen, for "Copy link to this review" */
+	let reviewed: { pgn: string; side: Color } | null = null;
 
 	sideButtons.forEach((b) =>
 		b.addEventListener('click', () => {
@@ -35,6 +37,29 @@ export function initImbalanceReview() {
 			sideButtons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
 		}),
 	);
+
+	// A review link (#pgn=…&side=b) fills in the game: the fragment never leaves the browser. The engine still waits for the button.
+	const openShared = () => {
+		const shared = new URLSearchParams(location.hash.slice(1));
+		if (!shared.get('pgn')) return false;
+		pgn.value = shared.get('pgn')!.slice(0, pgn.maxLength);
+		sideButtons.find((b) => b.dataset.side === (shared.get('side') === 'b' ? 'b' : 'w'))!.click();
+		return true;
+	};
+	openShared();
+	// the same page's "Load this game" link only changes the fragment: fill the form and bring it into view
+	addEventListener('hashchange', () => openShared() && (form.scrollIntoView({ block: 'start' }), go.focus({ preventScroll: true })));
+
+	$('[data-act="link"]').addEventListener('click', async () => {
+		if (!reviewed) return;
+		const url = `${location.origin}${location.pathname}#${new URLSearchParams({ pgn: reviewed.pgn, side: reviewed.side })}`;
+		try {
+			await navigator.clipboard.writeText(url);
+			status.textContent = 'Link copied. The game is inside the link itself; nothing is saved on a server.';
+		} catch {
+			status.textContent = "Couldn't reach the clipboard in this browser.";
+		}
+	});
 
 	const showError = (msg: string) => {
 		error.textContent = msg;
@@ -87,6 +112,7 @@ export function initImbalanceReview() {
 			if (result.kind !== 'done') return showError(result.message);
 			results.hidden = false; // before the cards: card 01's board and move list need a layout to scroll to the current move
 			facts = review.renderResults(root, list, result, user, openCard);
+			reviewed = { pgn: pgn.value, side: user };
 			$('[data-role="count"]').textContent = !result.swings.length ? "No turning points: after the opening you played the engine's first choice every time." : result.closest ? 'No big swings on your moves. Here is the closest one.' : `${result.swings.length} turning point${result.swings.length > 1 ? 's' : ''}`;
 			$('[data-role="meta"]').textContent = `You played ${NAME[user]} · ${result.plies.at(-1)!.moveNumber} moves · biggest drops in your winning chances after move 8`;
 			status.textContent = 'Rule-based review';

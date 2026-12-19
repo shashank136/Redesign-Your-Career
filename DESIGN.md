@@ -60,3 +60,4 @@ Real `<a>`/`<button>` elements, touch targets at least 44px, visible focus ring 
 3. Check at 390 and 1440px; confirm no horizontal scroll and no overlapping text.
 4. Add it to the nav only when it has real content.
 5. Run `npm run build` and `npm test`.
+6. A new free tool also follows `docs/NEW_TOOL_CHECKLIST.md` (registry entry, `ToolSEO`, `ToolGuide`, share image, FAQ, internal links, sitemap and Rich Results checks).

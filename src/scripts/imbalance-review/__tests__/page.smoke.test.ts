@@ -23,8 +23,8 @@ describe.skipIf(!existsSync(page))('the built page', () => {
 		expect(html).toMatch(/<h1 id="ir-title"[^>]*>Find the three moments your game turned\.<\/h1>/);
 		expect(html).toContain('P. 06');
 		expect(html).toContain('href="/engine/COPYING.txt"');
-		expect(html).not.toContain('Open as a full page');
-		expect(html.match(/runs in your browser/gi)).toHaveLength(1); // the badge only, not the folio too
+		expect(html).not.toContain('as a full page');
+		expect(html).toMatch(/<p class="folio"[^>]*><span[^>]*>Toolkit · Game review<\/span>/); // the folio doesn't repeat the badge's "runs in your browser"
 		expect(html).not.toContain('Try it on your own game');
 	});
 	it('allows Turnstile on this page (and the article) only', () => {
@@ -38,6 +38,6 @@ describe.skipIf(!existsSync(page))('the built page', () => {
 	it('is on the /tools/ page and highlights Toolkit in the nav; the article links to it', () => {
 		expect(read('dist/client/tools/index.html')).toContain('href="/tools/game-review/"');
 		expect(read(page)).toMatch(/<a href="\/tools\/" aria-current="true"[^>]*>Toolkit /);
-		expect(read(article)).toMatch(/<a class="text-link" href="\/tools\/game-review\/">Open as a full page →<\/a>/);
+		expect(read(article)).toMatch(/<a class="text-link" href="\/tools\/game-review\/">Open the free chess game review as a full page →<\/a>/);
 	});
 });
