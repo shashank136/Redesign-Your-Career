@@ -6,7 +6,7 @@ import { MAX_IDEA, MAX_LINE, MAX_PLAN_LINES, playLine, type PositionFacts, type 
 import { ideaFen, PLAN_PLIES, type Theme } from './plans';
 import type { Color } from './game';
 import { lineToSan, MATE_CP } from './swings';
-import { REVIEW_KEYS, type Review } from './templates';
+import { planText, REVIEW_KEYS, type Review } from './templates';
 
 export const MAX_BODY = 8 * 1024;
 const MAX_POSITIONS = 3;
@@ -114,13 +114,13 @@ export function phrasesIn(text: string): string[][] {
 }
 
 /** The first move of a run written without its number ("with Nfxe5" instead of "with 17.Nfxe5"), or null. */
-export function unnumbered(text: string): string | null {
+export function unnumbered(text: string, known: Set<string> = new Set()): string | null {
 	let last = -1;
 	for (const m of text.matchAll(MOVE)) {
 		const gap = last < 0 ? null : text.slice(last, m.index);
 		const inRun = gap !== null && /^[\s,]*(?:(?:and )?then|followed by)?[\s,]*(?:\d+\.(?:\.\.)?\s?|…)?$/i.test(gap);
 		last = m.index + m[0].length;
-		if (inRun || /^\d/.test(m[0]) || /\d+\.(?:\.\.)?\s?$/.test(text.slice(0, m.index))) continue;
+		if (inRun || known.has(strip(m[0])) || /^\d/.test(m[0]) || /\d+\.(?:\.\.)?\s?$/.test(text.slice(0, m.index))) continue;
 		return strip(m[0]);
 	}
 	return null;
@@ -185,24 +185,27 @@ function cardFailure(item: unknown, f: PositionFacts): Review | { check: string;
 	if (item === undefined) return { check: 'missing' };
 	if (!isObj(item) || !onlyKeys(item, ['id', ...REVIEW_KEYS])) return { check: 'schema_keys' };
 	const lines = cardLines(f);
+	// moves the card's own facts write out, word for word: its lines, and the routes in the sentences sent with them ("…Nf7-g5+")
+	const prose = new Set(movesIn([f.ideaText ?? '', f.plan ? planText(f.plan, f.fen, new Chess(f.fen).turn()) : ''].join(' ')));
+	const known = new Set([...lines.flat(), ...prose]);
 	const review = {} as Review;
 	for (const key of REVIEW_KEYS) {
 		const text = item[key];
 		if (!shortString(text, LIMIT[key])) return { check: `length:${key}` };
 		// the plan text must keep the plan: moves only from its consensus line, and every break and route still named by its square
 		if (key === 'plan' && f.plan?.themes.length) {
-			const own = new Set(lineToSan(f.fen, f.plan.line).map(strip));
+			const own = new Set([...lineToSan(f.fen, f.plan.line).map(strip), ...prose]);
 			const bad = movesIn(text).find((m) => !own.has(m));
 			if (bad) return { check: 'move:plan', move: bad };
 		} else {
-			const bad = phrasesIn(text).find((ph) => !phraseOk(ph, f, lines));
+			const bad = phrasesIn(text).find((ph) => !ph.every((m) => prose.has(m)) && !phraseOk(ph, f, lines));
 			if (bad) return { check: bad.length > 1 ? `sequence:${key}` : `move:${key}`, move: bad.join(' ') };
 		}
 		if (key === 'plan' && f.plan) {
 			const dropped = f.plan.themes.find((t) => KEPT[t.kind] && !KEPT[t.kind]!(t).some((sq) => text.includes(sq)));
 			if (dropped) return { check: `plan_dropped:${dropped.kind}` };
 		}
-		const bare = unnumbered(text);
+		const bare = unnumbered(text, known);
 		if (bare) return { check: `unnumbered:${key}`, move: bare };
 		review[key] = text;
 	}

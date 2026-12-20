@@ -111,7 +111,7 @@ export function buildFacts(input: PositionInput): PositionFacts {
 		tag,
 		imbalances: detectImbalances(input.fen, side),
 		effects: detectMoveEffects(input.fen, played.uci[0], line.uci[0], tag === 'tactical', reply.uci[0]),
-		tactics: detectTactics(input.fen, played.uci[0]),
+		tactics: detectTactics(input.fen, played.uci[0], reply.uci),
 		idea: idea?.san ?? [],
 		planLines: lines.map((l) => l!.san),
 		ideaText: idea ? describeIdea(passed!, idea.uci) : null,
@@ -122,6 +122,8 @@ export function buildFacts(input: PositionInput): PositionFacts {
 	// a quiet-looking card whose better move was a tactic: step 3, and the headline names it (only when no move effect says more)
 	const [mine, best] = [played.uci[0], line.uci[0]].map((uci) => new Chess(input.fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }));
 	const recapture = !!mine.captured && !!best.captured && mine.to === best.to;
+	// a card that names a tactic the move allowed is a tactical card: blunder check (step 6)
+	if (!input.slide && input.reply.length && facts.tactics.some((t) => t.effect === 'allowed_fork' || t.effect === 'allowed_discovered')) return { ...facts, tag: 'tactical', step: 6 };
 	const missed = !input.slide && !recapture && tag === 'positional' && !facts.effects.length ? missedTactic(input.fen, line.san, [played.san[0], ...reply.san]) : null;
 	if (missed) return { ...facts, tag: 'tactical', missed, step: 3 };
 	const full = recapture ? { ...facts, recapture } : facts;

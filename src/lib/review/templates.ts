@@ -137,13 +137,14 @@ const MISS: Record<MoveEffect, (move: string, them: string, played: string) => s
 	opened_file_for_opponent: (m, t) => `${m} opened a file for ${t}'s rook.`,
 	ignored_development: (m) => `${m} spent a move while pieces were still undeveloped.`,
 	allowed_fork: (m, t) => `${m} let ${t} fork two of your pieces.`,
+	allowed_discovered: (m, t) => `${m} let ${t} uncover an attack on one of your pieces.`,
 	ignored_threat: (m) => `${m} left a threatened piece where it was.`,
 	removed_defender: (m) => `${m} took a defender away from one of your pieces.`,
 	left_piece_undefended: (m) => `${m} left one of your pieces undefended.`,
 	missed_tactic: (m) => `${m} missed a tactic.`,
 };
 
-const HEADLINE: Record<MoveEffect, (them: string) => string> = {
+const HEADLINE: Record<MoveEffect, (them: string, square?: string) => string> = {
 	traded_good_piece_for_bad_bishop: (t) => `You traded off ${t}'s bad bishop`,
 	gave_up_outpost: () => 'You gave up your outpost',
 	created_hole: () => 'A pawn move left a hole',
@@ -152,6 +153,7 @@ const HEADLINE: Record<MoveEffect, (them: string) => string> = {
 	opened_file_for_opponent: (t) => `You opened a file for ${t}`,
 	ignored_development: () => 'You fell behind in development',
 	allowed_fork: (t) => `You allowed ${t} a fork`,
+	allowed_discovered: (_, sq) => (sq ? `You allowed a discovered attack on ${sq}` : 'You allowed a discovered check'),
 	ignored_threat: () => 'You ignored a threat',
 	removed_defender: () => 'You took away a defender',
 	left_piece_undefended: () => 'You left a piece undefended',
@@ -189,7 +191,16 @@ export function refutation(f: PositionFacts, user: Color): string | null {
 /** "17." or "17..." before the opponent's reply. */
 const replyNumber = (f: PositionFacts) => (f.movePrefix.endsWith('...') ? `${f.moveNumber + 1}.` : `${f.moveNumber}...`);
 
-const TACTIC_ORDER: TacticEffect[] = ['allowed_fork', 'ignored_threat', 'removed_defender', 'left_piece_undefended'];
+/** The piece a discovered attack opens onto, or undefined when it is the king (a discovered check). */
+const discoveredOn = (f: PositionFacts) => {
+	const sq = f.tactics.find((t) => t.effect === 'allowed_discovered')?.squares[0];
+	if (!sq) return undefined;
+	const g = new Chess(f.fen);
+	g.move(f.played); // the user's move may have been the king's
+	return g.get(sq as Square)?.type !== 'k' ? sq : undefined;
+};
+
+const TACTIC_ORDER: TacticEffect[] = ['allowed_fork', 'allowed_discovered', 'ignored_threat', 'removed_defender', 'left_piece_undefended'];
 
 /**
  * How the game ended, only from the PGN's own headers and only for a user who lost while 2 pawns or more up at the end:
@@ -198,8 +209,15 @@ const TACTIC_ORDER: TacticEffect[] = ['allowed_fork', 'ignored_threat', 'removed
 export function endingLine(headers: Record<string, string>, user: Color, finalCp: number | null): string | null {
 	const term = headers.Termination ?? '';
 	const lost = headers.Result === (user === 'w' ? '0-1' : '1-0');
-	if (!lost || !term || finalCp === null || finalCp < 200) return null;
-	const how = /on time|time forfeit/i.test(term) ? 'lost on time' : /resign/i.test(term) ? 'resigned' : /abandon/i.test(term) ? 'lost by abandonment' : null;
+	const won = headers.Result === (user === 'w' ? '1-0' : '0-1');
+	if ((!lost && !won) || !term || finalCp === null || (lost ? finalCp < 200 : finalCp > -200)) return null;
+	const time = /on time|time forfeit/i.test(term);
+	if (won) {
+		// the other direction: the opponent was winning when their clock ran out, or they resigned or left
+		const how = time ? 'won on time' : /resign/i.test(term) ? 'your opponent resigned' : /abandon/i.test(term) ? 'won by abandonment' : null;
+		return how ? `You were losing (${formatEval(finalCp)} at the end) and ${how}.` : null;
+	}
+	const how = time ? 'lost on time' : /resign/i.test(term) ? 'resigned' : /abandon/i.test(term) ? 'lost by abandonment' : null;
 	return how ? `You were winning (${finalCp >= MATE_CP ? 'a forced mate' : formatEval(finalCp)} at the end) and ${how}.` : null;
 }
 
@@ -673,7 +691,7 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 		const effect: MoveEffect = tactic?.effect ?? 'missed_tactic';
 		const loose = [...new Set(f.tactics.flatMap((t) => t.squares))];
 		return {
-			headline: HEADLINE[effect](them),
+			headline: HEADLINE[effect](them, discoveredOn(f)),
 			imbalances,
 			plan: loose.length
 				? `Before any plan, check what ${them} can hit after your move: ${listed(loose)}.`
@@ -703,7 +721,7 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 	const cause = whyWorse(f, user) ?? (effect ? MISS[effect](move, them, f.played) : `${move} didn't make use of the imbalances.`);
 	const file = effect?.startsWith('opened_file') ? openedFile(f.fen, new Chess(f.fen).move(f.played).lan, f.reply[0] ? new Chess(new Chess(f.fen).move(f.played).after).move(f.reply[0]).lan : undefined)?.file : null;
 	return {
-		headline: file ? `You opened the ${file}-file for ${them}` : f.recapture ? `You took back with the wrong ${PIECE[new Chess(f.fen).move(f.played).piece]}` : f.missed ? `You missed ${f.movePrefix}${f.best}, ${f.missed}` : effect ? HEADLINE[effect](them) : "The move didn't fit the position",
+		headline: file ? `You opened the ${file}-file for ${them}` : f.recapture ? `You took back with the wrong ${PIECE[new Chess(f.fen).move(f.played).piece]}` : f.missed ? `You missed ${f.movePrefix}${f.best}, ${f.missed}` : effect ? HEADLINE[effect](them, discoveredOn(f)) : "The move didn't fit the position",
 		imbalances,
 		plan: planned,
 		miss: `${cause} ${evals}`,
