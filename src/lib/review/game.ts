@@ -16,7 +16,8 @@ export interface Ply {
 	after: string;
 }
 
-export type ParsedGame = { plies: Ply[] } | { error: string };
+/** `headers`: the PGN's tag pairs (Result, Termination …), for how the game ended */
+export type ParsedGame = { plies: Ply[]; headers: Record<string, string> } | { error: string };
 
 const SIDE = { w: 'White', b: 'Black' } as const;
 
@@ -33,6 +34,7 @@ export function parseGame(pgn: string): ParsedGame {
 	const moves = game.history({ verbose: true });
 	if (!moves.length) return { error: 'Paste a game in PGN format first.' };
 	return {
+		headers: game.getHeaders() as Record<string, string>,
 		plies: moves.map((m, index) => ({
 			index,
 			moveNumber: Number(m.before.split(' ')[5]),

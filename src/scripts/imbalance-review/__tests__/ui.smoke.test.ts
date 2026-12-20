@@ -11,11 +11,15 @@ import type { Eval } from '../../../lib/review/swings';
 
 const built = 'dist/client/blog/the-amateurs-mind/index.html';
 
-const engine = vi.hoisted(() => ({ started: 0, quit: 0, table: new Map<string, unknown>(), lines: new Map<string, string[][]>(), hold: null as null | Promise<void> }));
+const engine = vi.hoisted(() => ({ started: 0, quit: 0, opening: 0, table: new Map<string, unknown>(), lines: new Map<string, string[][]>(), hold: null as null | Promise<void> }));
 vi.mock('../engine', () => ({
+	GO_OPENING: 'go nodes 100000',
 	workerPort: () => ({}),
-	startEngine: async () => {
-		engine.started++;
+	startEngine: async (_port: unknown, go?: string) => {
+		// the graph's opening pass has its own engine, counted apart from the review's
+		const quick = go === 'go nodes 100000';
+		if (quick) engine.opening++;
+		else engine.started++;
 		return {
 			evaluate: async (fen: string, signal?: AbortSignal, multipv = 1) => {
 				if (engine.hold) await engine.hold;
@@ -23,7 +27,7 @@ vi.mock('../engine', () => ({
 				const lines = multipv > 1 ? engine.lines.get(fen) : undefined;
 				return lines ? { ...(engine.table.get(fen) as object), lines } : engine.table.get(fen);
 			},
-			quit: () => engine.quit++,
+			quit: () => (quick ? 0 : engine.quit++),
 		};
 	},
 }));
@@ -176,6 +180,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		// each fallback code has its own message
 		for (const [code, text] of [
 			['ai_error', 'The free AI is busy or down · showing rule-based review'],
+			['ai_busy', 'The free AI is busy right now · showing rule-based review'],
 			['failed_checks', "The AI's answer failed our move checks · showing rule-based review"],
 			['bot_check', "Couldn't confirm you're not a bot · showing rule-based review"],
 		]) {
@@ -184,6 +189,13 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 			await until(() => q('[data-role="ai-status"]').textContent === text);
 			expect(q('[data-role="ai-status"]').textContent).toBe(text);
 		}
+		// AI text for some cards only: the others keep their rule-based text, and the footer counts them
+		answer = { reviews: [{ id: 1, ...ai }] };
+		await submit(MOCKUP_GAME);
+		const n = document.querySelectorAll('.ir-card').length;
+		expect(n).toBeGreaterThan(1);
+		await until(() => q('[data-role="ai-status"]').textContent!.startsWith('AI text'));
+		expect(q('[data-role="ai-status"]').textContent).toBe(`AI text on 1 of ${n} cards · every move checked by code`);
 		// a Turnstile failure in the browser says so too, and sends nothing
 		urls.length = 0;
 		window.turnstile = { render: (_el, opts) => ((opts['error-callback'] as () => void)(), 'w2'), remove: () => {} };
@@ -232,6 +244,41 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(pattern.hidden).toBe(true);
 	});
 
+	it('draws the score graph between the header and the summary: one red stretch and one circle button per card, synced with the open card', async () => {
+		q('[data-side="b"]').click();
+		await submit(READER_GAME_BLACK);
+		const graph = q('[data-role="graph"]');
+		expect(graph.previousElementSibling).toBe(q('.ir-bar'));
+		expect(graph.nextElementSibling).toBe(q('[data-role="steps"]'));
+		const plot = graph.querySelector('[data-role="plot"]')!;
+		expect(plot.getAttribute('role')).toBe('img');
+		expect(plot.getAttribute('aria-label')).toBe('Engine score for you as Black. Drops at 16…Qf6 (−4.7), 18…c5 (−1.7), 19…cxd4 (−5.5).');
+		expect(plot.querySelectorAll('.ir-graph__drop')).toHaveLength(3);
+		expect([...plot.querySelectorAll('.ir-graph__label')].map((t) => t.textContent).slice(0, 5)).toEqual(['+5', '+2.5', '0', '−2.5', '−5']);
+		expect(graph.querySelector('[data-role="graph-you"]')!.textContent).toBe('Your score as Black (pawns)');
+		const dots = [...graph.querySelectorAll<SVGGElement>('.ir-graph__dot')];
+		expect(dots.map((d) => [d.getAttribute('role'), d.getAttribute('tabindex'), d.getAttribute('aria-label')])).toEqual([
+			['button', '0', 'Turning point 1: 16…Qf6, score −4.7'],
+			['button', '0', 'Turning point 2: 18…c5, score −1.7'],
+			['button', '0', 'Turning point 3: 19…cxd4, score −5.5'],
+		]);
+		const pressed = () => dots.map((d) => d.getAttribute('aria-pressed'));
+		const open = () => [...document.querySelectorAll('.ir-card')].map((c) => c.classList.contains('is-open'));
+		expect(pressed()).toEqual(['true', 'false', 'false']);
+		dots[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect([pressed(), open()]).toEqual([['false', 'true', 'false'], [false, true, false]]);
+		dots[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		expect(open()).toEqual([false, false, true]);
+		document.querySelectorAll<HTMLButtonElement>('.ir-card .ir-row')[0].click();
+		expect(pressed()).toEqual(['true', 'false', 'false']);
+		// the opening is scored afterwards, for the graph only: the line then starts at the first position, the cards stay as they were
+		const frame = plot.querySelector('.ir-graph__frame')!;
+		await until(() => plot.querySelector('.ir-graph__line')!.getAttribute('d')!.startsWith(`M${Number(frame.getAttribute('x')).toFixed(1)} `));
+		expect(document.querySelectorAll('.ir-card')).toHaveLength(3);
+		expect(graph.querySelectorAll('.ir-graph__dot')).toHaveLength(3);
+		q('[data-side="w"]').click();
+	});
+
 	it('each card holds the whole game: opens before your move, steps with buttons, keys and the move list', async () => {
 		const fig = () => q('.ir-figure');
 		const status = () => q('.ir-figure [data-role="status"]').textContent;
@@ -257,7 +304,9 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 			'Step 2 skipped · Their checks, captures and threats',
 		]);
 		const summary = q('[data-role="steps"]');
-		expect([summary.hidden, summary.textContent, summary.nextElementSibling?.getAttribute('data-role')]).toEqual([false, 'This game: blunder check skipped 2×, their checks, captures and threats skipped 1×', 'pattern']);
+		expect([summary.hidden, summary.textContent, summary.nextElementSibling?.getAttribute('data-role')]).toEqual([false, 'This game: blunder check skipped 2×, their checks, captures and threats skipped 1×', 'ending']);
+		// no end-of-game line: this PGN has no Termination header
+		expect(q('[data-role="ending"]').hidden).toBe(true);
 		const marked = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('.ir-steps li')].filter((li) => li.hasAttribute('data-skipped') && !li.querySelector<HTMLElement>('.tag')!.hidden).map((li) => li.dataset.step);
 		expect(cards.map(marked)).toEqual([['6'], ['6'], ['2']]);
 		expect(cards[0].querySelectorAll('.ir-steps li')).toHaveLength(6);

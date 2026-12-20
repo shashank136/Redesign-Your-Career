@@ -5,8 +5,10 @@ import type { Color, Ply } from '../../lib/review/game';
 import { Chess } from 'chess.js';
 import { drawBoard, type Arrow, type MoveItem, type Step } from '../chess-game';
 import { step, stepSummary } from '../../lib/review/steps';
-import { chipLabel, evalChange, formatLine, ideaLine, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
-import { lineToSan } from '../../lib/review/swings';
+import { chipLabel, endingLine, evalChange, formatLine, ideaLine, keyImbalances, patternLine, repeatedIdea, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
+import { lineToSan, type Eval } from '../../lib/review/swings';
+import { moveTicks, userCp, userScores } from '../../lib/review/graph';
+import { drawGraph, type GraphMark } from './graph';
 
 export interface BoardView {
 	/** every position of the game; `start` is the one before the reader's move, with its arrows */
@@ -67,6 +69,19 @@ function slideSpan(slide: NonNullable<PositionFacts['slide']>, user: Color): str
 	return `${n}${dot}${slide.moves[0]}–${n + (slide.moves.length - 1) / 2}${dot}${slide.moves.at(-1)}`;
 }
 
+/** The graph on screen and its review, so the opening's scores can be added after the cards. */
+let shown: { graph: ReturnType<typeof drawGraph>; result: Extract<AnalyzeResult, { kind: 'done' }>; user: Color } | null = null;
+
+/**
+ * Adds the opening's scores (a quicker search, for the graph only) to the graph on screen. `opening[i]` is the verdict
+ * before ply i; the review's own scores win where both exist, and turning points never see these.
+ */
+export function fillOpening(result: Extract<AnalyzeResult, { kind: 'done' }>, opening: (Eval | undefined)[]) {
+	if (shown?.result !== result) return; // a newer review replaced it
+	const merged = Array.from({ length: result.plies.length + 1 }, (_, i) => result.evals[i] ?? opening[i]);
+	shown.graph.setScores(userScores(result.plies, merged, shown.user));
+}
+
 export function renderResults(
 	root: HTMLElement,
 	list: HTMLElement,
@@ -78,6 +93,9 @@ export function renderResults(
 	const positions: PositionFacts[] = [];
 	const cards: HTMLElement[] = [];
 	const views: BoardView[] = [];
+	const marks: GraphMark[] = [];
+	/** the user's moves at each card (every one of a slide's) with the engine's best there, for the repeated-idea line */
+	const spots: { fen: string; best: string }[] = [];
 	list.replaceChildren();
 	const steps = gameSteps(result.plies);
 	const moves = gameMoves(result.plies);
@@ -150,21 +168,37 @@ export function renderResults(
 		});
 		cards.push(card);
 		list.append(card);
+		const first = swing.slide?.first ?? swing.ply;
+		for (const p of result.plies.slice(first.index, (swing.slide?.last ?? swing.ply).index + 1))
+			if (p.color === user && result.evals[p.index]?.pv[0]) spots.push({ fen: p.before, best: result.evals[p.index]!.pv[0] });
+		marks.push({ from: first.index, to: (swing.slide?.last ?? swing.ply).index + 1, at: swing.ply.index + 1, move: `${swing.ply.moveNumber}${swing.ply.color === 'w' ? '.' : '…'}${swing.ply.san}` });
 	}
 
-	const show = (i: number) =>
+	const graphWrap = root.querySelector<HTMLElement>('[data-role="graph"]')!;
+	graphWrap.querySelector<HTMLElement>('[data-role="graph-hint"]')!.hidden = !cards.length;
+	const graph = drawGraph(graphWrap, userScores(result.plies, result.evals, user), moveTicks(result.plies), marks, user === 'w' ? 'White' : 'Black', (i) => {
+		show(i);
+		cards[i].scrollIntoView({ block: 'start' });
+	});
+	shown = { graph, result, user };
+	const show = (i: number) => {
+		graph.select(i);
 		cards.forEach((c, j) => {
 			c.querySelector('.ir-row')!.setAttribute('aria-expanded', String(i === j));
 			c.querySelector<HTMLElement>('.ir-panel')!.hidden = i !== j;
 			c.classList.toggle('is-open', i === j);
 			if (i === j) open(c, views[j], show);
 		});
+	};
 	views.forEach((v) => (v.count = views.length));
 	const summary = root.querySelector<HTMLElement>('[data-role="steps"]')!;
 	summary.textContent = stepSummary(positions.map((f) => f.step)) ?? '';
 	summary.hidden = !positions.length;
 	const pattern = root.querySelector<HTMLElement>('[data-role="pattern"]')!;
-	const text = patternLine(positions);
+	const text = [patternLine(positions), repeatedIdea(spots)].filter(Boolean).join(' ') || null;
+	const ending = root.querySelector<HTMLElement>('[data-role="ending"]')!;
+	ending.textContent = endingLine(result.headers, user, userCp(result.plies, result.evals, user, result.plies.length)) ?? '';
+	ending.hidden = !ending.textContent;
 	pattern.textContent = text ?? '';
 	pattern.hidden = !text;
 	cards.forEach((c, i) => c.querySelector('.ir-row')!.addEventListener('click', () => show(i)));

@@ -25,13 +25,13 @@ export interface Progress {
 export type AnalyzeResult =
 	| { kind: 'error'; message: string }
 	| { kind: 'short'; message: string }
-	| { kind: 'done'; plies: Ply[]; swings: Swing[]; closest: boolean };
+	| { kind: 'done'; plies: Ply[]; headers: Record<string, string>; swings: Swing[]; closest: boolean; /** engine verdict per position (index i = before ply i, last = the final position), side to move's view; empty in the opening */ evals: (Eval | undefined)[] };
 
 /** Throws an AbortError if `signal` is aborted, including while a position is being analysed. */
 export async function analyzeGame(pgn: string, user: Color, evaluate: Evaluate, onProgress?: (p: Progress) => void, signal?: AbortSignal): Promise<AnalyzeResult> {
 	const parsed = parseGame(pgn);
 	if ('error' in parsed) return { kind: 'error', message: parsed.error };
-	const { plies } = parsed;
+	const { plies, headers } = parsed;
 	const lastMove = plies[plies.length - 1].moveNumber;
 	if (lastMove < MIN_MOVES) return { kind: 'short', message: `This game is under ${MIN_MOVES} moves, so there's nothing past the opening to review.` };
 
@@ -61,5 +61,5 @@ export async function analyzeGame(pgn: string, user: Color, evaluate: Evaluate, 
 		swing.lines = (await evaluate(swing.ply.before, signal, PLAN_LINES)).lines;
 	}
 	signal?.throwIfAborted();
-	return { kind: 'done', plies, ...found };
+	return { kind: 'done', plies, headers, ...found, evals };
 }

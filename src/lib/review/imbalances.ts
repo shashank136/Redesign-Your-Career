@@ -318,13 +318,15 @@ const valueOf = (type: string) => VALUE[type as Kind];
 const minValue = (game: Chess, squares: Square[]) => Math.min(...squares.map((s) => valueOf(pieceAt(game, s)!.type)));
 /** Some attacker is worth no more than the piece: trading on it is at least even for the attacker. */
 function threatened(game: Chess, square: string) {
-	const p = pieceAt(game, square)!;
+	const p = pieceAt(game, square);
+	if (!p) return false; // after castling the rook stands where nothing stood before
 	const att = game.attackers(square as Square, other(p.color));
 	return att.length > 0 && minValue(game, att) <= valueOf(p.type);
 }
 /** Attacked and either undefended or attacked by something cheaper. */
 function loose(game: Chess, square: string) {
-	const p = pieceAt(game, square)!;
+	const p = pieceAt(game, square);
+	if (!p) return false; // after castling the rook stands where nothing stood before
 	const att = game.attackers(square as Square, other(p.color));
 	if (!att.length) return false;
 	return game.attackers(square as Square, p.color).length === 0 || minValue(game, att) < valueOf(p.type);

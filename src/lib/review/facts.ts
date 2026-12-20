@@ -4,7 +4,7 @@ import { Chess } from 'chess.js';
 import type { Color } from './game';
 import { detectImbalances, detectMoveEffects, detectTactics, type Imbalance, type MoveEffect, type Tactic } from './imbalances';
 import { describeIdea, extractPlan, ideaFen, longMove, PLAN_PLIES, type Plan } from './plans';
-import { skippedStep, type StepNumber } from './steps';
+import { missedTactic, skippedStep, type StepNumber } from './steps';
 import { lineToSan, tagSwing, type Swing, type SwingTag } from './swings';
 
 /** At most this many moves of the engine line are kept. */
@@ -45,6 +45,10 @@ export interface PositionFacts extends PositionInput {
 	movePrefix: string;
 	best: string;
 	tag: SwingTag;
+	/** the better move's tactic ("winning the e5 pawn"), on a card that was positional; the card then counts as tactical, step 3 */
+	missed?: string;
+	/** the played move and the better move both capture on the same square: only the recapturing piece was wrong */
+	recapture?: boolean;
 	imbalances: Imbalance[];
 	effects: MoveEffect[];
 	/** loose pieces and forks behind the effects, with their squares */
@@ -112,10 +116,16 @@ export function buildFacts(input: PositionInput): PositionFacts {
 		planLines: lines.map((l) => l!.san),
 		ideaText: idea ? describeIdea(passed!, idea.uci) : null,
 		ideaUci: idea?.uci[0] ?? null,
-		plan: tag === 'positional' ? extractPlan(input.fen, lines.map((l) => l!.uci), idea?.uci, slideMoves(input.slide)) : null,
+		plan: tag === 'positional' ? extractPlan(input.fen, lines.map((l) => l!.uci), idea?.uci, slideMoves(input.slide), line.uci) : null,
 	};
 	// a slide is a plan missing over several moves: the imbalances step
-	return { ...facts, step: input.slide ? 4 : skippedStep(facts) };
+	// a quiet-looking card whose better move was a tactic: step 3, and the headline names it (only when no move effect says more)
+	const [mine, best] = [played.uci[0], line.uci[0]].map((uci) => new Chess(input.fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }));
+	const recapture = !!mine.captured && !!best.captured && mine.to === best.to;
+	const missed = !input.slide && !recapture && tag === 'positional' && !facts.effects.length ? missedTactic(input.fen, line.san, [played.san[0], ...reply.san]) : null;
+	if (missed) return { ...facts, tag: 'tactical', missed, step: 3 };
+	const full = recapture ? { ...facts, recapture } : facts;
+	return { ...full, step: input.slide ? 4 : skippedStep(full) };
 }
 
 /** The user's moves in a slow slide, in long form ("Ne5-c6"), for the plan to leave out. */

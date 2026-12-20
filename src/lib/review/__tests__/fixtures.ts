@@ -1,3 +1,4 @@
+import type { PositionInput } from '../facts';
 // Games and evals for the Imbalance Review tests.
 import type { Ply } from '../game';
 import type { Eval } from '../swings';
@@ -81,3 +82,10 @@ export function evalsFor(plies: Ply[], marks: Record<number, number>, pvs: Recor
 	}
 	return out;
 }
+
+/** Ruy Lopez as White (lost on time while winning), with its headers; the three turning points' facts from the browser's 900k-node search. */
+export const RUY_GAME = `[Result "0-1"]
+[Termination "Tri-Apple won on time"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6 dxc6 5. Nc3 Bd6 6. O-O Bg4 7. d3 Nf6 8. h3 Bh5 9. Bg5 O-O 10. Nb1 Re8 11. Nbd2 h6 12. Bh4 Be7 13. Qe1 Bd6 14. Qe3 Re6 15. Nc4 Qd7 16. Bxf6 Rxf6 17. Ncxe5 Bxe5 18. Nxe5 Qe6 19. f4 Qc8 20. Kh2 Re6 21. g4 f6 22. Nc4 Bf7 23. f5 Re8 24. Nd2 Qd7 25. Nf3 Rad8 26. a3 Qd6+ 27. Kg2 h5 28. g5 h4 29. Nxh4 fxg5 30. Qxg5 Qh6 31. Qxh6 gxh6 32. Rg1 Kh7 33. Kf3 Rg8 0-1`;
+export const RUY_INPUTS: PositionInput[] = [{"id": 1, "fen": "r2qr1k1/1pp1bpp1/p1p2n1p/4p2b/4P2B/3P1N1P/PPPN1PP1/R2Q1RK1 w - - 2 13", "played": "Qe1", "line": ["g4", "Bg6", "Nxe5", "c5", "Ndc4", "Nd7"], "reply": ["Nd7", "Bxe7", "Qxe7", "Kh2", "a5", "a4"], "evalBefore": 218, "evalAfter": 11, "idea": ["Nh7", "Bxe7", "Qxe7", "Qe1", "Nf8", "Kh2", "f6", "Nh4", "Ne6", "g3"], "planLines": [["g4", "Bg6", "Nxe5", "c5", "Ndc4", "Nd7", "Bxe7", "Qxe7", "f4", "b5", "Nxd7", "bxc4"], ["Bxf6", "Bxf6", "g4", "Bg6", "Qe2", "Bg5", "Nxg5", "Qxg5", "Kg2", "Qe7", "Rh1", "Rad8"], ["Nc4", "Nd7", "Bxe7", "Qxe7", "g4", "Bg6", "Kh2", "Rad8", "Qe2", "Qf6", "Ne3", "Nf8"]]}, {"id": 2, "fen": "r5k1/1ppq1pp1/p1pbrn1p/4p2b/2N1P2B/3PQN1P/PPP2PP1/R4RK1 w - - 8 16", "played": "Bxf6", "line": ["g4", "Bxg4", "hxg4", "Nxg4", "Qe2", "Rg6"], "reply": ["Bxf3", "Bxg7", "Bxg2", "Kxg2", "Kxg7", "Qe2"], "evalBefore": 287, "evalAfter": 35, "idea": ["Nh7", "g4", "Bg6", "Bg3", "f6", "Nh4", "Bf7", "Nf5", "Bf8", "f4"], "planLines": [["g4", "Bxg4", "hxg4", "Nxg4", "Qe2", "Rg6", "Kh1", "Nf6", "Bg3", "Qh3+", "Nh2", "Nh5"], ["Bxf6", "Bxf3", "Bxg7", "Bxg2", "Kxg2", "Kxg7", "Kh2", "b5", "Nxd6", "Qxd6", "f4", "exf4"], ["Bg3", "Bxf3", "Qxf3", "Nh7", "a4", "Rae8", "a5", "Nf6", "Kh1", "Nh7", "Qg4", "Nf8"]]}, {"id": 3, "fen": "r5k1/1ppq1pp1/p1pb1r1p/4p2b/2N1P3/3PQN1P/PPP2PP1/R4RK1 w - - 0 17", "played": "Ncxe5", "line": ["Nfxe5", "Qe7", "f4", "g5", "Qg3", "Bc5+"], "reply": ["Qe6", "d4", "Re8", "Rae1", "c5", "d5"], "evalBefore": 319, "evalAfter": 53, "idea": ["Bxf3", "Kh2", "Bh5", "g3", "Re8", "Nxd6", "Rxd6", "f4", "exf4", "gxf4"], "planLines": [["Nfxe5", "Qe8", "Nxd6", "cxd6", "Nc4", "b5", "Nd2", "Bg6", "f4", "Bf5", "Rae1", "Bd7"], ["Ncxe5", "Qe6", "d4", "Re8", "Rae1", "c5", "d5", "Qc8", "g4", "c6", "Rd1", "Bxe5"], ["Nh4", "Bg6", "g4", "b5", "Nd2", "Bh7", "a4", "Rb8", "Nf5", "Bf8", "Kh2"]]}];

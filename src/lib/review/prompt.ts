@@ -46,24 +46,22 @@ export function promptFacts(facts: GameFacts) {
 			imbalances: p.imbalances.map((i) => ({ type: i.type, owner: i.owner === 'user' ? 'you' : 'opponent', favours: i.favours === 'user' ? 'you' : i.favours, squares: i.squares })),
 			move_effects: p.effects,
 			loose_pieces: p.tactics.map((t) => ({ effect: t.effect, squares: t.squares })),
-			skipped_step: { number: p.step, name: step(p.step).name, check: step(p.step).ask },
+			skipped_step: { number: p.step, name: step(p.step).name },
 			opponent_idea: p.idea?.length ? { line: p.idea, about: p.ideaText } : null,
 			plan: p.plan
 				? {
 						lines: p.planLines,
 						in_words: planText(p.plan, p.fen, facts.side),
 						where_to_play: p.plan.side,
-						pawns_point: p.plan.pawnsPoint,
-						shared_themes: p.plan.themes.map((t) => ({ kind: t.kind, about: t.text, good: t.good })),
-						opponent_themes: p.plan.theirs.map((t) => ({ kind: t.kind, about: t.text })),
 					}
 				: null,
 		})),
 	};
 }
 
-export function buildPrompt(facts: GameFacts): { system: string; user: string } {
-	return { system: SYSTEM_PROMPT, user: `${JSON.stringify(promptFacts(facts), null, 2)}\n\n${SCHEMA}` };
+/** `compact`: no indentation, for the API (fewer tokens to read); the copied prompt stays readable. */
+export function buildPrompt(facts: GameFacts, compact = false): { system: string; user: string } {
+	return { system: SYSTEM_PROMPT, user: `${JSON.stringify(promptFacts(facts), null, compact ? 0 : 2)}\n\n${SCHEMA}` };
 }
 
 /** One block of text for pasting into any chat AI. */

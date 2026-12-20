@@ -192,6 +192,56 @@ const replyNumber = (f: PositionFacts) => (f.movePrefix.endsWith('...') ? `${f.m
 const TACTIC_ORDER: TacticEffect[] = ['allowed_fork', 'ignored_threat', 'removed_defender', 'left_piece_undefended'];
 
 /**
+ * How the game ended, only from the PGN's own headers and only for a user who lost while 2 pawns or more up at the end:
+ * "You were winning (+5.9 at the end) and lost on time." Null without Result and Termination, or for any other ending.
+ */
+export function endingLine(headers: Record<string, string>, user: Color, finalCp: number | null): string | null {
+	const term = headers.Termination ?? '';
+	const lost = headers.Result === (user === 'w' ? '0-1' : '1-0');
+	if (!lost || !term || finalCp === null || finalCp < 200) return null;
+	const how = /on time|time forfeit/i.test(term) ? 'lost on time' : /resign/i.test(term) ? 'resigned' : /abandon/i.test(term) ? 'lost by abandonment' : null;
+	return how ? `You were winning (${finalCp >= MATE_CP ? 'a forced mate' : formatEval(finalCp)} at the end) and ${how}.` : null;
+}
+
+const TIMES = ['', 'Once', 'Twice', 'Three times', 'Four times', 'Five times'];
+
+/**
+ * One line when the engine's best move is the same move (same from- and to-squares) at 2 or more of the user's
+ * turning-point moves (slide steps too), or hits the same enemy piece: "Twice the engine wanted g4, kicking the h5 bishop."
+ */
+export function repeatedIdea(spots: { fen: string; best: string }[]): string | null {
+	const read = spots.flatMap((s) => {
+		const game = new Chess(s.fen);
+		const me = game.turn();
+		let m;
+		try {
+			m = game.move({ from: s.best.slice(0, 2), to: s.best.slice(2, 4), promotion: s.best[4] });
+		} catch {
+			return [];
+		}
+		// enemy pieces (not pawns or the king) the moved piece attacks once it lands, most valuable first
+		const hits = game
+			.board()
+			.flat()
+			.filter((p) => p && p.color !== me && p.type !== 'p' && p.type !== 'k' && game.attackers(p.square, me).includes(m.to))
+			.sort((a, b) => 'nbrq'.indexOf(b!.type) - 'nbrq'.indexOf(a!.type))
+			.map((p) => `${p!.square} ${PIECE[p!.type]}`);
+		return [{ n: game.moveNumber() - (me === 'b' ? 1 : 0), key: m.from + m.to, san: m.san.replace(/[+#]/, ''), number: `${game.moveNumber() - (me === 'b' ? 1 : 0)}${me === 'w' ? '.' : '...'}${m.san}`, pawn: m.piece === 'p', took: m.captured ? `${m.to} ${PIECE[m.captured]}` : null, hits }];
+	});
+	const same = read.map((r) => read.filter((x) => x.key === r.key)).find((g) => g.length >= 2);
+	if (same) {
+		const r = same[0];
+		// with nothing to name, the moves where it came up: "(moves 16 and 17)"
+		const why = r.took ? `, taking the ${r.took}` : r.hits[0] ? `, ${r.pawn ? 'kicking' : 'hitting'} the ${r.hits[0]}` : ` (moves ${listed(same.map((x) => String(x.n)))})`;
+		return `${TIMES[Math.min(same.length, 5)]} the engine wanted ${r.san}${why}.`;
+	}
+	const target = [...new Set(read.flatMap((r) => r.hits))].find((h) => read.filter((r) => r.hits.includes(h)).length >= 2);
+	if (!target) return null;
+	const by = read.filter((r) => r.hits.includes(target));
+	return `${TIMES[Math.min(by.length, 5)]} the engine wanted to hit the ${target} (${listed(by.map((r) => r.number))}).`;
+}
+
+/**
  * One summary line when the same piece (same square and kind, after the user's move) is loose or forked in 2 or more
  * turning points: "Pattern: your d5 pawn and b4 bishop were left loose in 3 of 3 turning points." Null otherwise.
  */
@@ -578,6 +628,16 @@ export function whyWorse(f: PositionFacts, user: Color): string | null {
 
 /** "18.Ne5 was better: it …", never just a move: without a reason it says the edge is small. */
 function betterText(f: PositionFacts, user: Color, planned: boolean): string {
+	if (f.recapture) {
+		// same capture, other piece: say which piece, and what the played one allowed (the engine's line after it)
+		const from = new Chess(f.fen).move(f.best);
+		// the played line is a reason only when the opponent takes something or checks in it
+		const after = new Chess(f.fen).move(f.played).after;
+		const sharp = playLine(after, f.reply.slice(0, 3))?.san.some((m, i) => i % 2 === 0 && /[x+#]/.test(m));
+		const why = sharp ? ` ${f.movePrefix}${f.played} allowed ${formatLine(after, f.reply.slice(0, 3))}.` : '';
+		const reason = why || (bestReason(f, user) ? ` It ${bestReason(f, user)}.` : '');
+		return reason ? `${f.movePrefix}${f.best} was the right recapture: take with the ${from.from} ${PIECE[from.piece]}.${reason}` : `${f.movePrefix}${f.best} was better.`;
+	}
 	const line = f.line.length > 1 && f.line.length <= 3 ? ` The engine's line: ${formatLine(f.fen, f.line)}.` : '';
 	const reason = bestReason(f, user);
 	if (reason) return `${f.movePrefix}${f.best} was better: it ${reason}.${line}`;
@@ -597,7 +657,7 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 			: 'The position is balanced: no imbalance stands out.';
 	const evals = `Your evaluation went from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.`;
 	const better = betterText(f, user, !!plan?.groups.length);
-	const refuted = f.tag === 'tactical' ? refutation(f, user) : null;
+	const refuted = f.tag === 'tactical' && !f.missed ? refutation(f, user) : null;
 	if (refuted) {
 		// a tactical swing: lead with the opponent's refutation, not with an imbalance plan
 		const tactic = TACTIC_ORDER.map((e) => f.tactics.find((t) => t.effect === e)).find((t) => t);
@@ -634,7 +694,7 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 	const cause = whyWorse(f, user) ?? (effect ? MISS[effect](move, them, f.played) : `${move} didn't make use of the imbalances.`);
 	const file = effect?.startsWith('opened_file') ? openedFile(f.fen, new Chess(f.fen).move(f.played).lan, f.reply[0] ? new Chess(new Chess(f.fen).move(f.played).after).move(f.reply[0]).lan : undefined)?.file : null;
 	return {
-		headline: file ? `You opened the ${file}-file for ${them}` : effect ? HEADLINE[effect](them) : "The move didn't fit the position",
+		headline: file ? `You opened the ${file}-file for ${them}` : f.recapture ? `You took back with the wrong ${PIECE[new Chess(f.fen).move(f.played).piece]}` : f.missed ? `You missed ${f.movePrefix}${f.best}, ${f.missed}` : effect ? HEADLINE[effect](them) : "The move didn't fit the position",
 		imbalances,
 		plan: planned,
 		miss: `${cause} ${evals}`,

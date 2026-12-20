@@ -8,6 +8,8 @@ export const ENGINE_URL = '/engine/stockfish-19-lite-single.js';
  * `ucinewgame` per analysis, and the single-threaded build). 900k nodes take about 1.5 s on a laptop (≈620k nodes/s, depth 21-22).
  */
 export const GO = 'go nodes 900000';
+/** The opening (moves 1–8), scored after the cards for the graph only: a quicker search, still a fixed node count. */
+export const GO_OPENING = 'go nodes 100000';
 
 /** The engine as text lines in and out: a Web Worker in the browser, Node's stockfish build in tests. */
 export interface UciPort {
