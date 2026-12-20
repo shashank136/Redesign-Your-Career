@@ -27,6 +27,7 @@
 	],
 	// Cloudflare Access (Zero Trust) settings used to verify the login token on /me/* and /api/me/*.
 	// Not secrets: the team domain and the application's AUD tag. Empty values make the API answer 401 to everyone.
+	"ai": { "binding": "AI" },
 	"vars": {
 		// For /me/analytics (not secret). The API token is a secret: npx wrangler secret put CF_ANALYTICS_TOKEN
 		"CF_ACCOUNT_ID": "9041fcb3fc1cd62a7371a17e61de9269",
@@ -37,6 +38,8 @@
 		// Imbalance Review AI polish (src/lib/review-api.ts). Not secrets. Only ":free" model ids are ever used.
 		// The two secrets, OPENROUTER_API_KEY and TURNSTILE_SECRET_KEY, are set with `npx wrangler secret put` only.
 		// The AI stays off until the site key, both secrets and the REVIEW_KV binding are all there.
+		// Cloudflare Workers AI (the AI binding below) answers first; the OpenRouter free models are the fallback.
+		"WORKERS_AI_MODEL": "@cf/openai/gpt-oss-20b",
 		"AI_MODELS": "google/gemma-4-26b-a4b-it:free,google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free",
 		"AI_DAILY_GLOBAL_CAP": "45",
 		"AI_DAILY_PER_IP": "3",

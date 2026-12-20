@@ -104,7 +104,7 @@ export async function polish(root: HTMLElement, facts: GameFacts, say: (text: st
 	}
 	const positions = sent.map(({ id, fen, played, line, reply, evalBefore, evalAfter, idea, planLines }) => ({ id, fen, played, line, reply, evalBefore, evalAfter, idea, planLines }));
 	const res = await fetch('/api/review', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ side: facts.side, token: t, positions }) }).catch(() => null);
-	const data = (await res?.json().catch(() => null)) as { reviews?: ({ id: number } & Review)[]; fallback?: string } | null;
+	const data = (await res?.json().catch(() => null)) as { provider?: string; reviews?: ({ id: number } & Review)[]; fallback?: string } | null;
 	if (!current()) return;
 	if (!data?.reviews) return say(res?.status === 429 ? STATUS.quota : (STATUS[data?.fallback ?? ''] ?? STATUS.other));
 	let filled = 0;
@@ -113,5 +113,5 @@ export async function polish(root: HTMLElement, facts: GameFacts, say: (text: st
 		if (card) (fillReview(card, r), filled++);
 	}
 	// a card that failed the checks (or a slow slide, never sent) keeps its rule-based text
-	say(filled === cards.length ? STATUS.done : `AI text on ${filled} of ${cards.length} cards · every move checked by code`);
+	say(`AI text on ${filled} of ${cards.length} cards${data.provider ? ` (${data.provider})` : ''} · every move checked by code`);
 }

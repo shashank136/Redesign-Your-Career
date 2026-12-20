@@ -165,7 +165,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		});
 		window.turnstile = { render: (_el, opts) => ((opts.callback as (t: string) => void)('tok'), 'w1'), remove: () => {} };
 		await submit(MOCKUP_GAME);
-		await until(() => q('[data-role="ai-status"]').textContent!.startsWith('Polished'));
+		await until(() => q('[data-role="ai-status"]').textContent!.startsWith('AI text'));
 		expect(urls).toEqual(['GET /api/review', 'POST /api/review']);
 		expect(q('.ir-card [data-role="headline"]').textContent).toBe('AI headline');
 		expect(q('.ir-card:nth-child(2) [data-role="headline"]').textContent).not.toBe('AI headline'); // card 02 keeps its rule-based text
