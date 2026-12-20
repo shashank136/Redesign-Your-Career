@@ -5,9 +5,9 @@ import type { Color, Ply } from '../../lib/review/game';
 import { Chess } from 'chess.js';
 import { drawBoard, type Arrow, type MoveItem, type Step } from '../chess-game';
 import { step, stepSummary } from '../../lib/review/steps';
-import { chipLabel, evalChange, formatLine, ideaLine, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
+import { chipLabel, endingLine, evalChange, formatLine, ideaLine, keyImbalances, patternLine, repeatedIdea, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
 import { lineToSan } from '../../lib/review/swings';
-import { moveTicks, userScores } from '../../lib/review/graph';
+import { moveTicks, userCp, userScores } from '../../lib/review/graph';
 import { drawGraph, type GraphMark } from './graph';
 
 export interface BoardView {
@@ -81,6 +81,8 @@ export function renderResults(
 	const cards: HTMLElement[] = [];
 	const views: BoardView[] = [];
 	const marks: GraphMark[] = [];
+	/** the user's moves at each card (every one of a slide's) with the engine's best there, for the repeated-idea line */
+	const spots: { fen: string; best: string }[] = [];
 	list.replaceChildren();
 	const steps = gameSteps(result.plies);
 	const moves = gameMoves(result.plies);
@@ -154,6 +156,8 @@ export function renderResults(
 		cards.push(card);
 		list.append(card);
 		const first = swing.slide?.first ?? swing.ply;
+		for (const p of result.plies.slice(first.index, (swing.slide?.last ?? swing.ply).index + 1))
+			if (p.color === user && result.evals[p.index]?.pv[0]) spots.push({ fen: p.before, best: result.evals[p.index]!.pv[0] });
 		marks.push({ from: first.index, to: (swing.slide?.last ?? swing.ply).index + 1, at: swing.ply.index + 1, move: `${swing.ply.moveNumber}${swing.ply.color === 'w' ? '.' : '…'}${swing.ply.san}` });
 	}
 
@@ -177,7 +181,10 @@ export function renderResults(
 	summary.textContent = stepSummary(positions.map((f) => f.step)) ?? '';
 	summary.hidden = !positions.length;
 	const pattern = root.querySelector<HTMLElement>('[data-role="pattern"]')!;
-	const text = patternLine(positions);
+	const text = [patternLine(positions), repeatedIdea(spots)].filter(Boolean).join(' ') || null;
+	const ending = root.querySelector<HTMLElement>('[data-role="ending"]')!;
+	ending.textContent = endingLine(result.headers, user, userCp(result.plies, result.evals, user, result.plies.length)) ?? '';
+	ending.hidden = !ending.textContent;
 	pattern.textContent = text ?? '';
 	pattern.hidden = !text;
 	cards.forEach((c, i) => c.querySelector('.ir-row')!.addEventListener('click', () => show(i)));

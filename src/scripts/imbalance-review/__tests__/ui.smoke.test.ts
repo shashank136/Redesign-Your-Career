@@ -287,7 +287,9 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 			'Step 2 skipped · Their checks, captures and threats',
 		]);
 		const summary = q('[data-role="steps"]');
-		expect([summary.hidden, summary.textContent, summary.nextElementSibling?.getAttribute('data-role')]).toEqual([false, 'This game: blunder check skipped 2×, their checks, captures and threats skipped 1×', 'pattern']);
+		expect([summary.hidden, summary.textContent, summary.nextElementSibling?.getAttribute('data-role')]).toEqual([false, 'This game: blunder check skipped 2×, their checks, captures and threats skipped 1×', 'ending']);
+		// no end-of-game line: this PGN has no Termination header
+		expect(q('[data-role="ending"]').hidden).toBe(true);
 		const marked = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('.ir-steps li')].filter((li) => li.hasAttribute('data-skipped') && !li.querySelector<HTMLElement>('.tag')!.hidden).map((li) => li.dataset.step);
 		expect(cards.map(marked)).toEqual([['6'], ['6'], ['2']]);
 		expect(cards[0].querySelectorAll('.ir-steps li')).toHaveLength(6);
