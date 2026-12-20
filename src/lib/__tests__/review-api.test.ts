@@ -125,20 +125,20 @@ describe('the plan and the opponent\'s idea: only moves cross the wire, the serv
 
 	it('allows moves per position: a move from card 2\'s plan lines is refused in card 1', () => {
 		expect(parseAiReviews(answer({}), facts())).toBeInstanceOf(Map);
-		expect(parseAiReviews(answer({}, { miss: 'Bxd7 removed the bad bishop; Nf2 was the idea.' }), facts())).toBe('move:miss:Nf2');
+		expect(parseAiReviews(answer({}, { miss: 'Bxd7 removed the bad bishop; Nf2 was the idea.' }), facts())).toBe('move:card1:miss:Nf2');
 		expect(parseAiReviews(answer({ miss: 'g4 ignored f5; Nf2 was the idea.' }), facts())).toBeInstanceOf(Map);
 	});
 
 	it('keeps the plan: Plan text moves only from the consensus line, and the break still named', () => {
-		expect(parseAiReviews(answer({ plan: 'Play Nf2 and then bxc5 on the queenside.' }), facts())).toBe('move:plan:Nf2');
-		expect(parseAiReviews(answer({ plan: 'Play Be3 and keep the pieces on.' }), facts())).toBe('plan:dropped:pawn_break');
+		expect(parseAiReviews(answer({ plan: 'Play Nf2 and then bxc5 on the queenside.' }), facts())).toBe('move:card2:plan:Nf2');
+		expect(parseAiReviews(answer({ plan: 'Play Be3 and keep the pieces on.' }), facts())).toBe('plan:card2:dropped:pawn_break');
 	});
 
 	it('a route named by any square it goes to counts as kept ("with Bf4" for d2-f4-d6); dropping it is still refused', () => {
 		const e4 = [buildFacts(SAMISCH_E4)];
 		const plan = (text: string) => parseAiReviews(JSON.stringify({ positions: [{ id: 1, ...REVIEW, better: 'Bf3 was better.', miss: 'e4 opened the f-file.', plan: text }] }), e4);
 		expect(plan("Trade off your bad dark bishop with Bf4, and cover e4 with Bf3 before Black's knight gets there.")).toBeInstanceOf(Map);
-		expect(plan('Cover e4 with Bf3 and wait.')).toBe('plan:dropped:piece_route');
+		expect(plan('Cover e4 with Bf3 and wait.')).toBe('plan:card1:dropped:piece_route');
 	});
 
 	it('the largest request (3 turning points, every line at its limit, the longest token) stays under 8 KB', () => {
@@ -190,7 +190,7 @@ describe("the reader's game: what made the AI fail, now fixed", () => {
 		expect(parseAiReviews('Here is the review:\n' + answer, facts())).toBeInstanceOf(Map);
 	});
 	it('a move outside played, best, line and reply is still rejected', () => {
-		expect(parseAiReviews(answer.replace('20.Nxb4', '20.Nc7'), facts())).toBe('move:miss:Nc7');
+		expect(parseAiReviews(answer.replace('20.Nxb4', '20.Nc7'), facts())).toBe('move:card3:miss:Nc7');
 	});
 	it('the prompt gives the AI the reply line and the loose pieces', () => {
 		const p = promptFacts({ side: 'b', positions: facts() }).positions[0];
@@ -209,9 +209,9 @@ describe('parseAiReviews', () => {
 		expect(parseAiReviews('```json\n' + answer({}) + '\n```', facts)).toBeInstanceOf(Map);
 	});
 	it.each([
-		['an illegal move', { better: '18.Nxf7 wins.' }, 'move:better:Nxf7'],
-		['a legal move not in the facts', { better: '18.Bd3 was better.' }, 'move:better:Bd3'],
-		['a numbered pawn move not in the facts', { plan: 'Play 18.h3 first.' }, 'move:plan:h3'],
+		['an illegal move', { better: '18.Nxf7 wins.' }, 'move:card1:better:Nxf7'],
+		['a legal move not in the facts', { better: '18.Bd3 was better.' }, 'move:card1:better:Bd3'],
+		['a numbered pawn move not in the facts', { plan: 'Play 18.h3 first.' }, 'move:card1:plan:h3'],
 		['an extra key', { verdict: 'bad' }, 'schema_keys'],
 		['an empty field', { rule: '' }, 'length:rule:0'],
 		['a long headline', { headline: 'x'.repeat(81) }, 'length:headline:81'],
@@ -329,7 +329,7 @@ describe('POST /api/review', () => {
 		await handleReview(post(), ENV(), upstream(503).f, NOW);
 		spy.mockRestore();
 		expect(lines.map((l) => JSON.parse(l))).toEqual([
-			expect.objectContaining({ route: 'api/review', fallback: 'failed_checks', reason: 'move:better:Nxf7' }),
+			expect.objectContaining({ route: 'api/review', fallback: 'failed_checks', reason: 'move:card1:better:Nxf7' }),
 			expect.objectContaining({ route: 'api/review', fallback: 'ai_error', upstream: 503 }),
 		]);
 		expect(lines.join()).not.toContain(SECRET);

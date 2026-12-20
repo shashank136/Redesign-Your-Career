@@ -103,10 +103,11 @@ export async function handleReview(request: Request, env: ReviewEnv, fetcher: ty
 	}).catch((e: Error) => ({ failed: e?.name === 'TimeoutError' ? 'timeout' : 'unreachable' }) as const);
 	if ('failed' in res) return fallback('ai_error', 200, { upstream: res.failed, ms: Date.now() - started });
 	if (!res.ok) return fallback(res.status === 429 ? 'quota' : 'ai_error', 200, { upstream: res.status, ms: Date.now() - started });
-	const data = (await res.json().catch(() => null)) as { model?: unknown; choices?: { finish_reason?: unknown; message?: { content?: unknown } }[] } | null;
+	let read = 'ok';
+	const data = (await res.json().catch((e: Error) => ((read = e?.name === 'TimeoutError' ? 'timeout' : 'unreadable'), null))) as { model?: unknown; choices?: { finish_reason?: unknown; message?: { content?: unknown } }[] } | null;
 	const content = data?.choices?.[0]?.message?.content;
 	const checked = typeof content === 'string' ? parseAiReviews(content, facts) : 'no_content';
-	const meta = { model: data?.model, finish: data?.choices?.[0]?.finish_reason, ms: Date.now() - started };
+	const meta = { model: data?.model, finish: data?.choices?.[0]?.finish_reason, body: read, ms: Date.now() - started };
 	if (typeof checked === 'string') return fallback('failed_checks', 200, { reason: checked, ...meta });
 	log({ ok: true, ...meta });
 	return json({ reviews: [...checked].map(([id, review]) => ({ id, ...review })) });

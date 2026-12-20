@@ -116,10 +116,10 @@ export function parseAiReviews(content: string, facts: PositionFacts[]): Map<num
 			// the plan text must keep the plan: moves only from its consensus line, and every break and route still named by its square
 			const own = key === 'plan' && f.plan?.themes.length ? new Set(lineToSan(f.fen, f.plan.line).map(strip)) : allowed;
 			const bad = movesIn(text).find((m) => !own.has(m));
-			if (bad) return `move:${key}:${bad}`;
+			if (bad) return `move:card${f.id}:${key}:${bad}`; // card, check and the move's SAN only: never the AI's text
 			if (key === 'plan' && f.plan) {
 				const dropped = f.plan.themes.find((t) => KEPT[t.kind] && !KEPT[t.kind]!(t).some((sq) => text.includes(sq)));
-				if (dropped) return `plan:dropped:${dropped.kind}`;
+				if (dropped) return `plan:card${f.id}:dropped:${dropped.kind}`;
 			}
 			review[key] = text;
 		}
