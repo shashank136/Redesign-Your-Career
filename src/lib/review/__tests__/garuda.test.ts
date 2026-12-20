@@ -8,13 +8,10 @@ const cards = GARUDA_INPUTS.map(buildFacts);
 const review = (i: number) => ruleReview(cards[i], 'b');
 
 describe('Garuda game as Black: forks, discovered attacks and the tag that goes with them', () => {
-	it('24...Qd4: not a fork (25.Nf5 Qb4 and the knight takes nothing); 25.Nxh6+, played in the game, opens the f-file onto f8: tactical, step 6', () => {
-		expect(cards[0].tactics).toEqual([{ effect: 'allowed_discovered', squares: ['f8'], move: 'Nxh6+' }]);
+	it('24...Qd4: not a fork (25.Nf5 Qb4 and the knight takes nothing); the blow is 26.N7d6+, a discovered check: tactical, step 6', () => {
+		expect(cards[0].tactics).toEqual([{ effect: 'allowed_discovered', squares: ['g8'], move: 'N7d6+' }]);
 		expect([cards[0].tag, cards[0].step]).toEqual(['tactical', 6]);
-		expect(review(0).headline).toBe('You allowed a discovered attack on f8');
-		// without the game's move, the engine's line only uncovers check on g8
-		const engineOnly = buildFacts({ ...GARUDA_INPUTS[0], next: undefined });
-		expect(ruleReview(engineOnly, 'b').headline).toBe('You allowed a discovered check');
+		expect(review(0).headline).toBe('You allowed a discovered check');
 	});
 
 	it('27...Rxe4: 28.Nf5+ is a fork (king h6 and queen d4, then 29.Nxd4): tactical, step 6, Better 27...Qxd6', () => {

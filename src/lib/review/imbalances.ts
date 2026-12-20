@@ -409,7 +409,7 @@ export function passTurn(fen: string): string | null {
  * (the piece that moved defended it, and it's loose now), left_piece_undefended (attacked with no defender after).
  * allowed_fork: a safe opponent move now hits two loose pieces, and that fork wasn't there before the move.
  */
-export function detectTactics(before: string, playedUci: string, replyUcis: string[] = [], nextUci?: string): Tactic[] {
+export function detectTactics(before: string, playedUci: string, replyUcis: string[] = []): Tactic[] {
 	const move = play(before, playedUci);
 	if (!move) return [];
 	const user = move.color;
@@ -436,10 +436,9 @@ export function detectTactics(before: string, playedUci: string, replyUcis: stri
 	}
 	if (fork) out.push({ effect: 'allowed_fork', squares: fork.squares, move: fork.san });
 	else {
-		// a discovered attack: in the move the opponent actually played (25.Nxh6+ opens the f-file onto f8), else in the engine's next two
-		const actual = nextUci ? play(move.after, nextUci) : null;
-		for (const [m, from] of [[actual, move.after], [line[0], move.after], [line[2], line[1]?.after]] as const) {
-			const target = m && from && discovered(from, m, user);
+		// a discovered attack in the opponent's next two moves
+		for (const [i, m] of [line[0], line[2]].entries()) {
+			const target = m && discovered(i ? line[1].after : move.after, m, user);
 			if (target) {
 				out.push({ effect: 'allowed_discovered', squares: [target], move: m.san });
 				break;
