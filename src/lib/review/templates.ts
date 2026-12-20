@@ -4,7 +4,7 @@ import { Chess, type Square } from 'chess.js';
 import { playLine, type PositionFacts } from './facts';
 import type { Color } from './game';
 import { badBishopSquares, openedFile, type Imbalance, type ImbalanceType, type MoveEffect, type TacticEffect, type Who } from './imbalances';
-import { covers, keySquare, lineThemes, longMove, planUses, prophylaxis, type Plan, type Theme } from './plans';
+import { covers, ideaFen, keySquare, lineThemes, longMove, planUses, prophylaxis, type Plan, type Theme } from './plans';
 import { step } from './steps';
 import { MATE_CP } from './swings';
 
@@ -258,11 +258,15 @@ function groupClause(g: Theme[], plan: Plan, fen: string, user: Color): { text: 
 		const [gave, took] = trade.squares;
 		// the key holds both pieces: "trade:b-b" is your bishop for theirs
 		const [mineType, theirType] = trade.key.split(':')[1].split('-');
-		const taken = PIECE[theirType];
 		// that piece's own move to where it trades, or the capture itself
 		const offer = gave !== piece ? san(trade, gave, mineType) : (line[trade.ply]?.san ?? bare(trade.moves.split(' ')[0]));
 		const bad = badBishopSquares(fen, user).includes(piece);
-		return { text: bad ? `trade off ${pieceWords(fen, piece, true)} with ${offer}` : `trade ${pieceWords(fen, piece)} for ${them}'s ${took} ${taken} with ${offer}`, aim: took };
+		if (bad) return { text: `trade off ${pieceWords(fen, piece, true)} with ${offer}`, aim: took };
+		// the exchange itself names the squares: "trade your g1 rook for Black's rook (…Rf8xf1+ Rc1xf1)"; a quiet move that offers it comes first
+		const on = /x([a-h][1-8])/.exec(trade.moves)![1];
+		const who = mineType === 'b' ? pieceWords(fen, piece) : `your ${piece} ${PIECE[mineType]}`;
+		const offered = /x/.test(offer) || offer === bare(trade.moves.split(' ')[0]) ? '' : `${offer}, then `;
+		return { text: `trade ${who} for ${them}'s ${PIECE[theirType]} (${offered}${trade.moves})`, aim: on };
 	}
 	const t = g[0];
 	const end = t.squares.at(-1)!;
@@ -271,6 +275,11 @@ function groupClause(g: Theme[], plan: Plan, fen: string, user: Color): { text: 
 		if (want) return { text: `cover ${want.square} with ${san(t)} before ${them}'s ${PIECE[want.piece]} gets there`, aim: want.square };
 		const who = pieceWords(fen, piece);
 		const path = t.kind === 'piece_route' ? t.squares : [piece, end];
+		// the piece's whole trip in the group, to the last square it reaches: "via b1 to d2"
+		const trip = [piece, ...new Set([...g].sort((a, b) => a.ply - b.ply).flatMap((x) => (x.kind === 'piece_route' ? x.squares.slice(1) : [x.squares.at(-1)!])))].filter((sq, i, all) => i === 0 || sq !== all[i - 1]);
+		const threat = plan.threats.find((x) => x.square === piece);
+		const before = threat ? ` before ${threat.move} hits it` : '';
+		if ((t.kind === 'piece_route' || t.kind === 'piece_to') && trip.length >= 3) return { text: `reroute ${who} via ${listed(trip.slice(1, -1))} to ${trip.at(-1)}${before}`, aim: trip.at(-1)! };
 		switch (t.kind) {
 			case 'outpost_reached':
 				return { text: `put ${who} on the ${end} outpost (${path.join('→')})`, aim: end };
@@ -279,7 +288,7 @@ function groupClause(g: Theme[], plan: Plan, fen: string, user: Color): { text: 
 			case 'prophylaxis':
 				return { text: `${t.text.replace('stopping', 'stop')} first with ${san(t, t.squares[1])}`, aim: keySquare(t) };
 			default:
-				return { text: `bring ${who} to ${end} (${path.join('→')})`, aim: end };
+				return { text: `bring ${who} to ${end} (${path.join('→')})${before}`, aim: end };
 		}
 	}
 	switch (t.kind) {
@@ -505,8 +514,18 @@ export function bestReason(f: PositionFacts, user: Color): string | null {
 		// plans only: a pawn capture that takes a piece is a recapture, not a plan
 		const kinds = new Set(['piece_route', 'pawn_break', 'outpost_reached', 'rook_to_file', 'pawn_kick']);
 		const plan = (t: Theme, fen: string, uci: string[]) => kinds.has(t.kind) && !(t.kind === 'pawn_break' && /x/.test(t.moves) && 'nbrq'.includes(movesOf(fen, uci)[t.ply]?.captured ?? 'p'));
-		const gone = mine && theirs && lineThemes(played.after, mine.uci, them).find((t) => plan(t, played.after, mine.uci) && !lineThemes(best.after, theirs.uci, them).some((x) => x.key === t.key));
-		if (gone) reasons.push(`stops ${gone.moves}${gone.kind === 'piece_route' ? '' : ` (${gone.text})`}`);
+		// and only an idea they already had before your move: its first move legal then, a kick or break hitting the same thing
+		const passed = ideaFen(f.fen);
+		const real = (t: Theme, uci: string[]) => {
+			const first = uci[t.ply];
+			if (!passed || !first || !movesOf(passed, [first]).length) return false;
+			if (t.kind !== 'pawn_kick' && t.kind !== 'pawn_break') return true;
+			return lineThemes(passed, [first], them).some((x) => x.key === t.key);
+		};
+		const gone = mine && theirs && lineThemes(played.after, mine.uci, them).find((t) => plan(t, played.after, mine.uci) && real(t, mine.uci) && !lineThemes(best.after, theirs.uci, them).some((x) => x.key === t.key));
+		// the engine's move takes the kicked piece away beforehand: it steps away, the kick isn't stopped
+		if (gone && gone.kind === 'pawn_kick' && gone.squares[1] === best.from) reasons.push(`steps away before ${gone.moves} can kick it`);
+		else if (gone) reasons.push(`stops ${gone.moves}${gone.kind === 'piece_route' ? '' : ` (${gone.text})`}`);
 	}
 	// it starts the plan the engine's lines share, or a theme of its own (a real step: an outpost, a file, a break, not just a square)
 	if (!reasons.length) {

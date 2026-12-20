@@ -209,14 +209,19 @@ describe('Sämisch–Nimzowitsch 1923, reviewed as White (frozen engine facts)',
 		// the stretch summary stays in the miss
 		expect(r.miss).toBe('No single move was a big mistake, but 13.Nxc6, 14.h3, 15.Kh2, 16.Bd2 and 17.Qd1 together took your evaluation from +0.3 to −0.8. Costliest step: 17.Qd1 (−0.5).');
 		expect(ideaLine(f)).toMatch(/^…b5-b4, hitting your c3 knight/);
-		expect(r.better).toBe('17.Nb1 was better: it stops …b5-b4 (kicking the c3 knight).');
+		expect(r.better).toBe('17.Nb1 was better: it steps away before …b5-b4 can kick it.');
 		// never a move the user played in the stretch, and the target setup holds the plan's own moves
 		for (const m of ['Nxc6', 'h3', 'Kh2', 'Bd2', 'Qd1']) expect(r.plan).not.toContain(` ${m}`);
-		expect(r.plan).toBe('Plan: open the a-file with a3, and bring your knight to b1 (c3→b1). Where to play: the queenside (b4 and b1).');
+		expect(r.plan).toBe('Plan: open the a-file with a3, and bring your knight to b1 (c3→b1) before …b5-b4 hits it. Where to play: the queenside (b4 and b1).');
 		expect(f.plan!.setup).toEqual(expect.arrayContaining(['c3b1', 'a2a3']));
 		expect(r.rule).toBe(step(4).rule);
 		// slow slides stay out of the AI prompt (the server reviews single moves only)
 		expect(buildPrompt({ side: 'w', positions: [f, buildFacts(SAMISCH_E4)] }).user).not.toContain('"played": "Qd1"');
+	});
+
+	it('a piece\'s trip is named to the last square it reaches: "reroute your knight via b1 to d2 before …b5-b4 hits it" (900k-node lines)', () => {
+		const f = buildFacts({"id": 1, "fen": "r4rk1/3qb1pp/p1b1p3/1p1p1p1n/3P4/1QN3PP/PP1BPPBK/2R2R2 w - - 0 17", "played": "Qd1", "line": ["Nb1", "a5", "Qf3", "Nf6", "Bf4", "Rfc8"], "reply": ["b4", "Nb1", "Ba4", "Qe1", "a5", "a3"], "evalBefore": -9, "evalAfter": -59, "idea": ["b4", "Nb1", "f4", "Bf3", "Ba4", "Qd3", "Qe8", "g4", "Nf6", "g5"], "planLines": [["Nb1", "a5", "Qf3", "Nf6", "Bf4", "b4", "Nd2", "Rfc8", "Qe3", "Bb5", "Nf3", "Ne4"], ["a3", "a5", "Nb1", "h6", "Qc2", "Rfc8", "b4", "axb4", "Bxb4", "Bxb4", "axb4", "Qd6"], ["Bf3", "Nf6", "Nb1", "a5", "Bf4", "b4", "Qe3", "Rfc8", "Nd2", "a4", "Bg2", "a3"]], "slide": {"from": "r2q1rk1/1b2bppp/p1n1pn2/1p1pN3/3P1B2/1QN3P1/PP2PPBP/2R2RK1 w - - 2 13", "moves": ["Nxc6", "Bxc6", "h3", "Qd7", "Kh2", "Nh5", "Bd2", "f5", "Qd1"], "evalStart": 24, "evalEnd": -59}});
+		expect(ruleReview(f, 'w').plan).toMatch(/^Plan: reroute your knight via b1 to d2 before …b5-b4 hits it, and /);
 	});
 
 	it('the target setup is hidden when it can\'t show the plan\'s moves (here …bxa3 wins a pawn before Bf3)', () => {
@@ -241,7 +246,26 @@ describe('Sämisch–Nimzowitsch 1923, reviewed as White (frozen engine facts)',
 				'a3 a5 Bf4 Bd3 b3 Rf8 Kh1 Be2 Qh4 bxa3 Nc3'.split(' '),
 			],
 		});
-		expect(ruleReview(f, 'w').plan).toBe("Plan: put your dark bishop on the e5 outpost (d2→e5), and trade your rook for Black's f8 rook with Rgxf1. Where to play: the centre and the kingside (e5 and f8).");
+		expect(ruleReview(f, 'w').plan).toBe("Plan: put your dark bishop on the e5 outpost (d2→e5), and trade your g1 rook for Black's rook (…Rf8xf1+ Rc1xf1). Where to play: the centre and the kingside (e5 and f1).");
+	});
+
+	it('"stops" only an idea the opponent already had: …h6 kicks the queen only because 22.Qg5 put it on g5', () => {
+		const f = buildFacts({
+			id: 3,
+			fen: 'r5k1/3q2pp/p2bp3/1b1p3Q/1p1Pp3/6PP/PP1B1rBK/1NR3R1 w - - 0 22',
+			played: 'Qg5',
+			line: 'a3 a5 axb4 axb4 Kh1 Bd3'.split(' '),
+			reply: 'h6 Qh4 Raf8 a3 Be7 Qh5'.split(' '),
+			evalBefore: -281,
+			evalAfter: -414,
+		});
+		expect(bestReason(f, 'w') ?? '').not.toMatch(/h7-h6|kicking the g5 queen/);
+	});
+
+	it('a move that takes the piece away before the kick "steps away", it doesn\'t "stop" it (17.Nb1 before …b5-b4)', () => {
+		const plies = (parseGame(SAMISCH_GAME) as { plies: { before: string }[] }).plies;
+		const f = buildFacts({ id: 1, fen: plies[32].before, played: 'Qd1', line: 'Nb1 a5 Qf3 Nf6 Bf4 Rfc8'.split(' '), reply: 'b4 Nb1 Ba4 Qe1 a5 a3'.split(' '), evalBefore: -21, evalAfter: -67 });
+		expect(bestReason(f, 'w')).toBe('steps away before …b5-b4 can kick it');
 	});
 
 	it('with no reason from the board, "better" says the edge is small instead of naming a bare move', () => {

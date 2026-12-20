@@ -13,8 +13,8 @@ export const MAX_SWINGS = 3;
 export const SLIDE_MOVES = 3;
 export const SLIDE_MAX = 5;
 export const SLIDE_DROP = 10;
-/** Positions already decided (mover under 10% or over 90%) are skipped. */
-const DECIDED_LOW = 10;
+/** Positions already decided (mover under 20% or over 90%) are skipped: a lost position is no turning point. */
+export const DECIDED_LOW = 20;
 const DECIDED_HIGH = 90;
 
 /** An engine verdict on a position, from the side to move's point of view. */

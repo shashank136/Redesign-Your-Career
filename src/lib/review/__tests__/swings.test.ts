@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseGame, type Ply } from '../game';
-import { findSwings, lineToSan, MATE_CP, SLIDE_DROP, tagSwing, winPercent } from '../swings';
+import { DECIDED_LOW, findSwings, lineToSan, MATE_CP, SLIDE_DROP, tagSwing, winPercent } from '../swings';
 import { evalsFor, IMMORTAL_GAME, MOCKUP_FEN, MOCKUP_GAME, OPERA_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS, SAMISCH_GAME, SAMISCH_MARKS } from './fixtures';
 
 const plies = (pgn: string): Ply[] => {
@@ -70,6 +70,14 @@ describe('findSwings', () => {
 		// 17.Qd1–19.Rg1 loses only 7.6 between them by this engine (18.Nb1 even gains), short of SLIDE_DROP; 22–25 come after the big drop
 		const drops = Object.fromEntries(p.filter((x) => x.color === 'w' && x.moveNumber >= 17 && x.moveNumber <= 19).map((x) => [x.san, winPercent(SAMISCH_MARKS[x.index]) - winPercent(SAMISCH_MARKS[x.index + 1])]));
 		expect(Object.values(drops).reduce((a, b) => a + b, 0)).toBeLessThan(SLIDE_DROP);
+	});
+
+	it('a lost position is no turning point: a big drop from under DECIDED_LOW (20%) gets no card', () => {
+		const p = plies(SAMISCH_GAME);
+		// 23.Kh1 from −4.2 (17.6%) to −9.0: a big drop, but the game was already lost
+		const { swings } = findSwings(p, evalsFor(p, { ...SAMISCH_MARKS, 44: -420, 45: -900 }), 'w');
+		expect(winPercent(-420)).toBeLessThan(DECIDED_LOW);
+		expect(swings.map((s) => s.ply.moveNumber)).not.toContain(23);
 	});
 
 	it('Opera game (Black): no drop of 8+ in a live position gives the single closest one', () => {

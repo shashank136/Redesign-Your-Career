@@ -278,6 +278,8 @@ export interface Plan {
 	theirs: Theme[];
 	/** squares the opponent's pieces head for (their plan and their idea), for "cover e4 before Black's knight gets there" */
 	wants: { square: string; piece: string }[];
+	/** pieces the opponent's idea kicks with its first move ("…b5-b4" hits c3), for "before …b5-b4 hits it" */
+	threats: { square: string; move: string }[];
 	/** where the side's locked pawn chain points; null without one */
 	pawnsPoint: 'queenside' | 'kingside' | null;
 	/** the line with the most shared themes (UCI, at most PLAN_PLIES): the moves the AI may name in the plan */
@@ -378,8 +380,10 @@ export function extractPlan(fen: string, lines: string[][], idea: string[] = [],
 	const cutAt = setupLine(cut[best], themes, wants, side);
 	const inLine = themes.every((t) => per[best].some((x) => x.key === t.key && x.ply === t.ply));
 	const setup = inLine && chosen.every((g) => g.some((t) => themes.includes(t) && t.ply < cutAt.length)) ? cutAt : [];
+	const threats = passed ? lineThemes(passed, idea.slice(0, 1)).filter((t) => t.kind === 'pawn_kick').map((t) => ({ square: t.squares[1], move: t.moves })) : [];
 	return {
 		themes,
+		threats,
 		groups: chosen.map((g) => g.filter((t) => themes.includes(t))),
 		moves,
 		side: main ? boardSide(keySquare(main[0])) : null,
