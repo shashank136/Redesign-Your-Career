@@ -7,6 +7,8 @@ import { drawBoard, type Arrow, type MoveItem, type Step } from '../chess-game';
 import { step, stepSummary } from '../../lib/review/steps';
 import { chipLabel, evalChange, formatLine, ideaLine, keyImbalances, patternLine, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
 import { lineToSan } from '../../lib/review/swings';
+import { moveTicks, userScores } from '../../lib/review/graph';
+import { drawGraph, type GraphMark } from './graph';
 
 export interface BoardView {
 	/** every position of the game; `start` is the one before the reader's move, with its arrows */
@@ -78,6 +80,7 @@ export function renderResults(
 	const positions: PositionFacts[] = [];
 	const cards: HTMLElement[] = [];
 	const views: BoardView[] = [];
+	const marks: GraphMark[] = [];
 	list.replaceChildren();
 	const steps = gameSteps(result.plies);
 	const moves = gameMoves(result.plies);
@@ -150,15 +153,25 @@ export function renderResults(
 		});
 		cards.push(card);
 		list.append(card);
+		const first = swing.slide?.first ?? swing.ply;
+		marks.push({ from: first.index, to: (swing.slide?.last ?? swing.ply).index + 1, at: swing.ply.index + 1, move: `${swing.ply.moveNumber}${swing.ply.color === 'w' ? '.' : '…'}${swing.ply.san}` });
 	}
 
-	const show = (i: number) =>
+	const graphWrap = root.querySelector<HTMLElement>('[data-role="graph"]')!;
+	graphWrap.querySelector<HTMLElement>('[data-role="graph-hint"]')!.hidden = !cards.length;
+	const graph = drawGraph(graphWrap, userScores(result.plies, result.evals, user), moveTicks(result.plies), marks, user === 'w' ? 'White' : 'Black', (i) => {
+		show(i);
+		cards[i].scrollIntoView({ block: 'start' });
+	});
+	const show = (i: number) => {
+		graph.select(i);
 		cards.forEach((c, j) => {
 			c.querySelector('.ir-row')!.setAttribute('aria-expanded', String(i === j));
 			c.querySelector<HTMLElement>('.ir-panel')!.hidden = i !== j;
 			c.classList.toggle('is-open', i === j);
 			if (i === j) open(c, views[j], show);
 		});
+	};
 	views.forEach((v) => (v.count = views.length));
 	const summary = root.querySelector<HTMLElement>('[data-role="steps"]')!;
 	summary.textContent = stepSummary(positions.map((f) => f.step)) ?? '';

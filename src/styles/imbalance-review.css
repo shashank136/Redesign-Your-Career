@@ -429,3 +429,63 @@
 	min-width: 0;
 	margin-left: 6px;
 }
+
+/* The evaluation graph above the cards (scripts/imbalance-review/graph.ts) */
+.prose .ir-graph {
+	margin: 16px 0 0;
+}
+.ir-graph__head {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 4px 16px;
+	align-items: baseline;
+}
+.prose .ir-graph__head p {
+	margin: 0;
+	font-size: 13px;
+	color: var(--grey);
+}
+.prose .ir-graph__head .ir-graph__title {
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 2px;
+	text-transform: uppercase;
+	color: var(--ink);
+}
+.ir-graph__plot {
+	position: relative;
+	margin-top: 6px;
+}
+.ir-graph__plot svg {
+	display: block;
+	width: 100%;
+	min-height: 140px;
+}
+.ir-graph__dots {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.ir-graph__below { fill: #eef0ff; }
+.ir-graph__grid { stroke: #e5e7eb; stroke-width: 1; }
+.ir-graph__zero { stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 4; }
+.ir-graph__frame { fill: none; stroke: #111; stroke-width: 1.5; }
+.ir-graph__line { fill: none; stroke: #111; stroke-width: 2.5; stroke-linejoin: round; }
+.ir-graph__drop { fill: none; stroke: #d62839; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.ir-graph__label { fill: #4b5563; }
+.ir-graph__note { fill: #6b7280; }
+.ir-graph__dot { pointer-events: auto; cursor: pointer; outline: none; }
+.ir-graph__hit { fill: transparent; }
+.ir-graph__ring { fill: #fff; stroke: #111; stroke-width: 2; }
+.ir-graph__dot[aria-pressed='true'] .ir-graph__ring { fill: #ffd43b; }
+.ir-graph__dot:focus-visible .ir-graph__ring { stroke: var(--cobalt); stroke-width: 4; }
+.ir-graph__num { fill: #111; font-weight: 700; }
+.prose .ir-graph__legend {
+	margin-top: 6px;
+	font-size: 13px;
+	color: var(--grey);
+}
+.ir-key--score { height: 3px; background: #111; }
+.ir-key--drop { height: 5px; background: #d62839; }
+.ir-key--below { background: #eef0ff; border: 1px solid #9ca3af; }

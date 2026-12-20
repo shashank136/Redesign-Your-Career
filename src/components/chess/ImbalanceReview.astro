@@ -50,6 +50,21 @@ Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
 			<h3 data-role="count"></h3>
 			<p data-role="meta"></p>
 		</div>
+		<figure class="ir-graph" data-role="graph">
+			<div class="ir-graph__head">
+				<p class="ir-graph__title">Engine score for you, move by move</p>
+				<p data-role="graph-hint">Tap a circle to jump to that turning point</p>
+			</div>
+			<div class="ir-graph__plot">
+				<svg data-role="plot" role="img" aria-label="Engine score for you" preserveAspectRatio="xMinYMin meet"></svg>
+				<svg data-role="dots" class="ir-graph__dots" preserveAspectRatio="xMinYMin meet"></svg>
+			</div>
+			<figcaption class="ir-legend ir-graph__legend">
+				<span><span class="ir-key ir-key--score" aria-hidden="true"></span><span data-role="graph-you">Your score (pawns)</span></span>
+				<span><span class="ir-key ir-key--drop" aria-hidden="true"></span>Where your move cost the most</span>
+				<span><span class="ir-key ir-key--below" aria-hidden="true"></span>Below 0: you're worse</span>
+			</figcaption>
+		</figure>
 		<p class="ir-steps-sum" data-role="steps" hidden></p>
 		<p class="ir-pattern" data-role="pattern" hidden></p>
 		<ol class="ir-list"></ol>

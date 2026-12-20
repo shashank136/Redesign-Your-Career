@@ -232,6 +232,36 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(pattern.hidden).toBe(true);
 	});
 
+	it('draws the score graph between the header and the summary: one red stretch and one circle button per card, synced with the open card', async () => {
+		q('[data-side="b"]').click();
+		await submit(READER_GAME_BLACK);
+		const graph = q('[data-role="graph"]');
+		expect(graph.previousElementSibling).toBe(q('.ir-bar'));
+		expect(graph.nextElementSibling).toBe(q('[data-role="steps"]'));
+		const plot = graph.querySelector('[data-role="plot"]')!;
+		expect(plot.getAttribute('role')).toBe('img');
+		expect(plot.getAttribute('aria-label')).toBe('Engine score for you as Black. Drops at 16…Qf6 (−4.7), 18…c5 (−1.7), 19…cxd4 (−5.5).');
+		expect(plot.querySelectorAll('.ir-graph__drop')).toHaveLength(3);
+		expect([...plot.querySelectorAll('.ir-graph__label')].map((t) => t.textContent).slice(0, 5)).toEqual(['+5', '+2.5', '0', '−2.5', '−5']);
+		expect(graph.querySelector('[data-role="graph-you"]')!.textContent).toBe('Your score as Black (pawns)');
+		const dots = [...graph.querySelectorAll<SVGGElement>('.ir-graph__dot')];
+		expect(dots.map((d) => [d.getAttribute('role'), d.getAttribute('tabindex'), d.getAttribute('aria-label')])).toEqual([
+			['button', '0', 'Turning point 1: 16…Qf6, score −4.7'],
+			['button', '0', 'Turning point 2: 18…c5, score −1.7'],
+			['button', '0', 'Turning point 3: 19…cxd4, score −5.5'],
+		]);
+		const pressed = () => dots.map((d) => d.getAttribute('aria-pressed'));
+		const open = () => [...document.querySelectorAll('.ir-card')].map((c) => c.classList.contains('is-open'));
+		expect(pressed()).toEqual(['true', 'false', 'false']);
+		dots[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect([pressed(), open()]).toEqual([['false', 'true', 'false'], [false, true, false]]);
+		dots[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		expect(open()).toEqual([false, false, true]);
+		document.querySelectorAll<HTMLButtonElement>('.ir-card .ir-row')[0].click();
+		expect(pressed()).toEqual(['true', 'false', 'false']);
+		q('[data-side="w"]').click();
+	});
+
 	it('each card holds the whole game: opens before your move, steps with buttons, keys and the move list', async () => {
 		const fig = () => q('.ir-figure');
 		const status = () => q('.ir-figure [data-role="status"]').textContent;
