@@ -19,7 +19,8 @@ export default defineConfig({
 				"default-src 'self'",
 				"img-src 'self' data:",
 				"font-src 'self'",
-				"connect-src 'self'",
+				// the Web Analytics beacon (script host below) reports page views to cloudflareinsights.com
+				"connect-src 'self' https://cloudflareinsights.com",
 				"object-src 'none'",
 				"base-uri 'self'",
 				"form-action 'self'",

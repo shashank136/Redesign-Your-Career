@@ -3,7 +3,11 @@
 import { MATE_CP, type Eval } from '../../lib/review/swings';
 
 export const ENGINE_URL = '/engine/stockfish-19-lite-single.js';
-export const GO = 'go depth 18 movetime 1500';
+/**
+ * A fixed node count, not a time limit, so the same game gives the same review on every run and device (with a fresh worker and
+ * `ucinewgame` per analysis, and the single-threaded build). 900k nodes take about 1.5 s on a laptop (≈620k nodes/s, depth 21-22).
+ */
+export const GO = 'go nodes 900000';
 
 /** The engine as text lines in and out: a Web Worker in the browser, Node's stockfish build in tests. */
 export interface UciPort {

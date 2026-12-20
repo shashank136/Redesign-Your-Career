@@ -4,7 +4,7 @@ import { Chess, type Square } from 'chess.js';
 import { playLine, type PositionFacts } from './facts';
 import type { Color } from './game';
 import { badBishopSquares, openedFile, type Imbalance, type ImbalanceType, type MoveEffect, type TacticEffect, type Who } from './imbalances';
-import { covers, keySquare, lineThemes, longMove, planUses, prophylaxis, type Plan, type Theme } from './plans';
+import { covers, ideaFen, keySquare, lineThemes, longMove, planUses, prophylaxis, type Plan, type Theme } from './plans';
 import { step } from './steps';
 import { MATE_CP } from './swings';
 
@@ -251,16 +251,26 @@ function groupClause(g: Theme[], plan: Plan, fen: string, user: Color): { text: 
 	const them = NAME[other(user)];
 	const line = movesOf(fen, plan.line);
 	// the theme's own move in the consensus line, or its long form when it comes from another line
-	const san = (t: Theme, to = t.squares.at(-1)) => line.find((m, i) => m.color === user && m.to === to && (i >= t.ply || t.kind !== 'pawn_break'))?.san ?? bare(t.moves.split(' ')[0]);
+	const san = (t: Theme, to = t.squares.at(-1), piece?: string) => line.find((m, i) => m.color === user && m.to === to && (!piece || m.piece === piece) && (i >= t.ply || t.kind !== 'pawn_break'))?.san ?? bare(t.moves.split(' ')[0]);
 	const trade = g.find((t) => t.kind === 'trade');
 	const piece = g[0].piece;
 	if (trade && piece) {
 		const [gave, took] = trade.squares;
-		const taken = PIECE[new Chess(fen).get(took as Square)?.type ?? line.find((m) => m.to === took && m.captured)?.captured ?? 'b'];
-		// the move that brings the piece to where it trades, or the capture itself
-		const offer = gave !== piece ? san(trade, gave) : (line[trade.ply]?.san ?? bare(trade.moves.split(' ')[0]));
+		// the key holds both pieces: "trade:b-b" is your bishop for theirs
+		const [mineType, theirType] = trade.key.split(':')[1].split('-');
+		// that piece's own move to where it trades, or the capture itself
+		const offer = gave !== piece ? san(trade, gave, mineType) : (line[trade.ply]?.san ?? bare(trade.moves.split(' ')[0]));
 		const bad = badBishopSquares(fen, user).includes(piece);
-		return { text: bad ? `trade off ${pieceWords(fen, piece, true)} with ${offer}` : `trade ${pieceWords(fen, piece)} for ${them}'s ${took} ${taken} with ${offer}`, aim: took };
+		if (bad) return { text: `trade off ${pieceWords(fen, piece, true)} with ${offer}`, aim: took };
+		// named from the exchange's own moves: who takes what on which square, and who takes back
+		// "trade rooks on f1 (…Rf8xf1+ takes your f1 rook, Rc1xf1 takes back)"; a quiet move that offers it comes first
+		const [take, back] = trade.moves.split(' ');
+		const on = /x([a-h][1-8])/.exec(take)![1];
+		const theirsFirst = take.startsWith('…');
+		const lost = theirsFirst ? `your ${on} ${PIECE[mineType]}` : `${them}'s ${on} ${PIECE[theirType]}`;
+		const what = mineType === theirType ? `${PIECE[mineType]}s on ${on}` : `your ${PIECE[mineType]} for ${them}'s ${PIECE[theirType]} on ${on}`;
+		const offered = /x/.test(offer) || offer === bare(take) ? '' : `${offer}, then `;
+		return { text: `trade ${what} (${offered}${take} takes ${lost}, ${back} takes back)`, aim: on };
 	}
 	const t = g[0];
 	const end = t.squares.at(-1)!;
@@ -269,6 +279,11 @@ function groupClause(g: Theme[], plan: Plan, fen: string, user: Color): { text: 
 		if (want) return { text: `cover ${want.square} with ${san(t)} before ${them}'s ${PIECE[want.piece]} gets there`, aim: want.square };
 		const who = pieceWords(fen, piece);
 		const path = t.kind === 'piece_route' ? t.squares : [piece, end];
+		// the piece's whole trip in the group, to the last square it reaches: "via b1 to d2"
+		const trip = [piece, ...new Set([...g].sort((a, b) => a.ply - b.ply).flatMap((x) => (x.kind === 'piece_route' ? x.squares.slice(1) : [x.squares.at(-1)!])))].filter((sq, i, all) => i === 0 || sq !== all[i - 1]);
+		const threat = plan.threats.find((x) => x.square === piece);
+		const before = threat ? ` before ${threat.move} hits it` : '';
+		if ((t.kind === 'piece_route' || t.kind === 'piece_to') && trip.length >= 3) return { text: `reroute ${who} via ${listed(trip.slice(1, -1))} to ${trip.at(-1)}${before}`, aim: trip.at(-1)! };
 		switch (t.kind) {
 			case 'outpost_reached':
 				return { text: `put ${who} on the ${end} outpost (${path.join('→')})`, aim: end };
@@ -277,7 +292,7 @@ function groupClause(g: Theme[], plan: Plan, fen: string, user: Color): { text: 
 			case 'prophylaxis':
 				return { text: `${t.text.replace('stopping', 'stop')} first with ${san(t, t.squares[1])}`, aim: keySquare(t) };
 			default:
-				return { text: `bring ${who} to ${end} (${path.join('→')})`, aim: end };
+				return { text: `bring ${who} to ${end} (${path.join('→')})${before}`, aim: end };
 		}
 	}
 	switch (t.kind) {
@@ -503,8 +518,20 @@ export function bestReason(f: PositionFacts, user: Color): string | null {
 		// plans only: a pawn capture that takes a piece is a recapture, not a plan
 		const kinds = new Set(['piece_route', 'pawn_break', 'outpost_reached', 'rook_to_file', 'pawn_kick']);
 		const plan = (t: Theme, fen: string, uci: string[]) => kinds.has(t.kind) && !(t.kind === 'pawn_break' && /x/.test(t.moves) && 'nbrq'.includes(movesOf(fen, uci)[t.ply]?.captured ?? 'p'));
-		const gone = mine && theirs && lineThemes(played.after, mine.uci, them).find((t) => plan(t, played.after, mine.uci) && !lineThemes(best.after, theirs.uci, them).some((x) => x.key === t.key));
-		if (gone) reasons.push(`stops ${gone.moves}${gone.kind === 'piece_route' ? '' : ` (${gone.text})`}`);
+		// and only an idea they already had before your move: its first move legal then, a kick or break hitting the same thing
+		const passed = ideaFen(f.fen);
+		const real = (t: Theme, uci: string[]) => {
+			const first = uci[t.ply];
+			if (!passed || !first || !movesOf(passed, [first]).length) return false;
+			if (t.kind !== 'pawn_kick' && t.kind !== 'pawn_break') return true;
+			return lineThemes(passed, [first], them).some((x) => x.key === t.key);
+		};
+		// and it must really stop: after the engine's move the idea is illegal, takes less or loses the piece, or its target stepped away
+		const stopped = (t: Theme, uci: string[]) => (t.kind === 'pawn_kick' && t.squares[1] === best.from) || !!prophylaxis(f.fen, [best.lan], uci[t.ply]);
+		const gone = mine && theirs && lineThemes(played.after, mine.uci, them).find((t) => plan(t, played.after, mine.uci) && real(t, mine.uci) && stopped(t, mine.uci) && !lineThemes(best.after, theirs.uci, them).some((x) => x.key === t.key));
+		// the engine's move takes the kicked piece away beforehand: it steps away, the kick isn't stopped
+		if (gone && gone.kind === 'pawn_kick' && gone.squares[1] === best.from) reasons.push(`steps away before ${gone.moves} can kick it`);
+		else if (gone) reasons.push(`stops ${gone.moves}${gone.kind === 'piece_route' ? '' : ` (${gone.text})`}`);
 	}
 	// it starts the plan the engine's lines share, or a theme of its own (a real step: an outpost, a file, a break, not just a square)
 	if (!reasons.length) {
@@ -569,7 +596,7 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 			? "The engine's plan doesn't rest on one imbalance."
 			: 'The position is balanced: no imbalance stands out.';
 	const evals = `Your evaluation went from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.`;
-	const better = betterText(f.worst ?? f, user, !!plan?.groups.length);
+	const better = betterText(f, user, !!plan?.groups.length);
 	const refuted = f.tag === 'tactical' ? refutation(f, user) : null;
 	if (refuted) {
 		// a tactical swing: lead with the opponent's refutation, not with an imbalance plan
@@ -590,16 +617,16 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 	const effect = f.effects[0];
 	const byPlan = [...f.imbalances].sort((a, b) => PLAN_ORDER.indexOf(a.type) - PLAN_ORDER.indexOf(b.type));
 	const planned = plan ? planText(plan, f.fen, user) : (byPlan.map((i) => planFor(i, user, f.fen)).find((p) => p) ?? 'Nothing clearly favours you yet: improve your worst-placed piece.');
-	if (f.slide?.length) {
-		// a slow slide: several small losses in a row; the plan is the one from the start of the stretch
-		const numbers = f.slide.filter((_, i) => i % 2 === 0).map((san, i) => `${f.moveNumber + i}${user === 'w' ? '.' : '...'}${san}`);
-		const first = f.moveNumber;
-		const last = first + Math.floor((f.slide.length - 1) / 2);
+	if (f.slide) {
+		// a slow slide: several small losses in a row; the card (board, idea, plan, better) is about its costliest move
+		const first = new Chess(f.slide.from).moveNumber();
+		const numbers = f.slide.moves.filter((_, i) => i % 2 === 0).map((san, i) => `${first + i}${user === 'w' ? '.' : '...'}${san}`);
+		const last = first + Math.floor((f.slide.moves.length - 1) / 2);
 		return {
 			headline: `Moves ${first}–${last}: a slow slide`,
 			imbalances,
 			plan: planned,
-			miss: `No single move was a big mistake, but ${listed(numbers)} together took your evaluation from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.${f.worst ? ` Costliest step: ${f.worst.movePrefix}${f.worst.played} (${formatEval(f.worst.evalAfter - f.worst.evalBefore)}).` : ''}`,
+			miss: `No single move was a big mistake, but ${listed(numbers)} together took your evaluation from ${formatEval(f.slide.evalStart)} to ${formatEval(f.slide.evalEnd)}. Costliest step: ${move} (${formatEval(f.evalAfter - f.evalBefore)}).`,
 			better,
 			rule: step(f.step).rule,
 		};

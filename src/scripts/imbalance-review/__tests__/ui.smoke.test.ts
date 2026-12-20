@@ -384,11 +384,11 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		const g = parseGame(SAMISCH_GAME);
 		if ('error' in g) throw new Error(g.error);
 		const e4 = g.plies.findIndex((p) => p.moveNumber === 20 && p.color === 'w');
-		const nxc6 = g.plies.findIndex((p) => p.moveNumber === 13 && p.color === 'w');
+		const qd1 = g.plies.findIndex((p) => p.moveNumber === 17 && p.color === 'w'); // the slide's costliest step
 		const uci = (fen: string, san: string[]) => playLine(fen, san)!.uci;
 		const evals = evalsFor(g.plies, SAMISCH_MARKS, {
-			[nxc6]: uci(g.plies[nxc6].before, ['Nxd5', 'Nxd4', 'Nxe7+', 'Qxe7']),
-			[nxc6 + 1]: uci(g.plies[nxc6].after, ['Bxc6', 'Ne4', 'dxe4']),
+			[qd1]: uci(g.plies[qd1].before, ['Nb1', 'a5', 'Qf3', 'Nf6']),
+			[qd1 + 1]: uci(g.plies[qd1].after, ['b4', 'Nb1', 'Ba4']),
 			[e4]: uci(SAMISCH_E4.fen, SAMISCH_E4.line),
 			[e4 + 1]: uci(g.plies[e4].after, SAMISCH_E4.reply),
 		});
@@ -400,6 +400,10 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		const cards = [...document.querySelectorAll<HTMLElement>('.ir-card')];
 		expect(cards.map((c) => c.querySelector('[data-role="line"]')!.textContent)).toEqual(['13.Nxc6–17.Qd1 · for you: +0.3 → −0.8 · slow slide', '20.e4 · for you: −0.9 → −2.8 · positional']);
 		expect(cards[0].querySelector('[data-role="headline"]')!.textContent).toBe('Moves 13–17: a slow slide');
+		// the slide's board opens before its costliest move, with its arrows: grey 17.Qd1, sun 17.Nb1
+		expect(q('.ir-figure .chess-board').getAttribute('aria-label')).toBe('Before 17.Qd1, your move');
+		expect(arrows()).toEqual(['played:b3d1', 'best:c3b1']);
+		expect(cards[0].querySelector('[data-role="better"]')!.textContent).toMatch(/^17\.Nb1 was better/);
 		cards[1].querySelector<HTMLButtonElement>('.ir-row')!.click();
 		expect(cards[1].querySelector('[data-role="headline"]')!.textContent).toBe('You opened the f-file for Black');
 		expect(cards[1].querySelector('[data-role="miss"]')!.textContent).toMatch(/^20\.e4 opened the f-file toward your f2 pawn \(20\.\.\.fxe4 and …Rxf2\)\./);

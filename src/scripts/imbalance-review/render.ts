@@ -60,6 +60,13 @@ export function fillReview(card: HTMLElement, review: Review) {
 	for (const key of REVIEW_KEYS) card.querySelector(`[data-role="${key}"]`)!.textContent = review[key];
 }
 
+/** "13.Nxc6–17.Qd1": a slide starts and ends with the user's move, so the stretch has an odd number of plies. */
+function slideSpan(slide: NonNullable<PositionFacts['slide']>, user: Color): string {
+	const n = Number(slide.from.split(' ')[5]);
+	const dot = user === 'w' ? '.' : '...';
+	return `${n}${dot}${slide.moves[0]}–${n + (slide.moves.length - 1) / 2}${dot}${slide.moves.at(-1)}`;
+}
+
 export function renderResults(
 	root: HTMLElement,
 	list: HTMLElement,
@@ -88,9 +95,7 @@ export function renderResults(
 		panel.id = `ir-panel-${f.id}`;
 		row.setAttribute('aria-controls', panel.id);
 		card.querySelector('[data-role="num"]')!.textContent = n;
-		// a slide starts and ends with the user's move, so the stretch has an odd number of plies
-		const last = f.slide ? `–${f.moveNumber + (f.slide.length - 1) / 2}${user === 'w' ? '.' : '...'}${f.slide.at(-1)}` : '';
-		card.querySelector('[data-role="line"]')!.textContent = `${f.movePrefix}${f.played}${last} · ${evalChange(f)} · ${f.slide ? 'slow slide' : f.tag}`;
+		card.querySelector('[data-role="line"]')!.textContent = f.slide ? `${slideSpan(f.slide, user)} · ${evalChange({ evalBefore: f.slide.evalStart, evalAfter: f.slide.evalEnd })} · slow slide` : `${f.movePrefix}${f.played} · ${evalChange(f)} · ${f.tag}`;
 		card.querySelector('[data-role="chips"]')!.replaceChildren(
 			...keyImbalances(f, f.plan).map((i) => {
 				const li = document.createElement('li');

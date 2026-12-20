@@ -13,8 +13,8 @@ export const MAX_SWINGS = 3;
 export const SLIDE_MOVES = 3;
 export const SLIDE_MAX = 5;
 export const SLIDE_DROP = 10;
-/** Positions already decided (mover under 10% or over 90%) are skipped. */
-const DECIDED_LOW = 10;
+/** Positions already decided (mover under 27%, about −2.7, or over 90%) are skipped: a lost position is no turning point. */
+export const DECIDED_LOW = 27;
 const DECIDED_HIGH = 90;
 
 /** An engine verdict on a position, from the side to move's point of view. */
@@ -40,8 +40,8 @@ export interface Swing {
 	threat?: Eval;
 	/** positional turning points: the engine's 3 best lines (MultiPV) from the position before the move, for the plan */
 	lines?: string[][];
-	/** a slow slide: `ply` is its first move; its last move, every move of the stretch (UCI) and the user's score after the last one */
-	slide?: { last: Ply; moves: string[]; endCp: number; worst: Swing };
+	/** a slow slide: `ply` is its costliest move (the card is anchored there); the stretch's first and last moves, every move of it (UCI) and the user's score before and after it */
+	slide?: { first: Ply; last: Ply; moves: string[]; startCp: number; endCp: number };
 }
 
 export interface SwingResult {
@@ -154,12 +154,14 @@ export function findSlide(moves: Swing[], plies: Ply[], evals: (Eval | undefined
 	const a = moves[best.from];
 	const z = moves[best.to];
 	const end = evals[z.ply.index + 1]!;
+	// the card is anchored on the costliest move of the stretch: its board, idea, plan and better move
+	const worst = moves.slice(best.from, best.to + 1).reduce((w, m) => (m.drop > w.drop ? m : w));
 	return {
-		...a,
+		...worst,
+		winBefore: a.winBefore,
 		winAfter: z.winAfter,
 		drop: best.sum,
 		tag: 'positional',
-		// the costliest move of the stretch: "better" is anchored on it
-		slide: { last: z.ply, moves: plies.slice(a.ply.index, z.ply.index + 1).map((p) => p.uci), endCp: -end.cp, worst: moves.slice(best.from, best.to + 1).reduce((w, m) => (m.drop > w.drop ? m : w)) },
+		slide: { first: a.ply, last: z.ply, moves: plies.slice(a.ply.index, z.ply.index + 1).map((p) => p.uci), startCp: a.before.cp, endCp: -end.cp },
 	};
 }

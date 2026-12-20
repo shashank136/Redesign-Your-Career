@@ -32,10 +32,11 @@ export interface PositionInput {
 	idea?: string[];
 	/** positional turning points: the engine's 3 best lines from `fen` (MultiPV, at most PLAN_PLIES each), SAN */
 	planLines?: string[][];
-	/** a slow slide (swings.ts): every move of the stretch from `fen`, SAN, starting and ending with the user's; `evalAfter` is after the last one. Browser only: never sent to /api/review */
-	slide?: string[];
-	/** a slow slide's costliest move, as its own turning point (no idea or plan lines): "better" is anchored on it */
-	worst?: PositionInput;
+	/**
+	 * A slow slide (swings.ts): the rest of the input is its costliest move. `from` is the position before the stretch, `moves` every
+	 * move of it (SAN, starting and ending with the user's), and the user's evals before and after it. Browser only: never sent to /api/review.
+	 */
+	slide?: { from: string; moves: string[]; evalStart: number; evalEnd: number };
 }
 
 export interface PositionFacts extends PositionInput {
@@ -55,8 +56,6 @@ export interface PositionFacts extends PositionInput {
 	ideaUci: string | null;
 	/** the plan the MultiPV lines share (plans.ts); null for tactical turning points */
 	plan: Plan | null;
-	/** a slow slide's costliest move, with the plan of the whole stretch */
-	worst?: PositionFacts;
 }
 
 export interface GameFacts {
@@ -97,9 +96,8 @@ export function buildFacts(input: PositionInput): PositionFacts {
 	const idea = passed && input.idea?.length ? playLine(passed, input.idea) : null;
 	const lines = (input.planLines ?? []).map((l) => playLine(input.fen, l));
 	if ((input.idea?.length && !idea) || lines.some((l) => !l)) throw new Error('illegal move in facts');
-	const { worst: _w, ...rest } = input;
 	const facts: Omit<PositionFacts, 'step'> = {
-		...rest,
+		...input,
 		played: played.san[0],
 		line: line.san,
 		reply: reply.san,
@@ -114,19 +112,17 @@ export function buildFacts(input: PositionInput): PositionFacts {
 		planLines: lines.map((l) => l!.san),
 		ideaText: idea ? describeIdea(passed!, idea.uci) : null,
 		ideaUci: idea?.uci[0] ?? null,
-		plan: tag === 'positional' ? extractPlan(input.fen, lines.map((l) => l!.uci), idea?.uci, slideMoves(input.fen, input.slide)) : null,
+		plan: tag === 'positional' ? extractPlan(input.fen, lines.map((l) => l!.uci), idea?.uci, slideMoves(input.slide)) : null,
 	};
-	const worst = input.worst ? buildFacts(input.worst) : undefined;
-	if (worst) worst.plan = facts.plan; // its "covers e4" reasons come from the stretch's plan
 	// a slide is a plan missing over several moves: the imbalances step
-	return { ...facts, ...(worst ? { worst } : {}), step: input.slide ? 4 : skippedStep(facts) };
+	return { ...facts, step: input.slide ? 4 : skippedStep(facts) };
 }
 
 /** The user's moves in a slow slide, in long form ("Ne5-c6"), for the plan to leave out. */
-function slideMoves(fen: string, slide?: string[]): string[] {
+function slideMoves(slide?: PositionInput['slide']): string[] {
 	if (!slide) return [];
-	const game = new Chess(fen);
-	return slide.map((san) => game.move(san)).filter((_, i) => i % 2 === 0).map(longMove);
+	const game = new Chess(slide.from);
+	return slide.moves.map((san) => game.move(san)).filter((_, i) => i % 2 === 0).map(longMove);
 }
 
 /** The input for a turning point found in the browser; null when the engine gave no line. */
@@ -137,9 +133,7 @@ export function swingInput(swing: Swing, id: number): PositionInput | null {
 	const passed = ideaFen(swing.ply.before);
 	const idea = passed && swing.threat ? lineToSan(passed, swing.threat.pv.slice(0, MAX_IDEA)) : [];
 	const planLines = (swing.lines ?? []).slice(0, MAX_PLAN_LINES).map((l) => lineToSan(swing.ply.before, l.slice(0, PLAN_PLIES))).filter((l) => l.length);
-	const w = swing.slide?.worst;
-	const worstLine = w ? lineToSan(w.ply.before, w.before.pv.slice(0, MAX_LINE)) : [];
-	const worst = w && worstLine.length ? { worst: { id, fen: w.ply.before, played: w.ply.san, line: worstLine, reply: lineToSan(w.ply.after, w.after.pv.slice(0, MAX_LINE)), evalBefore: w.before.cp, evalAfter: -w.after.cp } } : {};
-	const slide = swing.slide ? { slide: lineToSan(swing.ply.before, swing.slide.moves), evalAfter: swing.slide.endCp, ...worst } : {};
+	const s = swing.slide;
+	const slide = s ? { slide: { from: s.first.before, moves: lineToSan(s.first.before, s.moves), evalStart: s.startCp, evalEnd: s.endCp } } : {};
 	return { id, fen: swing.ply.before, played: swing.ply.san, line, reply, evalBefore: swing.before.cp, evalAfter: -swing.after.cp, idea, planLines, ...slide };
 }
