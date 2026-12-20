@@ -225,6 +225,25 @@ describe('Sämisch–Nimzowitsch 1923, reviewed as White (frozen engine facts)',
 		expect(f.plan!.setup).toEqual([]);
 	});
 
+	it('a trade names the right pieces: your rook for Black\'s rook, offered with the rook\'s own move (22.Qg5, engine facts at 900k nodes)', () => {
+		const f = buildFacts({
+			id: 3,
+			fen: 'r5k1/3q2pp/p2bp3/1b1p3Q/1p1Pp3/6PP/PP1B1rBK/1NR3R1 w - - 0 22',
+			played: 'Qg5',
+			line: 'a3 a5 axb4 axb4 Kh1 Bd3'.split(' '),
+			reply: 'h6 Qh4 Raf8 a3 Be7 Qh5'.split(' '),
+			evalBefore: -281,
+			evalAfter: -414,
+			idea: 'Raf8 Rge1 Bxg3+ Kxg3 R2f5 Qxf5 exf5 Bf4 g5 Be5'.split(' '),
+			planLines: [
+				'Kh1 Raf8 Bf4 Rxb2 Bf1 Bxf1 Rgxf1 Rxa2 Be5 Rxf1+ Rxf1 Bf8'.split(' '),
+				'Bf4 Rf8 Kh1 Rxb2 Bf1 Bxf1 Rgxf1 Rxa2 Be5 Rxf1+ Rxf1 Bf8'.split(' '),
+				'a3 a5 Bf4 Bd3 b3 Rf8 Kh1 Be2 Qh4 bxa3 Nc3'.split(' '),
+			],
+		});
+		expect(ruleReview(f, 'w').plan).toBe("Plan: put your dark bishop on the e5 outpost (d2→e5), and trade your rook for Black's f8 rook with Rgxf1. Where to play: the centre and the kingside (e5 and f8).");
+	});
+
 	it('with no reason from the board, "better" says the edge is small instead of naming a bare move', () => {
 		const f = buildFacts({ ...SAMISCH_E4, played: 'Kh1', line: ['Qe1', 'a5'], reply: [], idea: [], planLines: [] });
 		expect(ruleReview(f, 'w').better).toBe("20.Qe1 was better. Small edge only: the engine prefers it, but there's no single reason. The engine's line: 20.Qe1 a5.");

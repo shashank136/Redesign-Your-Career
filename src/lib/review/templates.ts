@@ -251,14 +251,16 @@ function groupClause(g: Theme[], plan: Plan, fen: string, user: Color): { text: 
 	const them = NAME[other(user)];
 	const line = movesOf(fen, plan.line);
 	// the theme's own move in the consensus line, or its long form when it comes from another line
-	const san = (t: Theme, to = t.squares.at(-1)) => line.find((m, i) => m.color === user && m.to === to && (i >= t.ply || t.kind !== 'pawn_break'))?.san ?? bare(t.moves.split(' ')[0]);
+	const san = (t: Theme, to = t.squares.at(-1), piece?: string) => line.find((m, i) => m.color === user && m.to === to && (!piece || m.piece === piece) && (i >= t.ply || t.kind !== 'pawn_break'))?.san ?? bare(t.moves.split(' ')[0]);
 	const trade = g.find((t) => t.kind === 'trade');
 	const piece = g[0].piece;
 	if (trade && piece) {
 		const [gave, took] = trade.squares;
-		const taken = PIECE[new Chess(fen).get(took as Square)?.type ?? line.find((m) => m.to === took && m.captured)?.captured ?? 'b'];
-		// the move that brings the piece to where it trades, or the capture itself
-		const offer = gave !== piece ? san(trade, gave) : (line[trade.ply]?.san ?? bare(trade.moves.split(' ')[0]));
+		// the key holds both pieces: "trade:b-b" is your bishop for theirs
+		const [mineType, theirType] = trade.key.split(':')[1].split('-');
+		const taken = PIECE[theirType];
+		// that piece's own move to where it trades, or the capture itself
+		const offer = gave !== piece ? san(trade, gave, mineType) : (line[trade.ply]?.san ?? bare(trade.moves.split(' ')[0]));
 		const bad = badBishopSquares(fen, user).includes(piece);
 		return { text: bad ? `trade off ${pieceWords(fen, piece, true)} with ${offer}` : `trade ${pieceWords(fen, piece)} for ${them}'s ${took} ${taken} with ${offer}`, aim: took };
 	}
