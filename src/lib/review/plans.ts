@@ -372,7 +372,10 @@ export function extractPlan(fen: string, lines: string[][], idea: string[] = [],
 
 	const moves: Record<BoardSide, number> = { queenside: 0, centre: 0, kingside: 0 };
 	for (const ms of cut) for (const m of ms) if (m.color === side) moves[boardSide(m.to)]++;
-	const setup = setupLine(cut[best], themes, wants, side);
+	// the target setup shows the plan's own moves: every theme in that line, and each group with a move inside the setup; else none
+	const cutAt = setupLine(cut[best], themes, wants, side);
+	const inLine = themes.every((t) => per[best].some((x) => x.key === t.key && x.ply === t.ply));
+	const setup = inLine && chosen.every((g) => g.some((t) => themes.includes(t) && t.ply < cutAt.length)) ? cutAt : [];
 	return {
 		themes,
 		groups: chosen.map((g) => g.filter((t) => themes.includes(t))),

@@ -569,7 +569,7 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 			? "The engine's plan doesn't rest on one imbalance."
 			: 'The position is balanced: no imbalance stands out.';
 	const evals = `Your evaluation went from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.`;
-	const better = betterText(f.worst ?? f, user, !!plan?.groups.length);
+	const better = betterText(f, user, !!plan?.groups.length);
 	const refuted = f.tag === 'tactical' ? refutation(f, user) : null;
 	if (refuted) {
 		// a tactical swing: lead with the opponent's refutation, not with an imbalance plan
@@ -590,16 +590,16 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 	const effect = f.effects[0];
 	const byPlan = [...f.imbalances].sort((a, b) => PLAN_ORDER.indexOf(a.type) - PLAN_ORDER.indexOf(b.type));
 	const planned = plan ? planText(plan, f.fen, user) : (byPlan.map((i) => planFor(i, user, f.fen)).find((p) => p) ?? 'Nothing clearly favours you yet: improve your worst-placed piece.');
-	if (f.slide?.length) {
-		// a slow slide: several small losses in a row; the plan is the one from the start of the stretch
-		const numbers = f.slide.filter((_, i) => i % 2 === 0).map((san, i) => `${f.moveNumber + i}${user === 'w' ? '.' : '...'}${san}`);
-		const first = f.moveNumber;
-		const last = first + Math.floor((f.slide.length - 1) / 2);
+	if (f.slide) {
+		// a slow slide: several small losses in a row; the card (board, idea, plan, better) is about its costliest move
+		const first = new Chess(f.slide.from).moveNumber();
+		const numbers = f.slide.moves.filter((_, i) => i % 2 === 0).map((san, i) => `${first + i}${user === 'w' ? '.' : '...'}${san}`);
+		const last = first + Math.floor((f.slide.moves.length - 1) / 2);
 		return {
 			headline: `Moves ${first}–${last}: a slow slide`,
 			imbalances,
 			plan: planned,
-			miss: `No single move was a big mistake, but ${listed(numbers)} together took your evaluation from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.${f.worst ? ` Costliest step: ${f.worst.movePrefix}${f.worst.played} (${formatEval(f.worst.evalAfter - f.worst.evalBefore)}).` : ''}`,
+			miss: `No single move was a big mistake, but ${listed(numbers)} together took your evaluation from ${formatEval(f.slide.evalStart)} to ${formatEval(f.slide.evalEnd)}. Costliest step: ${move} (${formatEval(f.evalAfter - f.evalBefore)}).`,
 			better,
 			rule: step(f.step).rule,
 		};

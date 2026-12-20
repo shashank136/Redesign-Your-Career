@@ -4,7 +4,7 @@ import { parseGame } from '../game';
 import { buildPrompt, copyPromptText, SYSTEM_PROMPT } from '../prompt';
 import { findSwings, MATE_CP } from '../swings';
 import { step } from '../steps';
-import { bestReason, chipLabel, evalChange, formatEval, formatLine, keyImbalances, patternLine, refutation, ruleReview } from '../templates';
+import { bestReason, chipLabel, evalChange, formatEval, formatLine, ideaLine, keyImbalances, patternLine, refutation, ruleReview } from '../templates';
 import { evalsFor, MOCKUP_FEN, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS, SAMISCH_E4, SAMISCH_GAME } from './fixtures';
 
 // The mockup card: 18.Bxd7 played, 18.Ne5 as the engine's move (a stand-in line; see fixtures.ts).
@@ -184,39 +184,45 @@ describe('Sämisch–Nimzowitsch 1923, reviewed as White (frozen engine facts)',
 		expect(ruleReview(buildFacts(SAMISCH_E4), 'w').better).not.toMatch(/puts a bishop on|a bishop on f3/);
 	});
 
-	it('a slow slide gets its own card: the stretch, its costliest step, the plan from its start and the imbalances step', () => {
+	it('a slow slide gets its own card, anchored on its costliest step: board, idea, plan and better move all from there', () => {
 		const plies = (parseGame(SAMISCH_GAME) as { plies: { before: string }[] }).plies;
+		// the costliest step, 17.Qd1, with the engine's facts there (depth 16), and the stretch 13.Nxc6–17.Qd1 around it
 		const f = buildFacts({
 			id: 1,
-			fen: plies[24].before, // before 13.Nxc6
-			played: 'Nxc6',
-			line: 'Nxd5 Nxd5 Nxc6 Bxc6 Rxc6 Nxf4'.split(' '),
-			reply: 'Bxc6 Ne4 dxe4 Rxc6 Qxd4 Rd1'.split(' '),
-			evalBefore: 27,
-			evalAfter: -75,
-			idea: 'Nxd4 Qd1 Nf5 e3 Bd6 Nd3 Bxf4 exf4 Rc8 Ne5'.split(' '),
+			fen: plies[32].before,
+			played: 'Qd1',
+			line: 'Nb1 a5 Qf3 Nf6 Bf4 Rfc8'.split(' '),
+			reply: 'b4 Nb1 Ba4 Qe1 a5 a3'.split(' '),
+			evalBefore: -21,
+			evalAfter: -67,
+			idea: 'b4 Nb1 Ba4 Qf3 Qe8 Bf4 Nxf4 Qxf4 Qd7 Nd2'.split(' '),
 			planLines: [
-				'Nxd5 Nxd5 Nxc6 Bxc6 Rxc6 Nxf4 gxf4 Qxd4 Rxe6 fxe6 Qxe6+ Kh8'.split(' '),
-				'Nxc6 Bxc6 Ne4 dxe4 Rxc6 Qxd4 Rd1 Qb4 Qxb4 Bxb4 Bg5 Rfc8'.split(' '),
-				'e3 Nxe5 Bxe5 Ng4 Bf4 g5 Bh3 h5 Qd1 b4 Na4 gxf4'.split(' '),
+				'Nb1 a5 Qf3 Nf6 Bf4 Ne4 Rc2 b4 Rfc1 Rfc8 Nd2 Ba4'.split(' '),
+				'a3 a5 Na2 Nf6 Bg5 b4 axb4 axb4 Nxb4 Ba4 Qc3 Ne4'.split(' '),
+				'Bf3 Nf6 Nb1 a5 Bf4 b4 a3 bxa3 bxa3 Rfc8 Qb2 a4'.split(' '),
 			],
-			slide: 'Nxc6 Bxc6 h3 Qd7 Kh2 Nh5 Bd2 f5 Qd1'.split(' '),
-			// the costliest step, 17.Qd1, as its own small turning point
-			worst: { id: 1, fen: plies[32].before, played: 'Qd1', line: 'Nb1 a5 Qf3 Nf6 Rc2 b4'.split(' '), reply: 'b4 Nb1 Ba4 Qe1 a5 a3'.split(' '), evalBefore: -17, evalAfter: -73 },
+			slide: { from: plies[24].before, moves: 'Nxc6 Bxc6 h3 Qd7 Kh2 Nh5 Bd2 f5 Qd1'.split(' '), evalStart: 27, evalEnd: -75 },
 		});
 		const r = ruleReview(f, 'w');
 		expect([f.tag, f.step]).toEqual(['positional', 4]);
 		expect(r.headline).toBe('Moves 13–17: a slow slide');
-		expect(r.miss).toBe('No single move was a big mistake, but 13.Nxc6, 14.h3, 15.Kh2, 16.Bd2 and 17.Qd1 together took your evaluation from +0.3 to −0.8. Costliest step: 17.Qd1 (−0.6).');
-		// never a move the user played in the stretch: the Nxc6 trade is left out
-		expect(r.plan).not.toMatch(/Nxc6|c6 knight/);
-		expect(f.plan!.themes.some((t) => /e5[x-]c6/.test(t.moves))).toBe(false);
-		expect(f.plan!.setup[0]).not.toBe('e5c6'); // nor does the target setup start with it
-		// "better" is about the costliest step, and is never just a move
-		expect(r.better).toMatch(/^17\.Nb1 was better(: it |\. Small edge only: the engine prefers it, but there's no single reason\.)/);
+		// the stretch summary stays in the miss
+		expect(r.miss).toBe('No single move was a big mistake, but 13.Nxc6, 14.h3, 15.Kh2, 16.Bd2 and 17.Qd1 together took your evaluation from +0.3 to −0.8. Costliest step: 17.Qd1 (−0.5).');
+		expect(ideaLine(f)).toMatch(/^…b5-b4, hitting your c3 knight/);
+		expect(r.better).toBe('17.Nb1 was better: it stops …b5-b4 (kicking the c3 knight).');
+		// never a move the user played in the stretch, and the target setup holds the plan's own moves
+		for (const m of ['Nxc6', 'h3', 'Kh2', 'Bd2', 'Qd1']) expect(r.plan).not.toContain(` ${m}`);
+		expect(r.plan).toBe('Plan: open the a-file with a3, and bring your knight to b1 (c3→b1). Where to play: the queenside (b4 and b1).');
+		expect(f.plan!.setup).toEqual(expect.arrayContaining(['c3b1', 'a2a3']));
 		expect(r.rule).toBe(step(4).rule);
 		// slow slides stay out of the AI prompt (the server reviews single moves only)
-		expect(buildPrompt({ side: 'w', positions: [f, buildFacts(SAMISCH_E4)] }).user).not.toContain('"played": "Nxc6"');
+		expect(buildPrompt({ side: 'w', positions: [f, buildFacts(SAMISCH_E4)] }).user).not.toContain('"played": "Qd1"');
+	});
+
+	it('the target setup is hidden when it can\'t show the plan\'s moves (here …bxa3 wins a pawn before Bf3)', () => {
+		const f = buildFacts({ ...SAMISCH_E4, planLines: [['a3', 'bxa3', 'Bf3'], ['a3', 'bxa3', 'Bf3'], ['Qe1', 'a5', 'Bf3']] });
+		expect(f.plan!.groups.flat().map((t) => t.key)).toContain('piece_to:b:f3');
+		expect(f.plan!.setup).toEqual([]);
 	});
 
 	it('with no reason from the board, "better" says the edge is small instead of naming a bare move', () => {
