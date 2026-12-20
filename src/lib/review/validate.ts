@@ -113,6 +113,19 @@ export function phrasesIn(text: string): string[][] {
 	return out;
 }
 
+/** The first move of a run written without its number ("with Nfxe5" instead of "with 17.Nfxe5"), or null. */
+export function unnumbered(text: string): string | null {
+	let last = -1;
+	for (const m of text.matchAll(MOVE)) {
+		const gap = last < 0 ? null : text.slice(last, m.index);
+		const inRun = gap !== null && /^[\s,]*(?:(?:and )?then|followed by)?[\s,]*(?:\d+\.(?:\.\.)?\s?|…)?$/i.test(gap);
+		last = m.index + m[0].length;
+		if (inRun || /^\d/.test(m[0]) || /\d+\.(?:\.\.)?\s?$/.test(text.slice(0, m.index))) continue;
+		return strip(m[0]);
+	}
+	return null;
+}
+
 /** Plays SAN moves from `fen` in turn; false at the first one that isn't legal there. */
 function replays(fen: string | null, moves: string[]): boolean {
 	if (!fen) return false;
@@ -189,6 +202,8 @@ function cardFailure(item: unknown, f: PositionFacts): Review | { check: string;
 			const dropped = f.plan.themes.find((t) => KEPT[t.kind] && !KEPT[t.kind]!(t).some((sq) => text.includes(sq)));
 			if (dropped) return { check: `plan_dropped:${dropped.kind}` };
 		}
+		const bare = unnumbered(text);
+		if (bare) return { check: `unnumbered:${key}`, move: bare };
 		review[key] = text;
 	}
 	return review;

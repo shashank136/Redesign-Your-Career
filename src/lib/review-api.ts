@@ -15,6 +15,9 @@ export interface ReviewEnv {
 	TURNSTILE_SECRET_KEY?: string;
 	TURNSTILE_SITE_KEY?: string;
 	AI_MODELS?: string;
+	/** Cloudflare Workers AI: the binding and the model id ("@cf/…"), tried before OpenRouter */
+	AI?: { run(model: string, inputs: Record<string, unknown>): Promise<unknown> };
+	WORKERS_AI_MODEL?: string;
 	AI_DAILY_GLOBAL_CAP?: string;
 	AI_DAILY_PER_IP?: string;
 	REVIEW_KV?: KV;
@@ -41,11 +44,15 @@ export const freeModels = (list = '') =>
 		.map((m) => m.trim())
 		.filter((m) => /^[\w.~/-]+:free$/.test(m));
 
+/** The Workers AI model, when the binding is there and the id looks like one of Cloudflare's. */
+const workersModel = (env: ReviewEnv) => (env.AI && /^@cf\/[\w.\/-]+$/.test(env.WORKERS_AI_MODEL ?? '') ? env.WORKERS_AI_MODEL! : null);
+
 const cap = (v: string | undefined) => (/^\d+$/.test(v ?? '') ? Number(v) : 0);
 
 /** The AI is on only when every secret, setting and binding it needs is there. */
 export function reviewConfig(env: ReviewEnv): { enabled: boolean; siteKey: string | null } {
-	const enabled = !!(env.OPENROUTER_API_KEY && env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SITE_KEY && env.REVIEW_KV && freeModels(env.AI_MODELS).length && cap(env.AI_DAILY_GLOBAL_CAP) && cap(env.AI_DAILY_PER_IP));
+	const model = !!(env.OPENROUTER_API_KEY && freeModels(env.AI_MODELS).length) || !!workersModel(env);
+	const enabled = !!(model && env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SITE_KEY && env.REVIEW_KV && cap(env.AI_DAILY_GLOBAL_CAP) && cap(env.AI_DAILY_PER_IP));
 	return { enabled, siteKey: enabled ? env.TURNSTILE_SITE_KEY! : null };
 }
 
@@ -89,13 +96,20 @@ export async function handleReview(request: Request, env: ReviewEnv, fetcher: ty
 	// one model at a time, fastest first: each gets START_MS to start answering, all of them TOTAL_MS
 	const deadline = Date.now() + TOTAL_MS;
 	let answer: string | null = null;
+	let provider = '';
 	let busy = false;
-	for (const model of freeModels(env.AI_MODELS)) {
+	const cf = workersModel(env);
+	if (cf) {
+		const tried = await askWorkersAi(env.AI!, cf, system, user, maxTokens(facts.length), deadline);
+		log({ provider: 'workers-ai', model: cf, ms: tried.ms, outcome: tried.outcome, ...tried.usage });
+		if (tried.content !== undefined) [answer, provider] = [tried.content, 'Cloudflare Workers AI'];
+	}
+	for (const model of answer === null && env.OPENROUTER_API_KEY ? freeModels(env.AI_MODELS) : []) {
 		if (deadline - Date.now() < 2_000) break;
 		const tried = await ask(fetcher, env.OPENROUTER_API_KEY!, model, system, user, maxTokens(facts.length), deadline);
 		log({ model, ttfb_ms: tried.ttfb, outcome: tried.outcome });
 		if (tried.content !== undefined) {
-			answer = tried.content;
+			[answer, provider] = [tried.content, 'OpenRouter'];
 			break;
 		}
 		busy ||= tried.outcome === 'no_start' || tried.outcome === 'cut' || tried.outcome === 'http_429';
@@ -106,8 +120,8 @@ export async function handleReview(request: Request, env: ReviewEnv, fetcher: ty
 	// card, check and move only: never the AI's text
 	for (const f of checked.failed) log({ card: f.id, check: f.check, ...(f.move ? { move: f.move } : {}) });
 	if (!checked.reviews.size) return fallback('failed_checks');
-	log({ ok: true, cards: checked.reviews.size, of: facts.length });
-	return json({ reviews: [...checked.reviews].map(([id, review]) => ({ id, ...review })) });
+	log({ ok: true, provider, cards: checked.reviews.size, of: facts.length });
+	return json({ provider, reviews: [...checked.reviews].map(([id, review]) => ({ id, ...review })) });
 }
 
 /** How long a model may take to start answering, and the whole AI step. */
@@ -115,6 +129,33 @@ export const START_MS = 15_000;
 export const TOTAL_MS = 44_000;
 /** Room for the answer: six short fields per card (about 450 tokens of JSON), plus a little reasoning the models may still do. */
 export const maxTokens = (cards: number) => 600 * cards + 400;
+
+/** Workers AI, not streamed (it answers in about a second): its whole answer, and the neurons and tokens it reports. */
+async function askWorkersAi(ai: NonNullable<ReviewEnv['AI']>, model: string, system: string, user: string, max: number, deadline: number) {
+	const started = Date.now();
+	let timer = 0 as unknown as ReturnType<typeof setTimeout>;
+	const late = new Promise<'late'>((r) => (timer = setTimeout(() => r('late'), Math.min(WORKERS_AI_MS, deadline - started - 15_000))));
+	try {
+		const res = (await Promise.race([
+			ai.run(model, { messages: [{ role: 'system', content: system }, { role: 'user', content: user }], max_tokens: max, reasoning_effort: 'low', response_format: { type: 'json_object' } }),
+			late,
+		])) as 'late' | { response?: unknown; choices?: { message?: { content?: unknown }; finish_reason?: unknown }[]; usage?: { neurons?: number; prompt_tokens?: number; completion_tokens?: number } };
+		const ms = Date.now() - started;
+		if (res === 'late') return { ms, outcome: 'timeout' };
+		const usage = { neurons: res.usage?.neurons === undefined ? undefined : Math.round(res.usage.neurons), tokens_in: res.usage?.prompt_tokens, tokens_out: res.usage?.completion_tokens };
+		const raw = res.choices?.[0]?.message?.content ?? res.response;
+		const content = typeof raw === 'string' ? raw : raw && typeof raw === 'object' ? JSON.stringify(raw) : '';
+		if (res.choices?.[0]?.finish_reason === 'length') return { ms, outcome: 'length', usage };
+		return content ? { ms, outcome: 'answered', usage, content } : { ms, outcome: 'empty', usage };
+	} catch {
+		return { ms: Date.now() - started, outcome: 'error' };
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+/** Workers AI's own limit, leaving 15 s for one OpenRouter model after it. */
+export const WORKERS_AI_MS = 20_000;
 
 type Attempt = { ttfb: number | null; outcome: string; content?: string };
 

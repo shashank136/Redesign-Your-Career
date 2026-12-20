@@ -499,6 +499,12 @@ export function openedLine(f: PositionFacts, user: Color): string | null {
  * or (comparing the engine's lines after both moves) stops what the opponent gets after the move played. Null when no rule fits.
  */
 export function bestReason(f: PositionFacts, user: Color): string | null {
+	const reasons = bestReasons(f, user);
+	return reasons.length ? listed(reasons.slice(0, 2)) : null;
+}
+
+/** Every reason the better move has, in order (bestReason keeps the first two). */
+function bestReasons(f: PositionFacts, user: Color): string[] {
 	const before = new Chess(f.fen);
 	const best = new Chess(f.fen).move(f.best);
 	const after = new Chess(best.after);
@@ -589,7 +595,7 @@ export function bestReason(f: PositionFacts, user: Color): string | null {
 		const own = plan ?? lineThemes(f.fen, [best.lan], user).find((t) => t.kind !== 'piece_to');
 		if (own) reasons.push(themeReason(own));
 	}
-	return reasons.length ? listed(reasons.slice(0, 2)) : null;
+	return reasons;
 }
 
 /**
@@ -635,7 +641,10 @@ function betterText(f: PositionFacts, user: Color, planned: boolean): string {
 		const after = new Chess(f.fen).move(f.played).after;
 		const sharp = playLine(after, f.reply.slice(0, 3))?.san.some((m, i) => i % 2 === 0 && /[x+#]/.test(m));
 		const why = sharp ? ` ${f.movePrefix}${f.played} allowed ${formatLine(after, f.reply.slice(0, 3))}.` : '';
-		const reason = why || (bestReason(f, user) ? ` It ${bestReason(f, user)}.` : '');
+		// only what the played recapture didn't also do: both knights on e5 hit d7, so that is no reason
+		const also = new Set(bestReasons({ ...f, best: f.played, line: [f.played, ...f.reply] }, user));
+		const own = bestReasons(f, user).filter((r) => !also.has(r));
+		const reason = why || (own.length ? ` It ${listed(own.slice(0, 2))}.` : '');
 		return reason ? `${f.movePrefix}${f.best} was the right recapture: take with the ${from.from} ${PIECE[from.piece]}.${reason}` : `${f.movePrefix}${f.best} was better.`;
 	}
 	const line = f.line.length > 1 && f.line.length <= 3 ? ` The engine's line: ${formatLine(f.fen, f.line)}.` : '';

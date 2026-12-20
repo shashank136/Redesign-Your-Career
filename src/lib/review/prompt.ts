@@ -10,6 +10,7 @@ export const SYSTEM_PROMPT = [
 	'"opponent_idea" is what the opponent would play if it were their move. "plan" (positional positions only) is what the engine\'s three best lines share; "in_words" is that plan as one sentence, main idea first. Keep the same plan, and base "plan", "miss" and "better" on it.',
 	'"opponent_reply" is the opponent\'s best answer to the move played. For a "tactical" position, explain what it wins.',
 	'"skipped_step" is the step of the player\'s thinking order that this move skipped. Make the "rule" about that step.',
+	'Write every move with its move number, as in 17.Nfxe5 for White or 17...Qe6 for Black. Never write a move without its number.',
 	'Write for a club player: short, concrete sentences.',
 	'Return JSON only, matching the schema.',
 ].join('\n');

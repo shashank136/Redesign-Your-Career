@@ -43,6 +43,6 @@ describe('Ruy Lopez as White: "winning X" is measured against the move played', 
 		const r = ruleReview(f, 'w');
 		expect([f.tag, f.step === 3, f.recapture]).toEqual(['positional', false, true]);
 		expect(r.headline).toBe('You took back with the wrong knight');
-		expect(r.better).toMatch(/^17\.Nfxe5 was the right recapture: take with the f3 knight\. /);
+		expect(r.better).toBe("17.Nfxe5 was the right recapture: take with the f3 knight. It stops Black's idea, …Bh5xf3."); // not "hits the d7 queen": 17.Ncxe5 hits it too
 	});
 });
