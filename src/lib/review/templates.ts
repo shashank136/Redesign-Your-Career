@@ -226,12 +226,13 @@ export function repeatedIdea(spots: { fen: string; best: string }[]): string | n
 			.filter((p) => p && p.color !== me && p.type !== 'p' && p.type !== 'k' && game.attackers(p.square, me).includes(m.to))
 			.sort((a, b) => 'nbrq'.indexOf(b!.type) - 'nbrq'.indexOf(a!.type))
 			.map((p) => `${p!.square} ${PIECE[p!.type]}`);
-		return [{ key: m.from + m.to, san: m.san.replace(/[+#]/, ''), number: `${game.moveNumber() - (me === 'b' ? 1 : 0)}${me === 'w' ? '.' : '...'}${m.san}`, pawn: m.piece === 'p', took: m.captured ? `${m.to} ${PIECE[m.captured]}` : null, hits }];
+		return [{ n: game.moveNumber() - (me === 'b' ? 1 : 0), key: m.from + m.to, san: m.san.replace(/[+#]/, ''), number: `${game.moveNumber() - (me === 'b' ? 1 : 0)}${me === 'w' ? '.' : '...'}${m.san}`, pawn: m.piece === 'p', took: m.captured ? `${m.to} ${PIECE[m.captured]}` : null, hits }];
 	});
 	const same = read.map((r) => read.filter((x) => x.key === r.key)).find((g) => g.length >= 2);
 	if (same) {
 		const r = same[0];
-		const why = r.took ? `, taking the ${r.took}` : r.hits[0] ? `, ${r.pawn ? 'kicking' : 'hitting'} the ${r.hits[0]}` : '';
+		// with nothing to name, the moves where it came up: "(moves 16 and 17)"
+		const why = r.took ? `, taking the ${r.took}` : r.hits[0] ? `, ${r.pawn ? 'kicking' : 'hitting'} the ${r.hits[0]}` : ` (moves ${listed(same.map((x) => String(x.n)))})`;
 		return `${TIMES[Math.min(same.length, 5)]} the engine wanted ${r.san}${why}.`;
 	}
 	const target = [...new Set(read.flatMap((r) => r.hits))].find((h) => read.filter((r) => r.hits.includes(h)).length >= 2);

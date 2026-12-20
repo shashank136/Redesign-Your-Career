@@ -35,6 +35,8 @@ describe('repeated missed idea', () => {
 	});
 	it('one spot, or none alike: no line', () => {
 		expect(repeatedIdea([{ fen: A, best: 'g2g4' }])).toBeNull();
+		// nothing to kick, hit or take: the moves are named instead
+		expect(repeatedIdea([{ fen: A, best: 'b1d2' }, { fen: 'r2qkb1r/1pp2ppp/p1np1n2/4p2b/B3P3/2PP1N1P/PP3PP1/RNBQ1RK1 w kq - 1 10', best: 'b1d2' }])).toBe('Twice the engine wanted Nbd2 (moves 9 and 10).');
 		expect(repeatedIdea([{ fen: A, best: 'g2g4' }, { fen: B, best: 'b2b4' }])).toBeNull();
 	});
 });
