@@ -1,8 +1,10 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { detectImbalances } from '../imbalances';
-import { describeIdea, extractPlan, ideaFen, lineThemes, pawnsPoint, planUses, prophylaxis } from '../plans';
+import { playLine } from '../facts';
+import { describeIdea, extractPlan, ideaFen, lineThemes, MAX_GROUPS, pawnsPoint, planUses, prophylaxis } from '../plans';
 import { planText } from '../templates';
+import { SAMISCH_E4 } from './fixtures';
 
 // The article's positions (the-amateurs-mind.mdx)
 const POS3 = '1r4k1/5p1p/1p3np1/pR6/P1Pr3P/2R2B2/1P4P1/7K w - - 0 1';
@@ -105,23 +107,40 @@ describe('prophylaxis', () => {
 describe('extractPlan', () => {
 	it('keeps the themes 2 of the 3 lines share, counts moves by board side and picks the target line (Position 5)', () => {
 		const plan = extractPlan(POS5, POS5_LINES, ['f7f5'])!;
-		// key squares come after the break, and at most MAX_THEMES are kept; Black's side of the same lines is their plan
+		// Be3 (hitting c5) and Rb1 (on the b-file) back the break, so the three are one group; Black's side of the same lines is their plan
 		expect(plan.themes.map((t) => t.key)).toEqual(['pawn_break:c5', 'piece_to:b:e3', 'piece_to:r:b1']);
+		expect(plan.groups.map((g) => g.map((t) => t.key))).toEqual([['pawn_break:c5', 'piece_to:b:e3', 'piece_to:r:b1']]);
 		expect(plan.theirs.map((t) => `${t.moves} · ${t.text}`)).toEqual(['…f7-f5 · opening the f-file', '…c7-c5 · opening the c-file']);
 		expect(plan.moves).toEqual({ queenside: 10, centre: 3, kingside: 5 });
 		expect([plan.side, plan.pawnsPoint]).toEqual(['queenside', 'queenside']);
 		expect(plan.line).toEqual(POS5_LINES[1]); // the line sharing the most themes: the break, Be3 and Rb1
+		// the target setup: that line up to Rb1, the last move of the plan (…Nxc5 only takes back)
+		expect(plan.setup).toEqual(POS5_LINES[1].slice(0, 11));
 		const end = new Chess(POS5);
-		for (const m of POS5_LINES[1]) end.move({ from: m.slice(0, 2), to: m.slice(2, 4) });
+		for (const m of plan.setup) end.move({ from: m.slice(0, 2), to: m.slice(2, 4) });
 		expect(plan.target).toBe(end.fen());
-		expect(planText(plan)).toBe("Where to play: the queenside (10 of your 18 moves in the engine's lines; your pawns point there too). Ideal setup: the b4xc5 break, opening the b-file, a bishop on e3 and a rook on b1.");
+		expect(planText(plan, POS5, 'w')).toBe('Plan: open the b-file with bxc5, backed by Be3 and Rb1. Where to play: the queenside (c5; your pawns point there too).');
 	});
 
 	it('with no shared theme the plan is thinking step 5, and a single line is not enough', () => {
 		const plan = extractPlan(POS5, [['g1h1'], ['h2h3'], ['a2a3']])!;
 		expect(plan.themes).toEqual([]);
-		expect(planText(plan)).toBe('No single plan: improve your worst piece.');
+		expect(planText(plan, POS5, 'w')).toBe('No single plan: improve your worst piece.');
 		expect(extractPlan(POS5, [POS5_LINES[0]])).toBeNull();
+	});
+
+	it('Sämisch–Nimzowitsch, before 20.e4: one piece per group, the most shared first, at most two; the setup stops before …Ne4', () => {
+		const lines = SAMISCH_E4.planLines.map((l) => playLine(SAMISCH_E4.fen, l)!.uci);
+		const idea = playLine(ideaFen(SAMISCH_E4.fen)!, SAMISCH_E4.idea)!.uci;
+		const plan = extractPlan(SAMISCH_E4.fen, lines, idea)!;
+		// the dark bishop's route and the trade it ends in are one group (it reaches f4 in all three lines); Bf3 covers e4, where Black's knight is heading
+		expect(plan.groups.map((g) => g.map((t) => t.key))).toEqual([['piece_route:b:d6', 'trade:b-b'], ['piece_to:b:f3']]);
+		expect(plan.groups.length).toBeLessThanOrEqual(MAX_GROUPS);
+		expect(plan.wants).toContainEqual({ square: 'e4', piece: 'n' });
+		expect(plan.side).toBe('centre');
+		// 20.Bf3 Nf6 21.Bf4, then …Ne4 would reach the square Black wants: the setup ends before it
+		expect(plan.setup).toEqual(['g2f3', 'h5f6', 'd2f4']);
+		expect(planText(plan, SAMISCH_E4.fen, 'w')).toBe("Plan: trade off your bad dark bishop with Bf4, and cover e4 with Bf3 before Black's knight gets there. Where to play: the centre (d6 and e4).");
 	});
 
 	it('uses only the imbalances the plan touches', () => {

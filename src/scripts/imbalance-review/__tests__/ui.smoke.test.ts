@@ -3,7 +3,8 @@
 // jsdom has no Web Worker, so the engine is a stand-in that answers from a table of evals.
 import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { evalsFor, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS } from '../../../lib/review/__tests__/fixtures';
+import { evalsFor, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS, SAMISCH_E4, SAMISCH_GAME, SAMISCH_MARKS } from '../../../lib/review/__tests__/fixtures';
+import { playLine } from '../../../lib/review/facts';
 import { parseGame } from '../../../lib/review/game';
 import { ideaFen } from '../../../lib/review/plans';
 import type { Eval } from '../../../lib/review/swings';
@@ -116,7 +117,10 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		await submit(MOCKUP_GAME);
 		const first = document.querySelector<HTMLElement>('.ir-card')!;
 		expect(q('[data-role="progress-text"]').textContent).toMatch(/^Looking for a plan at move \d+$/);
-		expect(first.querySelector('[data-role="plan"]')!.textContent).toBe("Where to play: the centre (2 of your 4 moves in the engine's lines). Ideal setup: a knight on the e5 outpost.");
+		expect(first.querySelector('[data-role="plan"]')!.textContent).toBe('Plan: put your knight on the e5 outpost (f3→e5). Where to play: the centre (e5).');
+		// the target setup ends with the plan's last move
+		expect(first.querySelector('[data-role="target"] figcaption')!.textContent).toBe('Your target setup: after 18.Ne5');
+		expect(first.querySelector<HTMLElement>('[data-role="target"]')!.hidden).toBe(false);
 		expect([...first.querySelectorAll('.ir-chip')].map((c) => c.textContent)).toEqual(['You · e5 outpost']);
 		expect(first.querySelector('[data-role="imbalances"]')!.textContent).toBe('You have an outpost on e5: no Black pawn can ever drive a piece away from it.');
 		engine.lines.clear();
@@ -374,5 +378,35 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(q('[data-role="meta"]').textContent).toMatch(/^You played Black/);
 		history.replaceState(null, '', location.pathname);
 		q('[data-side="w"]').click();
+	});
+
+	it('Sämisch–Nimzowitsch as White: a slow-slide card before the 20.e4 card, which names the f-file and shows "Your target setup"', async () => {
+		const g = parseGame(SAMISCH_GAME);
+		if ('error' in g) throw new Error(g.error);
+		const e4 = g.plies.findIndex((p) => p.moveNumber === 20 && p.color === 'w');
+		const nxc6 = g.plies.findIndex((p) => p.moveNumber === 13 && p.color === 'w');
+		const uci = (fen: string, san: string[]) => playLine(fen, san)!.uci;
+		const evals = evalsFor(g.plies, SAMISCH_MARKS, {
+			[nxc6]: uci(g.plies[nxc6].before, ['Nxd5', 'Nxd4', 'Nxe7+', 'Qxe7']),
+			[nxc6 + 1]: uci(g.plies[nxc6].after, ['Bxc6', 'Ne4', 'dxe4']),
+			[e4]: uci(SAMISCH_E4.fen, SAMISCH_E4.line),
+			[e4 + 1]: uci(g.plies[e4].after, SAMISCH_E4.reply),
+		});
+		[...g.plies.map((p) => p.before), g.plies.at(-1)!.after].forEach((fen, i) => engine.table.set(fen, evals[i]));
+		engine.table.set(ideaFen(SAMISCH_E4.fen)!, { cp: 0, pv: uci(ideaFen(SAMISCH_E4.fen)!, SAMISCH_E4.idea) });
+		engine.lines.set(SAMISCH_E4.fen, SAMISCH_E4.planLines.map((l) => uci(SAMISCH_E4.fen, l)));
+		q('[data-side="w"]').click();
+		await submit(SAMISCH_GAME);
+		const cards = [...document.querySelectorAll<HTMLElement>('.ir-card')];
+		expect(cards.map((c) => c.querySelector('[data-role="line"]')!.textContent)).toEqual(['13.Nxc6–17.Qd1 · for you: +0.3 → −0.8 · slow slide', '20.e4 · for you: −0.9 → −2.8 · positional']);
+		expect(cards[0].querySelector('[data-role="headline"]')!.textContent).toBe('Moves 13–17: a slow slide');
+		cards[1].querySelector<HTMLButtonElement>('.ir-row')!.click();
+		expect(cards[1].querySelector('[data-role="headline"]')!.textContent).toBe('You opened the f-file for Black');
+		expect(cards[1].querySelector('[data-role="miss"]')!.textContent).toMatch(/^20\.e4 opened the f-file toward your f2 pawn \(20\.\.\.fxe4 and …Rxf2\)\./);
+		expect(cards[1].querySelector('[data-role="plan"]')!.textContent).toBe("Plan: trade off your bad dark bishop with Bf4, and cover e4 with Bf3 before Black's knight gets there. Where to play: the centre (d6 and e4).");
+		expect(cards[1].querySelector('[data-role="better"]')!.textContent).toBe("20.Bf3 was better: it hits the h5 knight and covers e4 before Black's knight gets there.");
+		expect(cards[1].querySelector('[data-role="target"] figcaption')!.textContent).toBe('Your target setup: after 20.Bf3 Nf6 21.Bf4');
+		expect(q('[data-role="steps"]').textContent).toBe('This game: imbalances skipped 2×');
+		engine.lines.clear();
 	});
 });

@@ -4,8 +4,8 @@ import { parseGame } from '../game';
 import { buildPrompt, copyPromptText, SYSTEM_PROMPT } from '../prompt';
 import { findSwings, MATE_CP } from '../swings';
 import { step } from '../steps';
-import { chipLabel, evalChange, formatEval, formatLine, keyImbalances, patternLine, refutation, ruleReview } from '../templates';
-import { evalsFor, MOCKUP_FEN, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS } from './fixtures';
+import { bestReason, chipLabel, evalChange, formatEval, formatLine, keyImbalances, patternLine, refutation, ruleReview } from '../templates';
+import { evalsFor, MOCKUP_FEN, MOCKUP_GAME, READER_GAME_BLACK, READER_MARKS, READER_PVS, SAMISCH_E4, SAMISCH_GAME } from './fixtures';
 
 // The mockup card: 18.Bxd7 played, 18.Ne5 as the engine's move (a stand-in line; see fixtures.ts).
 const mockup = () => buildFacts({ id: 1, fen: MOCKUP_FEN, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], reply: ['Nxd7'], evalBefore: 188, evalAfter: 45 });
@@ -166,5 +166,61 @@ describe('prompt', () => {
 		expect(json.positions[0].imbalances).toContainEqual({ type: 'outpost', owner: 'you', favours: 'you', squares: ['e5'] });
 		expect(user).not.toContain(MOCKUP_FEN);
 		expect(copyPromptText(facts)).toBe(`${system}\n\n${user}`);
+	});
+});
+
+describe('Sämisch–Nimzowitsch 1923, reviewed as White (frozen engine facts)', () => {
+	it('20.e4: the miss names the file, the plan is one sentence, "better" gives reasons from the board', () => {
+		const r = ruleReview(buildFacts(SAMISCH_E4), 'w');
+		expect(r.headline).toBe('You opened the f-file for Black');
+		expect(r.miss).toBe('20.e4 opened the f-file toward your f2 pawn (20...fxe4 and …Rxf2). Your evaluation went from −0.8 to −2.2.');
+		expect(r.plan).toBe("Plan: trade off your bad dark bishop with Bf4, and cover e4 with Bf3 before Black's knight gets there. Where to play: the centre (d6 and e4).");
+		expect(r.better).toBe("20.Bf3 was better: it hits the h5 knight and covers e4 before Black's knight gets there.");
+	});
+
+	it('"better" never just restates the move: a bad bishop offered for a trade is named as one', () => {
+		const f = buildFacts({ ...SAMISCH_E4, played: 'Kh1', line: ['Bf4', 'Bxf4', 'gxf4'], reply: [], idea: [], planLines: [] });
+		expect(bestReason(f, 'w')).toBe('offers to trade your bad dark bishop for the d6 bishop');
+		expect(ruleReview(buildFacts(SAMISCH_E4), 'w').better).not.toMatch(/puts a bishop on|a bishop on f3/);
+	});
+
+	it('a slow slide gets its own card: the stretch, its costliest step, the plan from its start and the imbalances step', () => {
+		const plies = (parseGame(SAMISCH_GAME) as { plies: { before: string }[] }).plies;
+		const f = buildFacts({
+			id: 1,
+			fen: plies[24].before, // before 13.Nxc6
+			played: 'Nxc6',
+			line: 'Nxd5 Nxd5 Nxc6 Bxc6 Rxc6 Nxf4'.split(' '),
+			reply: 'Bxc6 Ne4 dxe4 Rxc6 Qxd4 Rd1'.split(' '),
+			evalBefore: 27,
+			evalAfter: -75,
+			idea: 'Nxd4 Qd1 Nf5 e3 Bd6 Nd3 Bxf4 exf4 Rc8 Ne5'.split(' '),
+			planLines: [
+				'Nxd5 Nxd5 Nxc6 Bxc6 Rxc6 Nxf4 gxf4 Qxd4 Rxe6 fxe6 Qxe6+ Kh8'.split(' '),
+				'Nxc6 Bxc6 Ne4 dxe4 Rxc6 Qxd4 Rd1 Qb4 Qxb4 Bxb4 Bg5 Rfc8'.split(' '),
+				'e3 Nxe5 Bxe5 Ng4 Bf4 g5 Bh3 h5 Qd1 b4 Na4 gxf4'.split(' '),
+			],
+			slide: 'Nxc6 Bxc6 h3 Qd7 Kh2 Nh5 Bd2 f5 Qd1'.split(' '),
+			// the costliest step, 17.Qd1, as its own small turning point
+			worst: { id: 1, fen: plies[32].before, played: 'Qd1', line: 'Nb1 a5 Qf3 Nf6 Rc2 b4'.split(' '), reply: 'b4 Nb1 Ba4 Qe1 a5 a3'.split(' '), evalBefore: -17, evalAfter: -73 },
+		});
+		const r = ruleReview(f, 'w');
+		expect([f.tag, f.step]).toEqual(['positional', 4]);
+		expect(r.headline).toBe('Moves 13–17: a slow slide');
+		expect(r.miss).toBe('No single move was a big mistake, but 13.Nxc6, 14.h3, 15.Kh2, 16.Bd2 and 17.Qd1 together took your evaluation from +0.3 to −0.8. Costliest step: 17.Qd1 (−0.6).');
+		// never a move the user played in the stretch: the Nxc6 trade is left out
+		expect(r.plan).not.toMatch(/Nxc6|c6 knight/);
+		expect(f.plan!.themes.some((t) => /e5[x-]c6/.test(t.moves))).toBe(false);
+		expect(f.plan!.setup[0]).not.toBe('e5c6'); // nor does the target setup start with it
+		// "better" is about the costliest step, and is never just a move
+		expect(r.better).toMatch(/^17\.Nb1 was better(: it |\. Small edge only: the engine prefers it, but there's no single reason\.)/);
+		expect(r.rule).toBe(step(4).rule);
+		// slow slides stay out of the AI prompt (the server reviews single moves only)
+		expect(buildPrompt({ side: 'w', positions: [f, buildFacts(SAMISCH_E4)] }).user).not.toContain('"played": "Nxc6"');
+	});
+
+	it('with no reason from the board, "better" says the edge is small instead of naming a bare move', () => {
+		const f = buildFacts({ ...SAMISCH_E4, played: 'Kh1', line: ['Qe1', 'a5'], reply: [], idea: [], planLines: [] });
+		expect(ruleReview(f, 'w').better).toBe("20.Qe1 was better. Small edge only: the engine prefers it, but there's no single reason. The engine's line: 20.Qe1 a5.");
 	});
 });

@@ -27,6 +27,7 @@ export const MOVE_EFFECTS = [
 	'gave_up_outpost',
 	'created_hole',
 	'weakened_king_shield',
+	'opened_file_toward_king',
 	'opened_file_for_opponent',
 	'ignored_development',
 	'allowed_fork',
@@ -394,11 +395,50 @@ export function detectTactics(before: string, playedUci: string): Tactic[] {
 	return out;
 }
 
+export interface OpenedFile {
+	file: string;
+	/** the first of the user's pieces or pawns the opponent's rook or queen now looks at down the file (the king if it's there); null if none in sight */
+	target: string | null;
+	king: boolean;
+	/** the opponent's pawn capture that opened it (UCI), when it wasn't the user's own pawn leaving the file */
+	by: string | null;
+}
+
+/**
+ * A file the user's pawn move opened for the opponent's rook or queen: the user's pawn left its file by capturing, or the
+ * opponent's best reply takes that pawn with a pawn and leaves the file free of their own pawns (20.e4 fxe4 opens the f-file).
+ */
+export function openedFile(before: string, playedUci: string, replyUci?: string): OpenedFile | null {
+	const move = play(before, playedUci);
+	if (!move || move.piece !== 'p') return null;
+	const user = move.color;
+	const enemy = other(user);
+	const reply = replyUci ? play(move.after, replyUci) : null;
+	const own = move.from[0] !== move.to[0] && new Pos(move.after).pawnsOnFile(user, move.from.charCodeAt(0) - 97).length === 0;
+	const theirs = !!reply && reply.piece === 'p' && reply.to === move.to && new Pos(reply.after).pawnsOnFile(enemy, reply.from.charCodeAt(0) - 97).length === 0;
+	if (!own && !theirs) return null;
+	const file = theirs ? reply!.from[0] : move.from[0];
+	const game = new Chess(theirs ? reply!.after : move.after);
+	const heavy = [1, 2, 3, 4, 5, 6, 7, 8].map((r) => `${file}${r}` as Square).filter((q) => game.get(q)?.color === enemy && 'rq'.includes(game.get(q)!.type));
+	if (!heavy.length) return null;
+	// look down the file from the opponent's heavy piece nearest the user's side
+	const step = user === 'w' ? -1 : 1;
+	const from = heavy.sort((a, b) => (Number(a[1]) - Number(b[1])) * step)[heavy.length - 1];
+	let target: string | null = null;
+	for (let r = Number(from[1]) + step; r >= 1 && r <= 8; r += step) {
+		const p = game.get(`${file}${r}` as Square);
+		if (!p) continue;
+		if (p.color === user) target = `${file}${r}`;
+		break;
+	}
+	return { file, target, king: !!target && game.get(target as Square)?.type === 'k', by: theirs ? reply!.lan : null };
+}
+
 /**
  * What the user's move did, judged against the position before it and the engine's best move.
  * `tactical` is the swing tag from swings.ts; a tactical swing always gets missed_tactic.
  */
-export function detectMoveEffects(before: string, playedUci: string, bestUci: string | undefined, tactical: boolean): MoveEffect[] {
+export function detectMoveEffects(before: string, playedUci: string, bestUci: string | undefined, tactical: boolean, replyUci?: string): MoveEffect[] {
 	const move = play(before, playedUci);
 	if (!move) return [];
 	const user = move.color;
@@ -410,13 +450,12 @@ export function detectMoveEffects(before: string, playedUci: string, bestUci: st
 	if (move.captured === 'b' && (move.piece === 'b' || move.piece === 'n') && badBishops(pre, enemy).some((b) => b.sq === move.to)) out.push('traded_good_piece_for_bad_bishop');
 	const lostOutposts = outposts(pre, user).filter((s) => !outposts(post, user).includes(s));
 	if (lostOutposts.length) out.push('gave_up_outpost');
+	const opened = openedFile(before, playedUci, replyUci);
+	if (opened) out.push(opened.king ? 'opened_file_toward_king' : 'opened_file_for_opponent');
 	if (move.piece === 'p') {
 		const newHoles = holesIn(post, user).filter((s) => !holesIn(pre, user).includes(s));
 		if (newHoles.length) out.push('created_hole');
 		if (kingShield(move.after, user) - kingShield(before, user) >= 2) out.push('weakened_king_shield');
-		const lostFile = move.from[0] !== move.to[0] && post.pawnsOnFile(user, move.from.charCodeAt(0) - 97).length === 0;
-		const theirHeavy = [...post.of(enemy, 'r'), ...post.of(enemy, 'q')].some((p) => p.file === move.from.charCodeAt(0) - 97);
-		if (lostFile && theirHeavy) out.push('opened_file_for_opponent');
 	}
 	const lagging = backRankMinors(pre, user).length > 0 || uncastled(pre, user);
 	if (pre.game.moveNumber() <= 15 && lagging && bestUci && !develops(before, playedUci, user) && develops(before, bestUci, user)) out.push('ignored_development');

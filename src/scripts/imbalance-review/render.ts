@@ -88,7 +88,9 @@ export function renderResults(
 		panel.id = `ir-panel-${f.id}`;
 		row.setAttribute('aria-controls', panel.id);
 		card.querySelector('[data-role="num"]')!.textContent = n;
-		card.querySelector('[data-role="line"]')!.textContent = `${f.movePrefix}${f.played} · ${evalChange(f)} · ${f.tag}`;
+		// a slide starts and ends with the user's move, so the stretch has an odd number of plies
+		const last = f.slide ? `–${f.moveNumber + (f.slide.length - 1) / 2}${user === 'w' ? '.' : '...'}${f.slide.at(-1)}` : '';
+		card.querySelector('[data-role="line"]')!.textContent = `${f.movePrefix}${f.played}${last} · ${evalChange(f)} · ${f.slide ? 'slow slide' : f.tag}`;
 		card.querySelector('[data-role="chips"]')!.replaceChildren(
 			...keyImbalances(f, f.plan).map((i) => {
 				const li = document.createElement('li');
@@ -103,18 +105,18 @@ export function renderResults(
 		const idea = ideaLine(f);
 		card.querySelector('[data-role="idea"]')!.textContent = idea ?? '';
 		for (const el of card.querySelectorAll<HTMLElement>('[data-role="idea"], [data-role="idea-label"]')) el.hidden = !idea;
-		// the target position: the end of the engine line the plan comes from
+		// the target setup: the plan's engine line up to the setup, stopped before the opponent gains anything
 		const target = card.querySelector<HTMLElement>('[data-role="target"]')!;
-		target.hidden = !f.plan?.themes.length;
-		if (f.plan?.themes.length) {
+		target.hidden = !f.plan?.setup.length;
+		if (f.plan?.setup.length) {
 			const svg = target.querySelector<SVGSVGElement>('.chess-board')!;
 			const caption = target.querySelector('figcaption')!;
-			const end = formatLine(f.fen, lineToSan(f.fen, f.plan.line));
+			const end = formatLine(f.fen, lineToSan(f.fen, f.plan.setup));
 			drawBoard(svg, f.plan.target, [], user === 'b');
 			caption.id = `ir-target-${f.id}`;
-			caption.textContent = `Target position: after ${end}`;
+			caption.textContent = `Your target setup: after ${end}`;
 			svg.setAttribute('aria-describedby', caption.id);
-			svg.setAttribute('aria-label', `Target position, ${user === 'b' ? 'Black' : 'White'} at the bottom`);
+			svg.setAttribute('aria-label', `Your target setup, ${user === 'b' ? 'Black' : 'White'} at the bottom`);
 		}
 		// the thinking step this move skipped: above the headline, and marked in the checklist
 		const skipped = step(f.step);

@@ -68,8 +68,8 @@ const strip = (san: string) => san.replace(/^\d+\.(?:\.\.)?\s?/, '').replace(/[+
 /** The moves a text mentions, without check marks or move numbers. */
 export const movesIn = (text: string) => (text.match(MOVE) ?? []).map(strip);
 
-/** Plan themes the AI's plan text may not leave out, and the square that names each: where the break lands, where the route ends. */
-const KEPT: Partial<Record<Theme['kind'], (t: Theme) => string>> = { pawn_break: (t) => t.squares[1], pawn_kick: (t) => t.squares[0], piece_route: (t) => t.squares.at(-1)! };
+/** Plan themes the AI's plan text may not leave out, and the squares that name each: where the break lands, any square the route goes to ("with Bf4" names the d2-f4-d6 route). */
+const KEPT: Partial<Record<Theme['kind'], (t: Theme) => string[]>> = { pawn_break: (t) => [t.squares[1]], pawn_kick: (t) => [t.squares[0]], piece_route: (t) => t.squares.slice(1) };
 
 const LIMIT: Record<(typeof REVIEW_KEYS)[number], number> = { headline: 80, imbalances: 400, plan: 300, miss: 400, better: 300, rule: 240 };
 
@@ -118,7 +118,7 @@ export function parseAiReviews(content: string, facts: PositionFacts[]): Map<num
 			const bad = movesIn(text).find((m) => !own.has(m));
 			if (bad) return `move:${key}:${bad}`;
 			if (key === 'plan' && f.plan) {
-				const dropped = f.plan.themes.find((t) => KEPT[t.kind] && !text.includes(KEPT[t.kind]!(t)));
+				const dropped = f.plan.themes.find((t) => KEPT[t.kind] && !KEPT[t.kind]!(t).some((sq) => text.includes(sq)));
 				if (dropped) return `plan:dropped:${dropped.kind}`;
 			}
 			review[key] = text;
