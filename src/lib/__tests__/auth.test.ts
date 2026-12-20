@@ -75,12 +75,20 @@ describe('authenticate', () => {
 describe('guardMe', () => {
 	it('answers 401 without a valid token on every /me and /api/me path', async () => {
 		const env = mkEnv();
-		for (const path of ['/me', '/me/', '/me/planner/', '/me/expeditions/new', '/api/me', '/api/me/whoami', '/api/me/anything/else']) {
+		for (const path of ['/me', '/me/', '/me/planner/', '/me/expeditions/new', '/api/me', '/api/me/whoami', '/api/me/anything/else', '/me/chess-game-review/', '/api/me/review']) {
 			const r = await guardMe(req(path), env);
 			expect(r && 'response' in r && r.response.status, path).toBe(401);
 		}
 		const api = await guardMe(req('/api/me/whoami'), env);
 		expect(api && 'response' in api && (await api.response.json())).toEqual({ error: 'unauthorized' });
+	});
+	it('/api/me/review (the owner\'s AI review) is refused without a valid Access token, GET and POST, bad token too', async () => {
+		for (const method of ['GET', 'POST']) {
+			for (const jwt of [undefined, 'not.a.jwt']) {
+				const r = await guardMe(new Request('https://themindtrail.com/api/me/review', { method, headers: jwt ? { 'cf-access-jwt-assertion': jwt } : {} }), mkEnv());
+				expect(r && 'response' in r && r.response.status, `${method} ${jwt}`).toBe(401);
+			}
+		}
 	});
 	it('a bad token is a 401, not an error', async () => {
 		const r = await guardMe(req('/me/', 'not.a.jwt'), mkEnv());

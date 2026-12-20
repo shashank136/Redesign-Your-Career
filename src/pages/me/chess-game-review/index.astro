@@ -1,0 +1,40 @@
+---
+// The owner's Chess Game Review: the same tool as /tools/chess-game-review/, with its AI step on /api/me/review
+// (signed in by Cloudflare Access, the owner's own daily count; no Turnstile).
+import ImbalanceReview from '../../../components/chess/ImbalanceReview.astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import '../../../components/chess/chess.css';
+import '../../../styles/imbalance-review.css';
+
+export const prerender = false;
+
+// src/middleware.ts has already checked the sign-in; refuse here too if it somehow did not run.
+if (!Astro.locals.user) return new Response('Sign-in required.', { status: 401, headers: { 'cache-control': 'no-store' } });
+Astro.response.headers.set('cache-control', 'private, no-store');
+---
+
+<BaseLayout title="Chess Game Review · Private" description="Signed-in Chess Game Review." noindex>
+	<div class="wrap gr">
+		<div class="prose gr-body">
+			<ImbalanceReview page owner />
+		</div>
+	</div>
+</BaseLayout>
+
+<style>
+	/* as on /tools/chess-game-review/ */
+	.gr {
+		padding-block: 32px 64px;
+	}
+	.gr-body {
+		max-width: 1000px;
+	}
+	.gr-body :global(section.ir) {
+		margin-top: 0;
+		border-top: 0;
+	}
+	.gr-body :global(section.ir h1) {
+		margin: 0.1em 0 0.3em;
+		font: 800 clamp(40px, 6vw, 76px) / 1 var(--font-display);
+	}
+</style>

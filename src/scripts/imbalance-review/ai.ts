@@ -85,8 +85,12 @@ export function token(el: HTMLElement, sitekey: string, ask: () => void = () => 
 	});
 }
 
-/** Asks /api/review to rewrite the cards. `say` sets the status line. */
+/** "Owner · 47 of 50 AI reviews left today", on the owner's page. */
+const ownerLine = (d: { left?: number; cap?: number } | null) => (typeof d?.left === 'number' && d.cap ? `Owner · ${d.left} of ${d.cap} AI reviews left today` : '');
+
+/** Asks /api/review (or, on the owner's page, /api/me/review) to rewrite the cards. `say` sets the status line. */
 export async function polish(root: HTMLElement, facts: GameFacts, say: (text: string) => void): Promise<void> {
+	if (root.closest('[data-owner]')) return polishOwner(root, facts, say);
 	const cards = [...root.querySelectorAll<HTMLElement>('.ir-card')];
 	const current = () => cards.every((c) => c.isConnected); // a newer analysis replaced these cards
 	const config = (await fetch('/api/review')
@@ -102,16 +106,41 @@ export async function polish(root: HTMLElement, facts: GameFacts, say: (text: st
 	} catch {
 		return void (current() && say(STATUS.bot_check));
 	}
-	const positions = sent.map(({ id, fen, played, line, reply, evalBefore, evalAfter, idea, planLines }) => ({ id, fen, played, line, reply, evalBefore, evalAfter, idea, planLines }));
-	const res = await fetch('/api/review', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ side: facts.side, token: t, positions }) }).catch(() => null);
-	const data = (await res?.json().catch(() => null)) as { provider?: string; reviews?: ({ id: number } & Review)[]; fallback?: string } | null;
+	const res = await fetch('/api/review', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ side: facts.side, token: t, positions: positionsOf(sent) }) }).catch(() => null);
+	await show(res, cards, current, say);
+}
+
+type Answer = { provider?: string; reviews?: ({ id: number } & Review)[]; fallback?: string; left?: number; cap?: number } | null;
+
+const positionsOf = (sent: GameFacts['positions']) =>
+	sent.map(({ id, fen, played, line, reply, evalBefore, evalAfter, idea, planLines }) => ({ id, fen, played, line, reply, evalBefore, evalAfter, idea, planLines }));
+
+/** The owner's page: signed in by Cloudflare Access, so no Turnstile; the footer adds today's owner reviews left. */
+async function polishOwner(root: HTMLElement, facts: GameFacts, say: (text: string) => void): Promise<void> {
+	const cards = [...root.querySelectorAll<HTMLElement>('.ir-card')];
+	const current = () => cards.every((c) => c.isConnected);
+	const config = (await fetch('/api/me/review')
+		.then((r) => (r.ok ? r.json() : null))
+		.catch(() => null)) as { enabled?: boolean; left?: number; cap?: number } | null;
+	const sent = facts.positions.filter((p) => !p.slide);
+	const owner = ownerLine(config);
+	if (!config?.enabled || !sent.length) return say(STATUS.off);
+	if (!config.left) return say(`${STATUS.quota} · ${owner}`);
+	say(`${STATUS.working} · ${owner}`);
+	const res = await fetch('/api/me/review', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ side: facts.side, positions: positionsOf(sent) }) }).catch(() => null);
+	await show(res, cards, current, (text, data) => say([text, ownerLine(data)].filter(Boolean).join(' · ')));
+}
+
+/** Puts the checked AI text into its cards; a card that failed the checks keeps its rule-based text. */
+async function show(res: Response | null, cards: HTMLElement[], current: () => boolean, say: (text: string, data: Answer) => void) {
+	const data = (await res?.json().catch(() => null)) as Answer;
 	if (!current()) return;
-	if (!data?.reviews) return say(res?.status === 429 ? STATUS.quota : (STATUS[data?.fallback ?? ''] ?? STATUS.other));
+	if (!data?.reviews) return say(res?.status === 429 ? STATUS.quota : (STATUS[data?.fallback ?? ''] ?? STATUS.other), data);
 	let filled = 0;
 	for (const r of data.reviews) {
 		const card = cards.find((c) => c.dataset.id === String(r.id));
 		if (card) (fillReview(card, r), filled++);
 	}
 	// a card that failed the checks (or a slow slide, never sent) keeps its rule-based text
-	say(`AI text on ${filled} of ${cards.length} cards${data.provider ? ` (${data.provider})` : ''} · every move checked by code`);
+	say(`AI text on ${filled} of ${cards.length} cards${data.provider ? ` (${data.provider})` : ''} · every move checked by code`, data);
 }

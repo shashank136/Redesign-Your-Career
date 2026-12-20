@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { freeModels, handleReview, reviewConfig, START_MS, TOTAL_MS, type KV, type ReviewEnv } from '../review-api';
+import { freeModels, handleOwnerReview, handleReview, ownerReviewStatus, reviewConfig, START_MS, TOTAL_MS, type KV, type ReviewEnv } from '../review-api';
 import { buildFacts, swingInput } from '../review/facts';
 import { parseGame } from '../review/game';
 import { promptFacts } from '../review/prompt';
@@ -432,5 +432,41 @@ describe('POST /api/review', () => {
 		expect(await (await handleReview(post(BODY, undefined, '198.51.100.9'), ENV({ AI, WORKERS_AI_MODEL: '@cf/openai/gpt-oss-20b' }), u.f, NOW)).json()).toHaveProperty('provider', 'OpenRouter');
 		spy.mockRestore();
 		expect(lines.join()).not.toContain(SECRET);
+	});
+
+	describe('the owner\'s page, /api/me/review (signed in by Access before it gets here)', () => {
+		const ownerPost = (body: unknown = { side: BODY.side, positions: BODY.positions }) =>
+			new Request('https://themindtrail.com/api/me/review', { method: 'POST', headers: { origin: 'https://themindtrail.com', 'cf-connecting-ip': '203.0.113.7' }, body: JSON.stringify(body) });
+		const OWNER = (over: Partial<ReviewEnv> = {}) => ENV({ AI_DAILY_OWNER_CAP: '50', TURNSTILE_SECRET_KEY: undefined, TURNSTILE_SITE_KEY: undefined, ...over });
+
+		it('no Turnstile, no per-IP cap: its own counter, which the public cap never sees, and the count left in the answer', async () => {
+			const env = OWNER();
+			const u = upstream();
+			for (let i = 0; i < 4; i++) expect(await (await handleOwnerReview(ownerPost(), env, u.f, NOW)).json()).toEqual({ provider: 'OpenRouter', reviews: [{ id: 1, ...REVIEW }], left: 49 - i, cap: 50 });
+			expect(u.calls.some((c) => c.url.includes('siteverify'))).toBe(false);
+			const kv = (env.REVIEW_KV as ReturnType<typeof memoryKv>).data;
+			expect([...kv.keys()]).toEqual(['owner:2026-12-18']);
+			expect(kv.get('owner:2026-12-18')).toBe('4');
+			expect(await ownerReviewStatus(env, NOW)).toEqual({ enabled: true, left: 46, cap: 50 });
+		});
+
+		it('stops at its own cap with left 0; the public endpoint is unaffected and cannot unlock it', async () => {
+			const env = OWNER({ AI_DAILY_OWNER_CAP: '2' });
+			const u = upstream();
+			await handleOwnerReview(ownerPost(), env, u.f, NOW);
+			await handleOwnerReview(ownerPost(), env, u.f, NOW);
+			expect(await (await handleOwnerReview(ownerPost(), env, u.f, NOW)).json()).toEqual({ fallback: 'quota', left: 0, cap: 2 });
+			const pub = ENV({ REVIEW_KV: env.REVIEW_KV });
+			expect(await (await handleReview(post(), pub, u.f, NOW)).json()).toHaveProperty('reviews'); // public: own caps, untouched by the owner's
+			expect((env.REVIEW_KV as ReturnType<typeof memoryKv>).data.get('owner:2026-12-18')).toBe('2'); // and it never touches the owner's count
+			expect(await (await handleOwnerReview(ownerPost(), env, u.f, NOW)).json()).toHaveProperty('fallback', 'quota');
+		});
+
+		it('refuses a token field, other origins, and is off without the owner cap', async () => {
+			expect((await handleOwnerReview(ownerPost(BODY), OWNER(), upstream().f, NOW)).status).toBe(400);
+			const cross = new Request('https://themindtrail.com/api/me/review', { method: 'POST', headers: { origin: 'https://evil.example' }, body: '{}' });
+			expect((await handleOwnerReview(cross, OWNER(), upstream().f, NOW)).status).toBe(403);
+			expect(await (await handleOwnerReview(ownerPost(), OWNER({ AI_DAILY_OWNER_CAP: undefined }), upstream().f, NOW)).json()).toEqual({ fallback: 'ai_off' });
+		});
 	});
 });
