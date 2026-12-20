@@ -597,7 +597,7 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 			: 'The position is balanced: no imbalance stands out.';
 	const evals = `Your evaluation went from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.`;
 	const better = betterText(f, user, !!plan?.groups.length);
-	const refuted = f.tag === 'tactical' ? refutation(f, user) : null;
+	const refuted = f.tag === 'tactical' && !f.missed ? refutation(f, user) : null;
 	if (refuted) {
 		// a tactical swing: lead with the opponent's refutation, not with an imbalance plan
 		const tactic = TACTIC_ORDER.map((e) => f.tactics.find((t) => t.effect === e)).find((t) => t);
@@ -634,7 +634,7 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 	const cause = whyWorse(f, user) ?? (effect ? MISS[effect](move, them, f.played) : `${move} didn't make use of the imbalances.`);
 	const file = effect?.startsWith('opened_file') ? openedFile(f.fen, new Chess(f.fen).move(f.played).lan, f.reply[0] ? new Chess(new Chess(f.fen).move(f.played).after).move(f.reply[0]).lan : undefined)?.file : null;
 	return {
-		headline: file ? `You opened the ${file}-file for ${them}` : effect ? HEADLINE[effect](them) : "The move didn't fit the position",
+		headline: file ? `You opened the ${file}-file for ${them}` : f.missed ? `You missed ${f.movePrefix}${f.best}, ${f.missed}` : effect ? HEADLINE[effect](them) : "The move didn't fit the position",
 		imbalances,
 		plan: planned,
 		miss: `${cause} ${evals}`,

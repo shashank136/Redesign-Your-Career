@@ -60,6 +60,68 @@ function gain(fen: string, square: string, san: string): number {
 
 const BLUNDER_CHECK = new Set(['allowed_fork', 'removed_defender', 'left_piece_undefended']);
 
+const WORTH: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const NAMES: Record<string, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
+/** Plies of the better move's line replayed to see what it wins. */
+export const TACTIC_PLIES = 6;
+
+/**
+ * What the engine's better move does tactically, replayed with chess.js: "winning the e5 pawn" (net material within
+ * TACTIC_PLIES, counted after the opponent's replies), "taking the loose e5 pawn", "hitting the loose b4 bishop"
+ * (with "a check that" in front for a check); null for a quiet move that does none of these.
+ */
+export function missedTactic(fen: string, line: string[]): string | null {
+	const game = new Chess(fen);
+	const me = game.turn();
+	const taken: { mine: boolean; type: string; square: string }[] = [];
+	let net = 0;
+	let settled = 0;
+	for (const [i, san] of line.slice(0, TACTIC_PLIES).entries()) {
+		let m;
+		try {
+			m = game.move(san);
+		} catch {
+			break;
+		}
+		if (m.captured) {
+			taken.push({ mine: m.color === me, type: m.captured, square: m.to });
+			net += (m.color === me ? 1 : -1) * WORTH[m.captured];
+		}
+		if (i % 2 === 1) settled = net; // after the opponent's reply: no hanging recapture left out
+	}
+	if (settled >= 1) {
+		// name the piece when exactly one capture of ours is left once equal trades cancel out
+		const mine = taken.filter((t) => t.mine);
+		const theirs = taken.filter((t) => !t.mine).map((t) => WORTH[t.type]);
+		const left = mine.filter((t) => {
+			const j = theirs.indexOf(WORTH[t.type]);
+			if (j < 0) return true;
+			theirs.splice(j, 1);
+			return false;
+		});
+		return left.length === 1 && !theirs.length && left[0].type !== 'k' ? `winning the ${left[0].square} ${NAMES[left[0].type]}` : 'winning material';
+	}
+	const first = new Chess(fen);
+	let m;
+	try {
+		m = first.move(line[0]);
+	} catch {
+		return null;
+	}
+	const loose = (square: string) => !first.attackers(square as Square, first.get(square as Square)!.color).length;
+	if (m.captured && m.captured !== 'k') {
+		const back = new Chess(fen);
+		if (!back.attackers(m.to as Square, back.turn() === 'w' ? 'b' : 'w').length) return `taking the loose ${m.to} ${NAMES[m.captured]}`;
+	}
+	// a new attack by the moved piece on an undefended enemy piece (not a pawn, not the king)
+	const hit = first
+		.board()
+		.flat()
+		.find((s) => s && s.color !== me && s.type !== 'p' && s.type !== 'k' && first.attackers(s.square, me).includes(m.to) && loose(s.square));
+	if (hit) return `${m.san.includes('+') ? 'a check that hits' : 'hitting'} the loose ${hit.square} ${NAMES[hit.type]}`;
+	return null;
+}
+
 /**
  * One step per turning point, first match: 2 a threatened piece was left loose; 6 the move created a loose piece or a
  * fork, or let the opponent win material some other way; 3 the engine's best was a check or capture that wins material

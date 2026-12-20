@@ -213,7 +213,8 @@ describe('Sämisch–Nimzowitsch 1923, reviewed as White (frozen engine facts)',
 		// never a move the user played in the stretch, and the target setup holds the plan's own moves
 		for (const m of ['Nxc6', 'h3', 'Kh2', 'Bd2', 'Qd1']) expect(r.plan).not.toContain(` ${m}`);
 		expect(r.plan).toBe('Plan: open the a-file with a3, and bring your knight to b1 (c3→b1) before …b5-b4 hits it. Where to play: the queenside (b4 and b1).');
-		expect(f.plan!.setup).toEqual(expect.arrayContaining(['c3b1', 'a2a3']));
+		// the target follows "Better": the line that starts with 17.Nb1, up to its plan move
+		expect(f.plan!.setup).toEqual(['c3b1']);
 		expect(r.rule).toBe(step(4).rule);
 		// slow slides stay out of the AI prompt (the server reviews single moves only)
 		expect(buildPrompt({ side: 'w', positions: [f, buildFacts(SAMISCH_E4)] }).user).not.toContain('"played": "Qd1"');
@@ -224,10 +225,16 @@ describe('Sämisch–Nimzowitsch 1923, reviewed as White (frozen engine facts)',
 		expect(ruleReview(f, 'w').plan).toMatch(/^Plan: reroute your knight via b1 to d2 before …b5-b4 hits it, and /);
 	});
 
-	it('the target setup is hidden when it can\'t show the plan\'s moves (here …bxa3 wins a pawn before Bf3)', () => {
+	it('the target setup follows "Better": built from the line that starts with the better move, hidden when that line has no plan move', () => {
+		// no plan line starts with 20.Bf3, so the main line (20.Bf3 …) is the target: its first move is the plan's Bf3
 		const f = buildFacts({ ...SAMISCH_E4, planLines: [['a3', 'bxa3', 'Bf3'], ['a3', 'bxa3', 'Bf3'], ['Qe1', 'a5', 'Bf3']] });
+		expect(f.best).toBe('Bf3');
 		expect(f.plan!.groups.flat().map((t) => t.key)).toContain('piece_to:b:f3');
-		expect(f.plan!.setup).toEqual([]);
+		expect(f.plan!.setup[0]).toBe('g2f3');
+		// a better move whose line holds none of the plan's moves: no target board
+		const g = buildFacts({ ...SAMISCH_E4, line: ['Qe1', 'a5'], planLines: [['a3', 'bxa3', 'Bf3'], ['a3', 'bxa3', 'Bf3'], ['Bf3', 'a5', 'a3']] });
+		expect(g.plan!.groups.flat().map((t) => t.key)).toContain('piece_to:b:f3');
+		expect(g.plan!.setup).toEqual([]);
 	});
 
 	it('a trade names what is taken and what takes back, from its own moves (22.Qg5, engine facts at 900k nodes)', () => {

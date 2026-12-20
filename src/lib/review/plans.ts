@@ -308,7 +308,7 @@ export function keySquare(t: Theme): string {
 }
 
 /** The plan in MultiPV lines from `fen` (side to move's): themes 2 of 3 lines share, and where on the board the moves go. `idea` is the opponent's idea line, for prophylaxis. */
-export function extractPlan(fen: string, lines: string[][], idea: string[] = [], avoid: string[] = []): Plan | null {
+export function extractPlan(fen: string, lines: string[][], idea: string[] = [], avoid: string[] = [], better: string[] = []): Plan | null {
 	if (lines.length < CONSENSUS) return null;
 	const side = new Chess(fen).turn();
 	const cut = lines.map((l) => play(fen, l.slice(0, PLAN_PLIES)));
@@ -377,9 +377,12 @@ export function extractPlan(fen: string, lines: string[][], idea: string[] = [],
 	const moves: Record<BoardSide, number> = { queenside: 0, centre: 0, kingside: 0 };
 	for (const ms of cut) for (const m of ms) if (m.color === side) moves[boardSide(m.to)]++;
 	// the target setup shows the plan's own moves: every theme in that line, and each group with a move inside the setup; else none
-	const cutAt = setupLine(cut[best], themes, wants, side);
-	const inLine = themes.every((t) => per[best].some((x) => x.key === t.key && x.ply === t.ply));
-	const setup = inLine && chosen.every((g) => g.some((t) => themes.includes(t) && t.ply < cutAt.length)) ? cutAt : [];
+	// it follows "Better": the engine line that starts with the better move (`better`, the main line, when no plan line does)
+	const at = better[0] ? cut.findIndex((ms) => ms[0]?.lan === better[0]) : best;
+	const target = at >= 0 ? cut[at] : play(fen, better.slice(0, PLAN_PLIES));
+	const own = (at >= 0 ? per[at] : lineThemes(fen, target.map((m) => m.lan), side)).filter((t) => themes.some((x) => x.key === t.key));
+	const cutAt = setupLine(target, own, wants, side);
+	const setup = own.some((t) => t.ply < cutAt.length) ? cutAt : [];
 	const threats = passed ? lineThemes(passed, idea.slice(0, 1)).filter((t) => t.kind === 'pawn_kick').map((t) => ({ square: t.squares[1], move: t.moves })) : [];
 	return {
 		themes,
