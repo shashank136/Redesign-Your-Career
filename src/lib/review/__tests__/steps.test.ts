@@ -64,7 +64,7 @@ describe('the step a turning point skipped', () => {
 	it('the AI and "Copy prompt" get the step', () => {
 		const p = promptFacts({ side: 'b', positions: reader() }).positions;
 		expect(p.map((x) => x.skipped_step.number)).toEqual([6, 6, 2]);
-		expect(p[0].skipped_step).toEqual({ number: 6, name: 'The blunder check', check: STEPS[5].ask });
+		expect(p[0].skipped_step).toEqual({ number: 6, name: 'The blunder check' });
 	});
 });
 

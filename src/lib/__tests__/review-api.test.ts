@@ -7,7 +7,7 @@ import { findSwings } from '../review/swings';
 import { Chess } from 'chess.js';
 import { ideaFen } from '../review/plans';
 import { lineToSan } from '../review/swings';
-import { firstObject, MAX_BODY, movesIn, parseAiReviews, parseReviewRequest } from '../review/validate';
+import { firstObject, MAX_BODY, movesIn, parseAiReviews, parseReviewRequest, phrasesIn } from '../review/validate';
 import { evalsFor, MOCKUP_FEN, READER_GAME_BLACK, READER_MARKS, READER_PVS, SAMISCH_E4 } from '../review/__tests__/fixtures';
 
 const POS = { id: 1, fen: MOCKUP_FEN, played: 'Bxd7', line: ['Ne5', 'Bxb5', 'Qxb5'], reply: ['Nxd7'], evalBefore: 188, evalAfter: 45 };
@@ -204,7 +204,7 @@ describe("the reader's game: what made the AI fail, now fixed", () => {
 		expect(reason(parseAiReviews('Here is the review:\n' + answer, facts()))).toBe('ok');
 	});
 	it('a move outside played, best, line and reply is still rejected', () => {
-		expect(reason(parseAiReviews(answer.replace('20.Nxb4', '20.Nc7'), facts()))).toBe('card3:move:miss:Nc7');
+		expect(reason(parseAiReviews(answer.replace('20.Nxb4', '20.Nc7'), facts()))).toBe('card3:sequence:miss:cxd4 Nc7');
 	});
 	it('the prompt gives the AI the reply line and the loose pieces', () => {
 		const p = promptFacts({ side: 'b', positions: facts() }).positions[0];
@@ -218,14 +218,20 @@ describe('parseAiReviews', () => {
 	it('finds moves but not bare squares', () => {
 		expect(movesIn('Plant a knight on e5, then 19.Qxb5+ or O-O; exd5 and 20...e4 too')).toEqual(['Qxb5', 'O-O', 'exd5', 'e4']);
 	});
+	it('accepts any legal move in the position, and a phrase that replays legally (C2)', () => {
+		expect(reason(parseAiReviews(answer({ better: '18.Bd3 was also fine.' }), facts))).toBe('ok');
+		expect(reason(parseAiReviews(answer({ better: '18.Ne5 then Bxb5 and Qxb5 wins.' }), facts))).toBe('ok');
+		expect(phrasesIn('Play 13.g4 then Nxe5, and later 14.Qe3 Re6 15.Nc4; Bf4 too')).toEqual([['g4', 'Nxe5'], ['Qe3', 'Re6', 'Nc4'], ['Bf4']]);
+	});
+
 	it('accepts the schema with only the played, best and line moves', () => {
 		expect((parseAiReviews(answer({}), facts) as { reviews: Map<number, unknown> }).reviews.get(1)).toEqual(REVIEW);
 		expect(reason(parseAiReviews('```json\n' + answer({}) + '\n```', facts))).toBe('ok');
 	});
 	it.each([
 		['an illegal move', { better: '18.Nxf7 wins.' }, 'card1:move:better:Nxf7'],
-		['a legal move not in the facts', { better: '18.Bd3 was better.' }, 'card1:move:better:Bd3'],
-		['a numbered pawn move not in the facts', { plan: 'Play 18.h3 first.' }, 'card1:move:plan:h3'],
+		['a numbered pawn move that is not legal there', { plan: 'Play 18.h5 first.' }, 'card1:move:plan:h5'],
+		['a sequence that is not legal in turn', { better: '18.Ne5 then Bxb5 and then Bxd7 was the way.' }, 'card1:sequence:better:Ne5 Bxb5 Bxd7'],
 		['an extra key', { verdict: 'bad' }, 'card1:schema_keys'],
 		['an empty field', { rule: '' }, 'card1:length:rule'],
 		['a long headline', { headline: 'x'.repeat(81) }, 'card1:length:headline'],
