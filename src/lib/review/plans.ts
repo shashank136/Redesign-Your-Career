@@ -69,8 +69,9 @@ const fromCentre = (square: string) => Math.max(Math.abs(square.charCodeAt(0) - 
 export function lineThemes(fen: string, uci: string[], side: Color = new Chess(fen).turn()): Theme[] {
 	const moves = play(fen, uci);
 	const out: Theme[] = [];
-	const routes = new Map<string, { piece: string; path: string[]; ply: number; color: Color }>();
-	const done: { piece: string; path: string[]; ply: number; color: Color }[] = [];
+	// a piece's path, and the ply it reached each square after the first (plies[j] for path[j + 1])
+	const routes = new Map<string, { piece: string; path: string[]; plies: number[]; ply: number; color: Color }>();
+	const done: { piece: string; path: string[]; plies: number[]; ply: number; color: Color }[] = [];
 	const endgame = isEndgame(fen);
 	let king: { from: string; to: string; ply: number; color: Color } | null = null;
 	let traded = -1; // the last ply of the last trade, so a recapture isn't counted as a second one
@@ -119,9 +120,10 @@ export function lineThemes(fen: string, uci: string[], side: Color = new Chess(f
 			if (endgame && !m.san.startsWith('O-O') && (fromCentre(m.to) < fromCentre(m.from) || (rankOf(m.to) - rankOf(m.from)) * (side === 'w' ? 1 : -1) > 0))
 				king = king ? { ...king, to: m.to } : { from: m.from, to: m.to, ply: i, color: m.color };
 		} else {
-			const route = routes.get(m.from) ?? { piece: m.piece, path: [m.from], ply: i, color: m.color };
+			const route = routes.get(m.from) ?? { piece: m.piece, path: [m.from], plies: [], ply: i, color: m.color };
 			routes.delete(m.from);
 			route.path.push(m.to);
+			route.plies.push(i);
 			routes.set(m.to, route);
 			if (m.piece === 'r' && fileOf(m.from) !== fileOf(m.to) && pawnsOn(after, side, fileOf(m.to)) === 0) {
 				const open = pawnsOn(after, other(side), fileOf(m.to)) === 0;
@@ -159,7 +161,7 @@ export function lineThemes(fen: string, uci: string[], side: Color = new Chess(f
 	// every square a piece goes to, one move is enough: lines that agree on it share a key square (lowest priority)
 	for (const r of [...done, ...routes.values()])
 		for (let j = 1; r.color === side && j < r.path.length; j++)
-			out.push({ kind: 'piece_to', key: `piece_to:${r.piece}:${r.path[j]}`, moves: `${side === 'b' ? '…' : ''}${r.piece.toUpperCase()}${r.path[j - 1]}-${r.path[j]}`, text: `a ${PIECE[r.piece]} on ${r.path[j]}`, ply: r.ply, squares: [r.path[j - 1], r.path[j]], piece: r.path[0] });
+			out.push({ kind: 'piece_to', key: `piece_to:${r.piece}:${r.path[j]}`, moves: `${side === 'b' ? '…' : ''}${r.piece.toUpperCase()}${r.path[j - 1]}-${r.path[j]}`, text: `a ${PIECE[r.piece]} on ${r.path[j]}`, ply: r.plies[j - 1], squares: [r.path[j - 1], r.path[j]], piece: r.path[0] });
 	const k = king as { from: string; to: string; ply: number } | null;
 	if (k && k.to !== k.from) out.push({ kind: 'king_activation', key: 'king_activation', moves: `${side === 'b' ? '…' : ''}K${k.from}-${k.to}`, text: `the king walking up to ${k.to}`, ply: k.ply, squares: [k.from, k.to] });
 	return out.sort((a, b) => a.ply - b.ply);

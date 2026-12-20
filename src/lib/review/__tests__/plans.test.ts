@@ -143,6 +143,12 @@ describe('extractPlan', () => {
 		expect(planText(plan, SAMISCH_E4.fen, 'w')).toBe("Plan: trade off your bad dark bishop with Bf4, and cover e4 with Bf3 before Black's knight gets there. Where to play: the centre (d6 and e4).");
 	});
 
+	it('each square a piece visits is dated by the move that reaches it (the target setup stops there)', () => {
+		const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+		const squares = lineThemes(start, ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f3g5']).filter((t) => t.kind === 'piece_to').map((t) => [t.key, t.ply]);
+		expect(squares).toEqual([['piece_to:n:f3', 2], ['piece_to:n:g5', 4]]);
+	});
+
 	it('uses only the imbalances the plan touches', () => {
 		const plan = extractPlan(POS3, [['c3d3'], ['c3d3', 'b8e8'], ['h1g1']])!;
 		const used = detectImbalances(POS3, 'w').filter((i) => planUses(i, plan)).map((i) => i.text);
