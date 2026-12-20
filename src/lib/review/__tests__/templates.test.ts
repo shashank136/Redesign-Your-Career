@@ -260,6 +260,8 @@ describe('Sämisch–Nimzowitsch 1923, reviewed as White (frozen engine facts)',
 			evalAfter: -414,
 		});
 		expect(bestReason(f, 'w') ?? '').not.toMatch(/h7-h6|kicking the g5 queen/);
+		// nor one the engine's move leaves legal and safe: …Ra8-f8 is still fine after 22.a3
+		expect(bestReason(f, 'w') ?? '').not.toMatch(/Ra8-f8/);
 	});
 
 	it('a move that takes the piece away before the kick "steps away", it doesn\'t "stop" it (17.Nb1 before …b5-b4)', () => {

@@ -522,7 +522,9 @@ export function bestReason(f: PositionFacts, user: Color): string | null {
 			if (t.kind !== 'pawn_kick' && t.kind !== 'pawn_break') return true;
 			return lineThemes(passed, [first], them).some((x) => x.key === t.key);
 		};
-		const gone = mine && theirs && lineThemes(played.after, mine.uci, them).find((t) => plan(t, played.after, mine.uci) && real(t, mine.uci) && !lineThemes(best.after, theirs.uci, them).some((x) => x.key === t.key));
+		// and it must really stop: after the engine's move the idea is illegal, takes less or loses the piece, or its target stepped away
+		const stopped = (t: Theme, uci: string[]) => (t.kind === 'pawn_kick' && t.squares[1] === best.from) || !!prophylaxis(f.fen, [best.lan], uci[t.ply]);
+		const gone = mine && theirs && lineThemes(played.after, mine.uci, them).find((t) => plan(t, played.after, mine.uci) && real(t, mine.uci) && stopped(t, mine.uci) && !lineThemes(best.after, theirs.uci, them).some((x) => x.key === t.key));
 		// the engine's move takes the kicked piece away beforehand: it steps away, the kick isn't stopped
 		if (gone && gone.kind === 'pawn_kick' && gone.squares[1] === best.from) reasons.push(`steps away before ${gone.moves} can kick it`);
 		else if (gone) reasons.push(`stops ${gone.moves}${gone.kind === 'piece_route' ? '' : ` (${gone.text})`}`);
