@@ -58,7 +58,7 @@ function gain(fen: string, square: string, san: string): number {
 	return mobility(m.after, m.from === square ? m.to : square) - mobility(fen, square);
 }
 
-const BLUNDER_CHECK = new Set(['allowed_fork', 'removed_defender', 'left_piece_undefended']);
+const BLUNDER_CHECK = new Set(['allowed_fork', 'allowed_discovered', 'removed_defender', 'left_piece_undefended']);
 
 const WORTH: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const NAMES: Record<string, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };

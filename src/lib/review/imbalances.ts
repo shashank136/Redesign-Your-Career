@@ -31,6 +31,7 @@ export const MOVE_EFFECTS = [
 	'opened_file_for_opponent',
 	'ignored_development',
 	'allowed_fork',
+	'allowed_discovered',
 	'ignored_threat',
 	'removed_defender',
 	'left_piece_undefended',
@@ -304,7 +305,7 @@ const develops = (fen: string, uci: string, color: Color) => {
 	return m.san.startsWith('O-O') || ((m.piece === 'n' || m.piece === 'b') && rel(Number(m.from[1]), color) === 1);
 };
 
-export type TacticEffect = 'allowed_fork' | 'ignored_threat' | 'removed_defender' | 'left_piece_undefended';
+export type TacticEffect = 'allowed_fork' | 'allowed_discovered' | 'ignored_threat' | 'removed_defender' | 'left_piece_undefended';
 /** A tactical effect and the user's pieces it concerns, e.g. { effect: 'removed_defender', squares: ['d5'] }. */
 export interface Tactic {
 	effect: TacticEffect;
@@ -356,6 +357,39 @@ function forks(fen: string, user: Color): Map<string, { san: string; squares: st
 	return out;
 }
 
+/**
+ * A discovered attack in the opponent's reply: moving away uncovers a line from another of their bishops, rooks or queens
+ * onto one of the user's pieces (not a pawn) that it didn't hit before, and that piece is the king, undefended, worth
+ * more than the attacker, or the moving piece gives check (two threats at once). Returns that piece's square.
+ */
+function discovered(fen: string, reply: { from: string; to: string; after: string }, user: Color): string | null {
+	const pre = new Chess(fen);
+	const g = new Chess(reply.after);
+	const them = other(user);
+	const found: string[] = [];
+	for (const s of g.board().flat()) {
+		if (!s || s.color !== them || !'brq'.includes(s.type) || s.square === reply.to) continue;
+		for (const t of g.board().flat()) {
+			if (!t || t.color !== user || t.type === 'p') continue;
+			if (!g.attackers(t.square, them).includes(s.square) || pre.attackers(t.square, them).includes(s.square)) continue;
+			if (t.type === 'k' || g.isCheck() || !g.attackers(t.square, user).length || valueOf(t.type) > valueOf(s.type)) found.push(t.square);
+		}
+	}
+	// a check from the uncovered piece is the means; the other piece it opens onto is what's won (the f8 rook)
+	return found.find((q) => pieceAt(g, q)!.type !== 'k') ?? found[0] ?? null;
+}
+
+/** Plays UCI moves in turn from `fen`; stops at the first illegal one. */
+function replayLine(fen: string, ucis: string[]) {
+	const out: NonNullable<ReturnType<typeof play>>[] = [];
+	for (const u of ucis) {
+		const m = play(out.at(-1)?.after ?? fen, u);
+		if (!m) break;
+		out.push(m);
+	}
+	return out;
+}
+
 /** The position with the other side to move (en passant cleared), or null when that isn't a legal position. */
 export function passTurn(fen: string): string | null {
 	const f = fen.split(' ');
@@ -375,13 +409,13 @@ export function passTurn(fen: string): string | null {
  * (the piece that moved defended it, and it's loose now), left_piece_undefended (attacked with no defender after).
  * allowed_fork: a safe opponent move now hits two loose pieces, and that fork wasn't there before the move.
  */
-export function detectTactics(before: string, playedUci: string): Tactic[] {
+export function detectTactics(before: string, playedUci: string, replyUcis: string[] = [], nextUci?: string): Tactic[] {
 	const move = play(before, playedUci);
 	if (!move) return [];
 	const user = move.color;
 	const pre = new Chess(before);
 	const post = new Chess(move.after);
-	const found: Record<Exclude<TacticEffect, 'allowed_fork'>, string[]> = { ignored_threat: [], removed_defender: [], left_piece_undefended: [] };
+	const found: Record<Exclude<TacticEffect, 'allowed_fork' | 'allowed_discovered'>, string[]> = { ignored_threat: [], removed_defender: [], left_piece_undefended: [] };
 	for (const square of pieceSquares(post, user)) {
 		if (square === move.to) continue; // the moved piece itself
 		if (threatened(pre, square) && loose(post, square)) found.ignored_threat.push(square);
@@ -391,8 +425,27 @@ export function detectTactics(before: string, playedUci: string): Tactic[] {
 	const out: Tactic[] = [];
 	const passed = passTurn(before);
 	const old = passed ? forks(passed, user) : new Map();
-	const fork = [...forks(move.after, user)].find(([key]) => !old.has(key));
-	if (fork) out.push({ effect: 'allowed_fork', squares: fork[1].squares, move: fork[1].san });
+	// With the engine's reply known, a fork counts only if it is real: the reply hits two pieces from its square, and after the
+	// defence the same piece takes one of them (28.Nf5+ Kh7 29.Nxd4). 25.Nf5 Qb4 26.N7d6+ is not a fork: the blow is the discovery.
+	const line = replyUcis.length ? replayLine(move.after, replyUcis.slice(0, 3)) : [];
+	const now = forks(move.after, user);
+	let fork = line.length ? undefined : [...now].find(([key]) => !old.has(key))?.[1]; // no reply to test: any new fork
+	if (line[0]) {
+		const hit = now.get(`${line[0].from}-${line[0].to}`);
+		if (hit && (!line[2] || (line[2].from === line[0].to && !!line[2].captured && hit.squares.includes(line[2].to)))) fork = hit;
+	}
+	if (fork) out.push({ effect: 'allowed_fork', squares: fork.squares, move: fork.san });
+	else {
+		// a discovered attack: in the move the opponent actually played (25.Nxh6+ opens the f-file onto f8), else in the engine's next two
+		const actual = nextUci ? play(move.after, nextUci) : null;
+		for (const [m, from] of [[actual, move.after], [line[0], move.after], [line[2], line[1]?.after]] as const) {
+			const target = m && from && discovered(from, m, user);
+			if (target) {
+				out.push({ effect: 'allowed_discovered', squares: [target], move: m.san });
+				break;
+			}
+		}
+	}
 	for (const effect of ['ignored_threat', 'removed_defender', 'left_piece_undefended'] as const) if (found[effect].length) out.push({ effect, squares: found[effect] });
 	return out;
 }
@@ -461,7 +514,7 @@ export function detectMoveEffects(before: string, playedUci: string, bestUci: st
 	}
 	const lagging = backRankMinors(pre, user).length > 0 || uncastled(pre, user);
 	if (pre.game.moveNumber() <= 15 && lagging && bestUci && !develops(before, playedUci, user) && develops(before, bestUci, user)) out.push('ignored_development');
-	for (const t of detectTactics(before, playedUci)) out.push(t.effect);
+	for (const t of detectTactics(before, playedUci, replyUci ? [replyUci] : [])) out.push(t.effect);
 	if (tactical) out.push('missed_tactic');
 	return out;
 }
