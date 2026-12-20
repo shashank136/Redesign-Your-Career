@@ -230,7 +230,7 @@ describe('Sämisch–Nimzowitsch 1923, reviewed as White (frozen engine facts)',
 		expect(f.plan!.setup).toEqual([]);
 	});
 
-	it('a trade names the right pieces: your rook for Black\'s rook, offered with the rook\'s own move (22.Qg5, engine facts at 900k nodes)', () => {
+	it('a trade names what is taken and what takes back, from its own moves (22.Qg5, engine facts at 900k nodes)', () => {
 		const f = buildFacts({
 			id: 3,
 			fen: 'r5k1/3q2pp/p2bp3/1b1p3Q/1p1Pp3/6PP/PP1B1rBK/1NR3R1 w - - 0 22',
@@ -246,7 +246,8 @@ describe('Sämisch–Nimzowitsch 1923, reviewed as White (frozen engine facts)',
 				'a3 a5 Bf4 Bd3 b3 Rf8 Kh1 Be2 Qh4 bxa3 Nc3'.split(' '),
 			],
 		});
-		expect(ruleReview(f, 'w').plan).toBe("Plan: put your dark bishop on the e5 outpost (d2→e5), and trade your g1 rook for Black's rook (…Rf8xf1+ Rc1xf1). Where to play: the centre and the kingside (e5 and f1).");
+		// …Rf8xf1+ takes the rook on f1, Rc1xf1 takes back: no "g1 rook", no "f8 rook" that isn't in the moves
+		expect(ruleReview(f, 'w').plan).toBe('Plan: put your dark bishop on the e5 outpost (d2→e5), and trade rooks on f1 (…Rf8xf1+ takes your f1 rook, Rc1xf1 takes back). Where to play: the centre and the kingside (e5 and f1).');
 	});
 
 	it('"stops" only an idea the opponent already had: …h6 kicks the queen only because 22.Qg5 put it on g5', () => {

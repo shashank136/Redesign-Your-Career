@@ -262,11 +262,15 @@ function groupClause(g: Theme[], plan: Plan, fen: string, user: Color): { text: 
 		const offer = gave !== piece ? san(trade, gave, mineType) : (line[trade.ply]?.san ?? bare(trade.moves.split(' ')[0]));
 		const bad = badBishopSquares(fen, user).includes(piece);
 		if (bad) return { text: `trade off ${pieceWords(fen, piece, true)} with ${offer}`, aim: took };
-		// the exchange itself names the squares: "trade your g1 rook for Black's rook (…Rf8xf1+ Rc1xf1)"; a quiet move that offers it comes first
-		const on = /x([a-h][1-8])/.exec(trade.moves)![1];
-		const who = mineType === 'b' ? pieceWords(fen, piece) : `your ${piece} ${PIECE[mineType]}`;
-		const offered = /x/.test(offer) || offer === bare(trade.moves.split(' ')[0]) ? '' : `${offer}, then `;
-		return { text: `trade ${who} for ${them}'s ${PIECE[theirType]} (${offered}${trade.moves})`, aim: on };
+		// named from the exchange's own moves: who takes what on which square, and who takes back
+		// "trade rooks on f1 (…Rf8xf1+ takes your f1 rook, Rc1xf1 takes back)"; a quiet move that offers it comes first
+		const [take, back] = trade.moves.split(' ');
+		const on = /x([a-h][1-8])/.exec(take)![1];
+		const theirsFirst = take.startsWith('…');
+		const lost = theirsFirst ? `your ${on} ${PIECE[mineType]}` : `${them}'s ${on} ${PIECE[theirType]}`;
+		const what = mineType === theirType ? `${PIECE[mineType]}s on ${on}` : `your ${PIECE[mineType]} for ${them}'s ${PIECE[theirType]} on ${on}`;
+		const offered = /x/.test(offer) || offer === bare(take) ? '' : `${offer}, then `;
+		return { text: `trade ${what} (${offered}${take} takes ${lost}, ${back} takes back)`, aim: on };
 	}
 	const t = g[0];
 	const end = t.squares.at(-1)!;

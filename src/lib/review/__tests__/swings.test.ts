@@ -72,12 +72,16 @@ describe('findSwings', () => {
 		expect(Object.values(drops).reduce((a, b) => a + b, 0)).toBeLessThan(SLIDE_DROP);
 	});
 
-	it('a lost position is no turning point: a big drop from under DECIDED_LOW (20%) gets no card', () => {
+	it('a lost position is no turning point: a big drop from under DECIDED_LOW (27%) gets no card', () => {
 		const p = plies(SAMISCH_GAME);
 		// 23.Kh1 from −4.2 (17.6%) to −9.0: a big drop, but the game was already lost
 		const { swings } = findSwings(p, evalsFor(p, { ...SAMISCH_MARKS, 44: -420, 45: -900 }), 'w');
 		expect(winPercent(-420)).toBeLessThan(DECIDED_LOW);
 		expect(swings.map((s) => s.ply.moveNumber)).not.toContain(23);
+		// 22.Qg5 as the browser's engine sees it, −2.81 → −4.14 (26% → 18%): a big drop, but under the cutoff, so no card
+		const qg5 = findSwings(p, evalsFor(p, { ...SAMISCH_MARKS, 42: -281, 43: -414 }), 'w').swings;
+		expect(winPercent(-281)).toBeLessThan(DECIDED_LOW);
+		expect(qg5.map((s) => s.ply.moveNumber)).not.toContain(22);
 	});
 
 	it('Opera game (Black): no drop of 8+ in a live position gives the single closest one', () => {
