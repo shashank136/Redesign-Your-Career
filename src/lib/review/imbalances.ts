@@ -379,17 +379,6 @@ function discovered(fen: string, reply: { from: string; to: string; after: strin
 	return found.find((q) => pieceAt(g, q)!.type !== 'k') ?? found[0] ?? null;
 }
 
-/** Plays UCI moves in turn from `fen`; stops at the first illegal one. */
-function replayLine(fen: string, ucis: string[]) {
-	const out: NonNullable<ReturnType<typeof play>>[] = [];
-	for (const u of ucis) {
-		const m = play(out.at(-1)?.after ?? fen, u);
-		if (!m) break;
-		out.push(m);
-	}
-	return out;
-}
-
 /** The position with the other side to move (en passant cleared), or null when that isn't a legal position. */
 export function passTurn(fen: string): string | null {
 	const f = fen.split(' ');
@@ -425,26 +414,13 @@ export function detectTactics(before: string, playedUci: string, replyUcis: stri
 	const out: Tactic[] = [];
 	const passed = passTurn(before);
 	const old = passed ? forks(passed, user) : new Map();
-	// With the engine's reply known, a fork counts only if it is real: the reply hits two pieces from its square, and after the
-	// defence the same piece takes one of them (28.Nf5+ Kh7 29.Nxd4). 25.Nf5 Qb4 26.N7d6+ is not a fork: the blow is the discovery.
-	const line = replyUcis.length ? replayLine(move.after, replyUcis.slice(0, 3)) : [];
+	// With the engine's reply known, only that reply counts: the refutation, not some other fork on the board (nor the game's move)
+	const reply = replyUcis[0] ? play(move.after, replyUcis[0]) : null;
 	const now = forks(move.after, user);
-	let fork = line.length ? undefined : [...now].find(([key]) => !old.has(key))?.[1]; // no reply to test: any new fork
-	if (line[0]) {
-		const hit = now.get(`${line[0].from}-${line[0].to}`);
-		if (hit && (!line[2] || (line[2].from === line[0].to && !!line[2].captured && hit.squares.includes(line[2].to)))) fork = hit;
-	}
+	const fork = reply ? now.get(`${reply.from}-${reply.to}`) : [...now].find(([key]) => !old.has(key))?.[1];
+	const target = !fork && reply ? discovered(move.after, reply, user) : null;
 	if (fork) out.push({ effect: 'allowed_fork', squares: fork.squares, move: fork.san });
-	else {
-		// a discovered attack in the opponent's next two moves
-		for (const [i, m] of [line[0], line[2]].entries()) {
-			const target = m && discovered(i ? line[1].after : move.after, m, user);
-			if (target) {
-				out.push({ effect: 'allowed_discovered', squares: [target], move: m.san });
-				break;
-			}
-		}
-	}
+	else if (target) out.push({ effect: 'allowed_discovered', squares: [target], move: reply!.san });
 	for (const effect of ['ignored_threat', 'removed_defender', 'left_piece_undefended'] as const) if (found[effect].length) out.push({ effect, squares: found[effect] });
 	return out;
 }
