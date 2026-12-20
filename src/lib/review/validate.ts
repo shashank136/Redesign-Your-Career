@@ -27,8 +27,8 @@ const moves = (v: unknown, max: number): v is string[] => Array.isArray(v) && v.
 
 function position(v: unknown, side: Color): PositionInput | null {
 	// the opponent's idea and the plan lines are optional, so a page from before they existed still gets its review
-	if (!isObj(v) || !BASE_KEYS.every((k) => k in v) || !Object.keys(v).every((k) => [...BASE_KEYS, 'idea', 'planLines'].includes(k))) return null;
-	const { id, fen, played, line, reply, evalBefore, evalAfter, idea = [], planLines = [] } = v;
+	if (!isObj(v) || !BASE_KEYS.every((k) => k in v) || !Object.keys(v).every((k) => [...BASE_KEYS, 'idea', 'planLines', 'next'].includes(k))) return null;
+	const { id, fen, played, line, reply, evalBefore, evalAfter, idea = [], planLines = [], next } = v;
 	if (!Number.isInteger(id) || (id as number) < 1 || (id as number) > MAX_POSITIONS) return null;
 	if (!shortString(fen, 100) || !shortString(played, 10) || !isEval(evalBefore) || !isEval(evalAfter)) return null;
 	if (!Array.isArray(line) || line.length < 1 || line.length > MAX_LINE || !line.every((m) => shortString(m, 10))) return null;
@@ -39,12 +39,13 @@ function position(v: unknown, side: Color): PositionInput | null {
 		return null;
 	}
 	if (!playLine(fen, [played]) || !playLine(fen, line) || !playLine(fen, [played, ...reply])) return null;
+	if (next !== undefined && (!shortString(next, 10) || !playLine(fen, [played, next]))) return null;
 	if (!moves(idea, MAX_IDEA) || !Array.isArray(planLines) || planLines.length > MAX_PLAN_LINES || !planLines.every((l) => moves(l, PLAN_PLIES) && l.length > 0)) return null;
 	// the idea is played from the same position with the opponent to move; there is none when the user is in check
 	const passed = ideaFen(fen);
 	if (idea.length && (!passed || !playLine(passed, idea))) return null;
 	if (!planLines.every((l) => playLine(fen, l))) return null;
-	return { id: id as number, fen, played, line: line as string[], reply: reply as string[], evalBefore, evalAfter, idea, planLines: planLines as string[][] };
+	return { id: id as number, fen, played, line: line as string[], reply: reply as string[], evalBefore, evalAfter, idea, planLines: planLines as string[][], ...(next ? { next: next as string } : {}) };
 }
 
 /** The parsed request, or null for anything that isn't exactly the expected chess facts. */

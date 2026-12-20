@@ -25,6 +25,8 @@ export interface PositionInput {
 	line: string[];
 	/** the engine's line after the move played (the opponent's best reply first), SAN; empty when the game is over */
 	reply: string[];
+	/** the opponent's move actually played next in the game, SAN; missing at the game's last move */
+	next?: string;
 	/** centipawns from the user's point of view, before and after the move played */
 	evalBefore: number;
 	evalAfter: number;
@@ -111,7 +113,7 @@ export function buildFacts(input: PositionInput): PositionFacts {
 		tag,
 		imbalances: detectImbalances(input.fen, side),
 		effects: detectMoveEffects(input.fen, played.uci[0], line.uci[0], tag === 'tactical', reply.uci[0]),
-		tactics: detectTactics(input.fen, played.uci[0], reply.uci),
+		tactics: detectTactics(input.fen, played.uci[0], reply.uci, input.next ? playLine(input.fen, [input.played, input.next])?.uci[1] : undefined),
 		idea: idea?.san ?? [],
 		planLines: lines.map((l) => l!.san),
 		ideaText: idea ? describeIdea(passed!, idea.uci) : null,
@@ -138,7 +140,7 @@ function slideMoves(slide?: PositionInput['slide']): string[] {
 }
 
 /** The input for a turning point found in the browser; null when the engine gave no line. */
-export function swingInput(swing: Swing, id: number): PositionInput | null {
+export function swingInput(swing: Swing, id: number, next?: string): PositionInput | null {
 	const line = lineToSan(swing.ply.before, swing.before.pv.slice(0, MAX_LINE));
 	if (!line.length) return null;
 	const reply = lineToSan(swing.ply.after, swing.after.pv.slice(0, MAX_LINE));
@@ -147,5 +149,5 @@ export function swingInput(swing: Swing, id: number): PositionInput | null {
 	const planLines = (swing.lines ?? []).slice(0, MAX_PLAN_LINES).map((l) => lineToSan(swing.ply.before, l.slice(0, PLAN_PLIES))).filter((l) => l.length);
 	const s = swing.slide;
 	const slide = s ? { slide: { from: s.first.before, moves: lineToSan(s.first.before, s.moves), evalStart: s.startCp, evalEnd: s.endCp } } : {};
-	return { id, fen: swing.ply.before, played: swing.ply.san, line, reply, evalBefore: swing.before.cp, evalAfter: -swing.after.cp, idea, planLines, ...slide };
+	return { id, fen: swing.ply.before, played: swing.ply.san, line, reply, ...(next ? { next } : {}), evalBefore: swing.before.cp, evalAfter: -swing.after.cp, idea, planLines, ...slide };
 }

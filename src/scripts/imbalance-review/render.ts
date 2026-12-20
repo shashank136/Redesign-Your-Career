@@ -101,7 +101,7 @@ export function renderResults(
 	const moves = gameMoves(result.plies);
 
 	for (const swing of result.swings) {
-		const input = swingInput(swing, positions.length + 1);
+		const input = swingInput(swing, positions.length + 1, result.plies[swing.ply.index + 1]?.san);
 		if (!input) continue;
 		const f = buildFacts(input);
 		positions.push(f);
