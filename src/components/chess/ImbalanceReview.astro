@@ -9,17 +9,21 @@ import BoardSvg from './BoardSvg.astro';
 interface Props {
 	/** On its own page (/tools/chess-game-review/): the title is the page's h1 and there is no "full page" link. */
 	page?: boolean;
+	/** The owner's signed-in page (/me/chess-game-review/): the AI step goes to /api/me/review, no Turnstile. */
+	owner?: boolean;
 }
-const { page = false } = Astro.props;
+const { page = false, owner = false } = Astro.props;
 const Title = page ? 'h1' : 'h2';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-// Turnstile (the bot check before the optional AI polish) is allowed on this page only.
-Astro.csp?.insertScriptResource('https://challenges.cloudflare.com');
-Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
+// Turnstile (the bot check before the optional AI polish) is allowed on this page only; the owner's page needs none.
+if (!owner) {
+	Astro.csp?.insertScriptResource('https://challenges.cloudflare.com');
+	Astro.csp?.insertDirective('frame-src https://challenges.cloudflare.com');
+}
 ---
 
-<section class="ir" aria-labelledby="ir-title">
+<section class="ir" aria-labelledby="ir-title" data-owner={owner ? '' : undefined}>
 	{!page && <p class="kicker">Try it on your own game</p>}
 	<Title id="ir-title">Find the three moments your game turned.</Title>
 	<p class="ir-deck">Paste a game and pick your colour. Stockfish finds where your moves cost the most, and each turning point gets a review built on Silman's imbalances.</p>

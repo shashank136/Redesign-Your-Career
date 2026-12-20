@@ -3,7 +3,8 @@
 // rule-based review.
 import { buildFacts } from './review/facts';
 import { buildPrompt } from './review/prompt';
-import { MAX_BODY, parseAiReviews, parseReviewRequest } from './review/validate';
+import type { Review } from './review/templates';
+import { MAX_BODY, parseAiReviews, parseReviewRequest, type ReviewRequest } from './review/validate';
 
 export interface KV {
 	get(key: string): Promise<string | null>;
@@ -20,6 +21,8 @@ export interface ReviewEnv {
 	WORKERS_AI_MODEL?: string;
 	AI_DAILY_GLOBAL_CAP?: string;
 	AI_DAILY_PER_IP?: string;
+	/** the signed-in owner's own daily AI reviews (/api/me/review), counted apart from the public cap */
+	AI_DAILY_OWNER_CAP?: string;
 	REVIEW_KV?: KV;
 }
 
@@ -31,10 +34,12 @@ const TWO_DAYS = 2 * 24 * 60 * 60;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 /** One line per outcome for Workers Logs / `wrangler tail`: codes, statuses and model ids only; never keys, headers or text. */
-const log = (fields: Record<string, unknown>) => console.log(JSON.stringify({ route: 'api/review', ...fields }));
-const fallback = (code: Fallback, status = 200, detail: Record<string, unknown> = {}) => {
-	log({ fallback: code, ...detail });
-	return json({ fallback: code }, status);
+type Log = (fields: Record<string, unknown>) => void;
+const logFor = (route: string): Log => (fields) => console.log(JSON.stringify({ route, ...fields }));
+const log = logFor('api/review');
+const fallback = (code: Fallback, status = 200, detail: Record<string, unknown> = {}, extra: Record<string, unknown> = {}, to: Log = log) => {
+	to({ fallback: code, ...detail });
+	return json({ fallback: code, ...extra }, status);
 };
 
 /** Only free models, so a typo in the config can never cost money. */
@@ -56,6 +61,59 @@ export function reviewConfig(env: ReviewEnv): { enabled: boolean; siteKey: strin
 	return { enabled, siteKey: enabled ? env.TURNSTILE_SITE_KEY! : null };
 }
 
+/** The owner's page: no Turnstile, only a model, the KV counter and the owner's own cap. */
+export function ownerReviewConfig(env: ReviewEnv): { enabled: boolean; cap: number } {
+	const model = !!(env.OPENROUTER_API_KEY && freeModels(env.AI_MODELS).length) || !!workersModel(env);
+	const owner = cap(env.AI_DAILY_OWNER_CAP);
+	return { enabled: !!(model && env.REVIEW_KV && owner), cap: owner };
+}
+
+const ownerKey = (now: Date) => `owner:${now.toISOString().slice(0, 10)}`;
+
+/** GET /api/me/review: whether the AI is on for the owner, and how many of today's owner reviews are left. */
+export async function ownerReviewStatus(env: ReviewEnv, now = new Date()) {
+	const config = ownerReviewConfig(env);
+	if (!config.enabled) return { enabled: false, left: 0, cap: 0 };
+	const used = Number(await env.REVIEW_KV!.get(ownerKey(now))) || 0;
+	return { enabled: true, left: Math.max(0, config.cap - used), cap: config.cap };
+}
+
+/**
+ * POST /api/me/review: the same AI step for the signed-in owner. Only reachable behind Cloudflare Access and guardMe()
+ * (src/middleware.ts; the route refuses again without a user). No Turnstile and no per-IP cap; its own daily counter, which
+ * nothing on /api/review reads or writes, and it does not count toward the public cap.
+ */
+export async function handleOwnerReview(request: Request, env: ReviewEnv, fetcher: typeof fetch = fetch, now = new Date()): Promise<Response> {
+	const olog = logFor('api/me/review');
+	if (request.headers.get('origin') !== new URL(request.url).origin) return json({ error: 'forbidden' }, 403);
+	const config = ownerReviewConfig(env);
+	if (!config.enabled) return fallback('ai_off', 200, {}, {}, olog);
+	const input = await readInput(request, true);
+	if (input instanceof Response) return input;
+	const kv = env.REVIEW_KV!;
+	const key = ownerKey(now);
+	const used = Number(await kv.get(key)) || 0;
+	if (used >= config.cap) return fallback('quota', 200, { cap: 'owner' }, { left: 0, cap: config.cap }, olog);
+	await kv.put(key, String(used + 1), { expirationTtl: TWO_DAYS });
+	const left = { left: config.cap - used - 1, cap: config.cap };
+	const body = await polishCards(input, env, fetcher, olog);
+	return 'fallback' in body ? fallback(body.fallback, 200, body.detail, left, olog) : json({ ...body, ...left });
+}
+
+/** The request body, parsed and checked, or the refusal. */
+async function readInput(request: Request, owner = false) {
+	const bad = (status: number) => fallback('bad_request', status, {}, {}, logFor(owner ? 'api/me/review' : 'api/review'));
+	const text = await request.text();
+	if (text.length > MAX_BODY) return bad(413);
+	let body: unknown;
+	try {
+		body = JSON.parse(text);
+	} catch {
+		return bad(400);
+	}
+	return parseReviewRequest(body, owner) ?? bad(400);
+}
+
 async function sha256(text: string) {
 	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
 	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
@@ -65,16 +123,8 @@ export async function handleReview(request: Request, env: ReviewEnv, fetcher: ty
 	if (request.headers.get('origin') !== new URL(request.url).origin) return json({ error: 'forbidden' }, 403);
 	if (!reviewConfig(env).enabled) return fallback('ai_off');
 
-	const text = await request.text();
-	if (text.length > MAX_BODY) return fallback('bad_request', 413);
-	let body: unknown;
-	try {
-		body = JSON.parse(text);
-	} catch {
-		return fallback('bad_request', 400);
-	}
-	const input = parseReviewRequest(body);
-	if (!input) return fallback('bad_request', 400);
+	const input = await readInput(request);
+	if (input instanceof Response) return input;
 
 	const ip = request.headers.get('cf-connecting-ip') ?? '';
 	const verify = await fetcher(SITEVERIFY, { method: 'POST', body: new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY!, response: input.token, remoteip: ip }) }).catch(() => null);
@@ -90,9 +140,15 @@ export async function handleReview(request: Request, env: ReviewEnv, fetcher: ty
 	if (ipCount >= cap(env.AI_DAILY_PER_IP)) return fallback('quota', 200, { cap: 'ip' });
 	if (globalCount >= cap(env.AI_DAILY_GLOBAL_CAP)) return fallback('quota', 200, { cap: 'global' });
 
+	await Promise.all([kv.put(ipKey, String(ipCount + 1), { expirationTtl: TWO_DAYS }), kv.put(globalKey, String(globalCount + 1), { expirationTtl: TWO_DAYS })]);
+	const body = await polishCards(input, env, fetcher, log);
+	return 'fallback' in body ? fallback(body.fallback, 200, body.detail) : json(body);
+}
+
+/** The AI step shared by both routes: the server-built prompt, Workers AI then the free models, and the per-card move checks. */
+async function polishCards(input: ReviewRequest, env: ReviewEnv, fetcher: typeof fetch, log: Log): Promise<{ fallback: Fallback; detail?: Record<string, unknown> } | { provider: string; reviews: ({ id: number } & Review)[] }> {
 	const facts = input.positions.map(buildFacts);
 	const { system, user } = buildPrompt({ side: input.side, positions: facts }, true);
-	await Promise.all([kv.put(ipKey, String(ipCount + 1), { expirationTtl: TWO_DAYS }), kv.put(globalKey, String(globalCount + 1), { expirationTtl: TWO_DAYS })]);
 	// one model at a time, fastest first: each gets START_MS to start answering, all of them TOTAL_MS
 	const deadline = Date.now() + TOTAL_MS;
 	let answer: string | null = null;
@@ -114,14 +170,14 @@ export async function handleReview(request: Request, env: ReviewEnv, fetcher: ty
 		}
 		busy ||= tried.outcome === 'no_start' || tried.outcome === 'cut' || tried.outcome === 'http_429';
 	}
-	if (answer === null) return fallback(busy ? 'ai_busy' : 'ai_error');
+	if (answer === null) return { fallback: busy ? 'ai_busy' : 'ai_error' };
 	const checked = parseAiReviews(answer, facts);
-	if (typeof checked === 'string') return fallback('failed_checks', 200, { reason: checked });
+	if (typeof checked === 'string') return { fallback: 'failed_checks', detail: { reason: checked } };
 	// card, check and move only: never the AI's text
 	for (const f of checked.failed) log({ card: f.id, check: f.check, ...(f.move ? { move: f.move } : {}) });
-	if (!checked.reviews.size) return fallback('failed_checks');
+	if (!checked.reviews.size) return { fallback: 'failed_checks' };
 	log({ ok: true, provider, cards: checked.reviews.size, of: facts.length });
-	return json({ provider, reviews: [...checked.reviews].map(([id, review]) => ({ id, ...review })) });
+	return { provider, reviews: [...checked.reviews].map(([id, review]) => ({ id, ...review })) };
 }
 
 /** How long a model may take to start answering, and the whole AI step. */

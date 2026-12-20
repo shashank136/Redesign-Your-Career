@@ -31,7 +31,7 @@ export default defineConfig({
 			styleDirective: { resources: ["'self'", { resource: "'unsafe-inline'", kind: 'attribute' }] },
 		},
 	},
-	integrations: [mdx(), sitemap({ filter: (page) => !page.endsWith('/now/'), customPages: ['https://themindtrail.com/expeditions/'] })],
+	integrations: [mdx(), sitemap({ filter: (page) => !page.endsWith('/now/') && !new URL(page).pathname.startsWith('/me/'), customPages: ['https://themindtrail.com/expeditions/'] })],
 	fonts: [
 		{
 			provider: fontProviders.google(),

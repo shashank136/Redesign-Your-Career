@@ -48,16 +48,17 @@ function position(v: unknown, side: Color): PositionInput | null {
 }
 
 /** The parsed request, or null for anything that isn't exactly the expected chess facts. */
-export function parseReviewRequest(body: unknown): ReviewRequest | null {
-	if (!isObj(body) || !onlyKeys(body, ['side', 'token', 'positions'])) return null;
-	const { side, token, positions } = body;
-	if ((side !== 'w' && side !== 'b') || !shortString(token, 2048)) return null;
+export function parseReviewRequest(body: unknown, owner = false): ReviewRequest | null {
+	// the owner's page (/api/me/review) is signed in by Cloudflare Access and sends no Turnstile token
+	if (!isObj(body) || !onlyKeys(body, owner ? ['side', 'positions'] : ['side', 'token', 'positions'])) return null;
+	const { side, token = '', positions } = body;
+	if ((side !== 'w' && side !== 'b') || (!owner && !shortString(token, 2048))) return null;
 	if (!Array.isArray(positions) || positions.length < 1 || positions.length > MAX_POSITIONS) return null;
 	const out = positions.map((p) => position(p, side));
 	if (out.some((p) => !p)) return null;
 	const ids = new Set(out.map((p) => p!.id));
 	if (ids.size !== out.length) return null;
-	return { side, token, positions: out as PositionInput[] };
+	return { side, token: token as string, positions: out as PositionInput[] };
 }
 
 // Text that is unmistakably a move: castling, piece moves, pawn captures, promotions, and numbered pawn moves ("18.e4").
