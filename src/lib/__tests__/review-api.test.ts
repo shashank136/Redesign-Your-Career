@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { freeModels, handleReview, reviewConfig, type KV, type ReviewEnv } from '../review-api';
+import { freeModels, handleReview, reviewConfig, START_MS, TOTAL_MS, type KV, type ReviewEnv } from '../review-api';
 import { buildFacts, swingInput } from '../review/facts';
 import { parseGame } from '../review/game';
 import { promptFacts } from '../review/prompt';
@@ -33,13 +33,20 @@ const ENV = (over: Partial<ReviewEnv> = {}): ReviewEnv => ({
 });
 
 /** A fetch stand-in: Turnstile says `human`, OpenRouter answers `ai` (a status or the content string). */
+/** OpenRouter's streamed answer: a keep-alive comment, the content in two chunks, the finish reason, [DONE]. */
+function stream(content: string, finish = 'stop') {
+	const half = Math.floor(content.length / 2);
+	const chunks = [': OPENROUTER PROCESSING', ...[content.slice(0, half), content.slice(half)].map((c) => `data: ${JSON.stringify({ choices: [{ delta: { content: c } }] })}`), `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: finish }] })}`, 'data: [DONE]'];
+	return new Response(chunks.map((c) => `${c}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
+}
+
 function upstream(ai: number | string = JSON.stringify({ positions: [{ id: 1, ...REVIEW }] }), human = true) {
 	const calls: { url: string; init: RequestInit }[] = [];
 	const f = (async (url: string, init: RequestInit) => {
 		calls.push({ url, init });
 		if (url.includes('siteverify')) return Response.json({ success: human });
 		if (typeof ai === 'number') return new Response('upstream error body with ' + SECRET, { status: ai });
-		return Response.json({ choices: [{ message: { content: ai } }] });
+		return stream(ai);
 	}) as unknown as typeof fetch;
 	return { f, calls, ai: () => calls.filter((c) => c.url.includes('openrouter')) };
 }
@@ -48,6 +55,13 @@ const post = (body: unknown = BODY, origin = 'https://themindtrail.com', ip = '2
 	new Request('https://themindtrail.com/api/review', { method: 'POST', headers: { origin, 'cf-connecting-ip': ip }, body: typeof body === 'string' ? body : JSON.stringify(body) });
 
 const NOW = new Date('2026-12-18T12:00:00Z');
+
+/** A parse result in short: the whole-answer reason, else the first failing card ("card2:move:plan:Nf2"), else "ok". */
+function reason(r: ReturnType<typeof parseAiReviews>): string {
+	if (typeof r === 'string') return r;
+	const f = r.failed[0];
+	return f ? `card${f.id}:${f.check}${f.move ? `:${f.move}` : ''}` : 'ok';
+}
 
 describe('config', () => {
 	it('keeps only :free models', () => {
@@ -124,21 +138,21 @@ describe('the plan and the opponent\'s idea: only moves cross the wire, the serv
 	const answer = (two: Partial<typeof REVIEW>, one: Partial<typeof REVIEW> = {}) => JSON.stringify({ positions: [{ id: 1, ...REVIEW, ...one }, { id: 2, headline: 'You played on the wrong wing', imbalances: 'Your pawns point to the queenside.', plan: 'Play on the queenside: b4, then bxc5 opens the b-file.', miss: 'g4 weakened your king.', better: 'Be3 was better.', rule: 'Play where your pawns point.', ...two }] });
 
 	it('allows moves per position: a move from card 2\'s plan lines is refused in card 1', () => {
-		expect(parseAiReviews(answer({}), facts())).toBeInstanceOf(Map);
-		expect(parseAiReviews(answer({}, { miss: 'Bxd7 removed the bad bishop; Nf2 was the idea.' }), facts())).toBe('move:card1:miss:Nf2');
-		expect(parseAiReviews(answer({ miss: 'g4 ignored f5; Nf2 was the idea.' }), facts())).toBeInstanceOf(Map);
+		expect(reason(parseAiReviews(answer({}), facts()))).toBe('ok');
+		expect(reason(parseAiReviews(answer({}, { miss: 'Bxd7 removed the bad bishop; Nf2 was the idea.' }), facts()))).toBe('card1:move:miss:Nf2');
+		expect(reason(parseAiReviews(answer({ miss: 'g4 ignored f5; Nf2 was the idea.' }), facts()))).toBe('ok');
 	});
 
 	it('keeps the plan: Plan text moves only from the consensus line, and the break still named', () => {
-		expect(parseAiReviews(answer({ plan: 'Play Nf2 and then bxc5 on the queenside.' }), facts())).toBe('move:card2:plan:Nf2');
-		expect(parseAiReviews(answer({ plan: 'Play Be3 and keep the pieces on.' }), facts())).toBe('plan:card2:dropped:pawn_break');
+		expect(reason(parseAiReviews(answer({ plan: 'Play Nf2 and then bxc5 on the queenside.' }), facts()))).toBe('card2:move:plan:Nf2');
+		expect(reason(parseAiReviews(answer({ plan: 'Play Be3 and keep the pieces on.' }), facts()))).toBe('card2:plan_dropped:pawn_break');
 	});
 
 	it('a route named by any square it goes to counts as kept ("with Bf4" for d2-f4-d6); dropping it is still refused', () => {
 		const e4 = [buildFacts(SAMISCH_E4)];
-		const plan = (text: string) => parseAiReviews(JSON.stringify({ positions: [{ id: 1, ...REVIEW, better: 'Bf3 was better.', miss: 'e4 opened the f-file.', plan: text }] }), e4);
-		expect(plan("Trade off your bad dark bishop with Bf4, and cover e4 with Bf3 before Black's knight gets there.")).toBeInstanceOf(Map);
-		expect(plan('Cover e4 with Bf3 and wait.')).toBe('plan:card1:dropped:piece_route');
+		const plan = (text: string) => reason(parseAiReviews(JSON.stringify({ positions: [{ id: 1, ...REVIEW, better: 'Bf3 was better.', miss: 'e4 opened the f-file.', plan: text }] }), e4));
+		expect(plan("Trade off your bad dark bishop with Bf4, and cover e4 with Bf3 before Black's knight gets there.")).toBe('ok');
+		expect(plan('Cover e4 with Bf3 and wait.')).toBe('card1:plan_dropped:piece_route');
 	});
 
 	it('the largest request (3 turning points, every line at its limit, the longest token) stays under 8 KB', () => {
@@ -184,13 +198,13 @@ describe("the reader's game: what made the AI fail, now fixed", () => {
 	const r = (id: number, miss: string) => ({ id, headline: 'A loose piece', imbalances: 'White has more space.', plan: 'Count attackers first.', miss, better: 'Look again.', rule: 'Check loose pieces.' });
 	const answer = JSON.stringify({ positions: [r(1, 'After Qf6, 17.Nxd5 hits your queen and bishop.'), r(2, 'After c5, 19.Nxd5 wins a pawn.'), r(3, 'After cxd4, 20.Nxb4 wins your bishop.')] });
 	it('naming the refutation is allowed (was move:miss:Nxd5)', () => {
-		expect(parseAiReviews(answer, facts())).toBeInstanceOf(Map);
+		expect(reason(parseAiReviews(answer, facts()))).toBe('ok');
 	});
 	it('a sentence before the JSON is fine (was not_json)', () => {
-		expect(parseAiReviews('Here is the review:\n' + answer, facts())).toBeInstanceOf(Map);
+		expect(reason(parseAiReviews('Here is the review:\n' + answer, facts()))).toBe('ok');
 	});
 	it('a move outside played, best, line and reply is still rejected', () => {
-		expect(parseAiReviews(answer.replace('20.Nxb4', '20.Nc7'), facts())).toBe('move:card3:miss:Nc7');
+		expect(reason(parseAiReviews(answer.replace('20.Nxb4', '20.Nc7'), facts()))).toBe('card3:move:miss:Nc7');
 	});
 	it('the prompt gives the AI the reply line and the loose pieces', () => {
 		const p = promptFacts({ side: 'b', positions: facts() }).positions[0];
@@ -205,23 +219,23 @@ describe('parseAiReviews', () => {
 		expect(movesIn('Plant a knight on e5, then 19.Qxb5+ or O-O; exd5 and 20...e4 too')).toEqual(['Qxb5', 'O-O', 'exd5', 'e4']);
 	});
 	it('accepts the schema with only the played, best and line moves', () => {
-		expect((parseAiReviews(answer({}), facts) as Map<number, unknown>).get(1)).toEqual(REVIEW);
-		expect(parseAiReviews('```json\n' + answer({}) + '\n```', facts)).toBeInstanceOf(Map);
+		expect((parseAiReviews(answer({}), facts) as { reviews: Map<number, unknown> }).reviews.get(1)).toEqual(REVIEW);
+		expect(reason(parseAiReviews('```json\n' + answer({}) + '\n```', facts))).toBe('ok');
 	});
 	it.each([
-		['an illegal move', { better: '18.Nxf7 wins.' }, 'move:card1:better:Nxf7'],
-		['a legal move not in the facts', { better: '18.Bd3 was better.' }, 'move:card1:better:Bd3'],
-		['a numbered pawn move not in the facts', { plan: 'Play 18.h3 first.' }, 'move:card1:plan:h3'],
-		['an extra key', { verdict: 'bad' }, 'schema_keys'],
-		['an empty field', { rule: '' }, 'length:rule:0'],
-		['a long headline', { headline: 'x'.repeat(81) }, 'length:headline:81'],
-	])('rejects %s', (_, r, reason) => {
-		expect(parseAiReviews(answer(r), facts)).toBe(reason);
+		['an illegal move', { better: '18.Nxf7 wins.' }, 'card1:move:better:Nxf7'],
+		['a legal move not in the facts', { better: '18.Bd3 was better.' }, 'card1:move:better:Bd3'],
+		['a numbered pawn move not in the facts', { plan: 'Play 18.h3 first.' }, 'card1:move:plan:h3'],
+		['an extra key', { verdict: 'bad' }, 'card1:schema_keys'],
+		['an empty field', { rule: '' }, 'card1:length:rule'],
+		['a long headline', { headline: 'x'.repeat(81) }, 'card1:length:headline'],
+	])('rejects %s', (_, r, why) => {
+		expect(reason(parseAiReviews(answer(r), facts))).toBe(why);
 	});
 	it('rejects wrong ids, missing positions and non-JSON', () => {
-		expect(parseAiReviews(JSON.stringify({ positions: [{ id: 2, ...REVIEW }] }), facts)).toBe('bad_id');
-		expect(parseAiReviews(JSON.stringify({ positions: [] }), facts)).toBe('schema');
-		expect(parseAiReviews('Sure! Here is your review', facts)).toBe('not_json');
+		expect(reason(parseAiReviews(JSON.stringify({ positions: [{ id: 2, ...REVIEW }] }), facts))).toBe('card1:missing');
+		expect(reason(parseAiReviews(JSON.stringify({ positions: [] }), facts))).toBe('card1:missing');
+		expect(reason(parseAiReviews('Sure! Here is your review', facts))).toBe('not_json');
 	});
 });
 
@@ -262,11 +276,12 @@ describe('POST /api/review', () => {
 		expect(call.url).toBe('https://openrouter.ai/api/v1/chat/completions');
 		expect((call.init.headers as Record<string, string>).authorization).toBe(`Bearer ${SECRET}`);
 		const sent = JSON.parse(String(call.init.body));
-		expect(sent.models).toEqual(['z-ai/glm-5.3:free', 'google/gemma-4-31b-it:free']);
+		// one model at a time (the first in the list), streamed, with room for one card
+		expect([sent.model, sent.models, sent.stream]).toEqual(['z-ai/glm-5.3:free', undefined, true]);
 		expect(sent.response_format).toEqual({ type: 'json_object' });
-		expect(sent.max_tokens).toBe(6000); // the free models reason first; 1200 once ran out before any answer
+		expect(sent.max_tokens).toBe(1000);
 		expect(sent.reasoning).toEqual({ effort: 'low', exclude: true });
-		expect(sent.messages[1].content).toContain('"played": "Bxd7"');
+		expect(sent.messages[1].content).toContain('"played":"Bxd7"');
 		expect(sent.messages[1].content).not.toContain('tok');
 	});
 
@@ -293,7 +308,7 @@ describe('POST /api/review', () => {
 	});
 
 	it('maps upstream failures without leaking their bodies', async () => {
-		for (const [status, code] of [[429, 'quota'], [500, 'ai_error'], [401, 'ai_error']] as const) {
+		for (const [status, code] of [[429, 'ai_busy'], [500, 'ai_error'], [401, 'ai_error']] as const) {
 			const text = await (await handleReview(post(), ENV(), upstream(status).f, NOW)).text();
 			expect(JSON.parse(text)).toEqual({ fallback: code });
 			expect(text).not.toContain(SECRET);
@@ -316,7 +331,10 @@ describe('POST /api/review', () => {
 			{ route: 'api/review', fallback: 'bad_request' },
 			{ route: 'api/review', fallback: 'bot_check', siteverify: 200 },
 			{ route: 'api/review', fallback: 'quota', cap: 'global' },
-			expect.objectContaining({ route: 'api/review', fallback: 'quota', upstream: 429 }),
+			// a rate-limited model: the next one is tried, then "busy"
+			{ route: 'api/review', model: 'z-ai/glm-5.3:free', ttfb_ms: expect.any(Number), outcome: 'http_429' },
+			{ route: 'api/review', model: 'google/gemma-4-31b-it:free', ttfb_ms: expect.any(Number), outcome: 'http_429' },
+			{ route: 'api/review', fallback: 'ai_busy' },
 		]);
 		for (const secret of [SECRET, TS_SECRET, 'tok', '203.0.113.7']) expect(lines.join()).not.toContain(secret);
 	});
@@ -329,8 +347,12 @@ describe('POST /api/review', () => {
 		await handleReview(post(), ENV(), upstream(503).f, NOW);
 		spy.mockRestore();
 		expect(lines.map((l) => JSON.parse(l))).toEqual([
-			expect.objectContaining({ route: 'api/review', fallback: 'failed_checks', reason: 'move:card1:better:Nxf7' }),
-			expect.objectContaining({ route: 'api/review', fallback: 'ai_error', upstream: 503 }),
+			{ route: 'api/review', model: 'z-ai/glm-5.3:free', ttfb_ms: expect.any(Number), outcome: 'answered' },
+			{ route: 'api/review', card: 1, check: 'move:better', move: 'Nxf7' },
+			{ route: 'api/review', fallback: 'failed_checks' },
+			{ route: 'api/review', model: 'z-ai/glm-5.3:free', ttfb_ms: expect.any(Number), outcome: 'http_503' },
+			{ route: 'api/review', model: 'google/gemma-4-31b-it:free', ttfb_ms: expect.any(Number), outcome: 'http_503' },
+			{ route: 'api/review', fallback: 'ai_error' },
 		]);
 		expect(lines.join()).not.toContain(SECRET);
 		expect(lines.join()).not.toContain('was better');
@@ -339,5 +361,45 @@ describe('POST /api/review', () => {
 	it('rejects an answer with an illegal move', async () => {
 		const bad = JSON.stringify({ positions: [{ id: 1, ...REVIEW, better: '18.Nxf7 was better.' }] });
 		expect(await (await handleReview(post(), ENV(), upstream(bad).f, NOW)).json()).toEqual({ fallback: 'failed_checks' });
+	});
+
+	it('per card: a card that fails the checks keeps its rule-based text, the others get the AI text', async () => {
+		const two = { ...BODY, positions: [POS, { ...POS, id: 2 }] };
+		const ai = JSON.stringify({ positions: [{ id: 1, ...REVIEW }, { id: 2, ...REVIEW, better: '18.Nxf7 was better.' }] });
+		expect(await (await handleReview(post(two), ENV(), upstream(ai).f, NOW)).json()).toEqual({ reviews: [{ id: 1, ...REVIEW }] });
+	});
+
+	it('a model that does not start within START_MS is dropped for the next one; none starting is "busy"', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		// real async work (hashing the IP, reading streams) runs between the steps of fake time
+		const run = async (ms: number) => {
+			for (let t = 0; t < ms; t += 500) {
+				await new Promise((r) => setImmediate(r));
+				await vi.advanceTimersByTimeAsync(500);
+			}
+		};
+		const calls: string[] = [];
+		const answer = JSON.stringify({ positions: [{ id: 1, ...REVIEW }] });
+		const f = (async (url: string, init: RequestInit) => {
+			if (url.includes('siteverify')) return Response.json({ success: true });
+			const model = JSON.parse(String(init.body)).model;
+			calls.push(model);
+			if (model === 'z-ai/glm-5.3:free') return new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+			return stream(answer);
+		}) as unknown as typeof fetch;
+		const lines: string[] = [];
+		const spy = vi.spyOn(console, 'log').mockImplementation((l: string) => void lines.push(l));
+		const pending = handleReview(post(), ENV(), f, NOW);
+		await run(START_MS + 2_000);
+		expect(await (await pending).json()).toEqual({ reviews: [{ id: 1, ...REVIEW }] });
+		expect(calls).toEqual(['z-ai/glm-5.3:free', 'google/gemma-4-31b-it:free']);
+		expect(JSON.parse(lines[0])).toEqual({ route: 'api/review', model: 'z-ai/glm-5.3:free', ttfb_ms: null, outcome: 'no_start' });
+		// neither starts: busy, within the total budget
+		const silent = (async (url: string, init: RequestInit) => (url.includes('siteverify') ? Response.json({ success: true }) : new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))))) as unknown as typeof fetch;
+		const busy = handleReview(post(), ENV(), silent, NOW);
+		await run(TOTAL_MS + 2_000);
+		expect(await (await busy).json()).toEqual({ fallback: 'ai_busy' });
+		spy.mockRestore();
+		vi.useRealTimers();
 	});
 });

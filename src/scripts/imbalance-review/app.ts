@@ -2,6 +2,8 @@
 // imported only when the reader clicks "Find turning points", so the article doesn't load it otherwise.
 import type { Color } from '../../lib/review/game';
 import type { GameFacts } from '../../lib/review/facts';
+import type { AnalyzeResult } from '../../lib/review/analyze';
+import type { Eval } from '../../lib/review/swings';
 import { fillMoveList, stepper } from '../chess-game';
 import type { Engine } from './engine';
 import type { BoardView } from './render';
@@ -27,6 +29,8 @@ export function initImbalanceReview() {
 	const sideButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-side]')];
 	let side: Color = 'w';
 	let running: AbortController | null = null;
+	/** the opening's quick scores for the graph, cancelled by the next review */
+	let opening: AbortController | null = null;
 	let facts: GameFacts | null = null;
 	/** the game and side of the review on screen, for "Copy link to this review" */
 	let reviewed: { pgn: string; side: Color } | null = null;
@@ -84,6 +88,7 @@ export function initImbalanceReview() {
 	form.addEventListener('submit', async (e) => {
 		e.preventDefault();
 		if (running) return;
+		opening?.abort();
 		error.hidden = true;
 		if (!pgn.value.trim()) return showError('Paste a game in PGN format first.');
 		const user = side;
@@ -120,6 +125,7 @@ export function initImbalanceReview() {
 			status.textContent = 'Rule-based review';
 			const shown = facts;
 			void import('./ai').then((ai) => ai.polish(root, shown, (text) => (status.textContent = text)));
+			void scoreOpening(result, review.fillOpening, startEngine, workerPort);
 		} catch (err) {
 			if ((err as Error).name === 'AbortError') showError('Analysis cancelled.');
 			else showError((err as Error).message || 'Something went wrong while analysing.');
@@ -132,6 +138,26 @@ export function initImbalanceReview() {
 	});
 
 	openShared();
+
+	/** After the cards: the positions the review didn't score (the opening), on their own engine, then into the graph. */
+	async function scoreOpening(result: Extract<AnalyzeResult, { kind: 'done' }>, fill: (r: typeof result, e: (Eval | undefined)[]) => void, start: typeof import('./engine').startEngine, port: typeof import('./engine').workerPort) {
+		const todo = result.plies.map((p, i) => (result.evals[i] ? null : { i, fen: p.before })).filter((x) => x !== null);
+		if (!todo.length) return;
+		opening = new AbortController();
+		const { signal } = opening;
+		const { GO_OPENING } = await import('./engine');
+		let quick: Engine | null = null;
+		try {
+			quick = await start(port(), GO_OPENING, signal);
+			const evals: (Eval | undefined)[] = [];
+			for (const { i, fen } of todo) evals[i] = await quick.evaluate(fen, signal);
+			fill(result, evals);
+		} catch {
+			// cancelled or failed: the graph keeps its line from move 9
+		} finally {
+			quick?.quit();
+		}
+	}
 
 	/**
 	 * Puts the one board into an opened card, on the position before the reader's move, ready to step through the game,

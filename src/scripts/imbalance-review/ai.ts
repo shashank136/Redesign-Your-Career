@@ -14,6 +14,7 @@ export const STATUS: Record<string, string> = {
 	quota: 'Free AI is out for today · showing rule-based review',
 	bot_check: "Couldn't confirm you're not a bot · showing rule-based review",
 	ai_error: 'The free AI is busy or down · showing rule-based review',
+	ai_busy: 'The free AI is busy right now · showing rule-based review',
 	failed_checks: "The AI's answer failed our move checks · showing rule-based review",
 	other: 'Showing rule-based review',
 };
@@ -106,9 +107,11 @@ export async function polish(root: HTMLElement, facts: GameFacts, say: (text: st
 	const data = (await res?.json().catch(() => null)) as { reviews?: ({ id: number } & Review)[]; fallback?: string } | null;
 	if (!current()) return;
 	if (!data?.reviews) return say(res?.status === 429 ? STATUS.quota : (STATUS[data?.fallback ?? ''] ?? STATUS.other));
+	let filled = 0;
 	for (const r of data.reviews) {
 		const card = cards.find((c) => c.dataset.id === String(r.id));
-		if (card) fillReview(card, r);
+		if (card) (fillReview(card, r), filled++);
 	}
-	say(STATUS.done);
+	// a card that failed the checks (or a slow slide, never sent) keeps its rule-based text
+	say(filled === cards.length ? STATUS.done : `AI text on ${filled} of ${cards.length} cards · every move checked by code`);
 }

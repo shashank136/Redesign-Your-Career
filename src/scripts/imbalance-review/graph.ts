@@ -28,7 +28,8 @@ function el<K extends keyof SVGElementTagNameMap>(parent: Element, tag: K, attrs
 	return node;
 }
 
-export function drawGraph(wrap: HTMLElement, scores: (number | null)[], ticks: { n: number; at: number }[], marks: GraphMark[], userName: string, pick: (i: number) => void) {
+export function drawGraph(wrap: HTMLElement, initial: (number | null)[], ticks: { n: number; at: number }[], marks: GraphMark[], userName: string, pick: (i: number) => void) {
+	let scores = initial;
 	const plot = wrap.querySelector<SVGSVGElement>('[data-role="plot"]')!;
 	const dots = wrap.querySelector<SVGSVGElement>('[data-role="dots"]')!;
 	wrap.querySelector('[data-role="graph-you"]')!.textContent = `Your score as ${userName} (pawns)`;
@@ -98,7 +99,12 @@ export function drawGraph(wrap: HTMLElement, scores: (number | null)[], ticks: {
 	draw();
 	let width = plot.parentElement!.clientWidth;
 	observer?.disconnect();
-	if (typeof ResizeObserver === 'undefined') return { select };
+	/** the opening's scores, filled in once their own quick search is done */
+	const setScores = (next: (number | null)[]) => {
+		scores = next;
+		draw();
+	};
+	if (typeof ResizeObserver === 'undefined') return { select, setScores };
 	observer = new ResizeObserver(() => {
 		if (plot.parentElement!.clientWidth === width) return;
 		width = plot.parentElement!.clientWidth;
@@ -106,5 +112,5 @@ export function drawGraph(wrap: HTMLElement, scores: (number | null)[], ticks: {
 	});
 	observer.observe(plot.parentElement!);
 
-	return { select };
+	return { select, setScores };
 }

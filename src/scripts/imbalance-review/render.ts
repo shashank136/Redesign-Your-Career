@@ -6,7 +6,7 @@ import { Chess } from 'chess.js';
 import { drawBoard, type Arrow, type MoveItem, type Step } from '../chess-game';
 import { step, stepSummary } from '../../lib/review/steps';
 import { chipLabel, endingLine, evalChange, formatLine, ideaLine, keyImbalances, patternLine, repeatedIdea, REVIEW_KEYS, ruleReview, type Review } from '../../lib/review/templates';
-import { lineToSan } from '../../lib/review/swings';
+import { lineToSan, type Eval } from '../../lib/review/swings';
 import { moveTicks, userCp, userScores } from '../../lib/review/graph';
 import { drawGraph, type GraphMark } from './graph';
 
@@ -67,6 +67,19 @@ function slideSpan(slide: NonNullable<PositionFacts['slide']>, user: Color): str
 	const n = Number(slide.from.split(' ')[5]);
 	const dot = user === 'w' ? '.' : '...';
 	return `${n}${dot}${slide.moves[0]}–${n + (slide.moves.length - 1) / 2}${dot}${slide.moves.at(-1)}`;
+}
+
+/** The graph on screen and its review, so the opening's scores can be added after the cards. */
+let shown: { graph: ReturnType<typeof drawGraph>; result: Extract<AnalyzeResult, { kind: 'done' }>; user: Color } | null = null;
+
+/**
+ * Adds the opening's scores (a quicker search, for the graph only) to the graph on screen. `opening[i]` is the verdict
+ * before ply i; the review's own scores win where both exist, and turning points never see these.
+ */
+export function fillOpening(result: Extract<AnalyzeResult, { kind: 'done' }>, opening: (Eval | undefined)[]) {
+	if (shown?.result !== result) return; // a newer review replaced it
+	const merged = Array.from({ length: result.plies.length + 1 }, (_, i) => result.evals[i] ?? opening[i]);
+	shown.graph.setScores(userScores(result.plies, merged, shown.user));
 }
 
 export function renderResults(
@@ -167,6 +180,7 @@ export function renderResults(
 		show(i);
 		cards[i].scrollIntoView({ block: 'start' });
 	});
+	shown = { graph, result, user };
 	const show = (i: number) => {
 		graph.select(i);
 		cards.forEach((c, j) => {

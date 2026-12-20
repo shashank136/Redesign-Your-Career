@@ -20,7 +20,7 @@ export interface ReviewEnv {
 	REVIEW_KV?: KV;
 }
 
-export type Fallback = 'ai_off' | 'bot_check' | 'quota' | 'bad_request' | 'ai_error' | 'failed_checks';
+export type Fallback = 'ai_off' | 'bot_check' | 'quota' | 'bad_request' | 'ai_error' | 'ai_busy' | 'failed_checks';
 
 const OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions';
 const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
@@ -84,31 +84,100 @@ export async function handleReview(request: Request, env: ReviewEnv, fetcher: ty
 	if (globalCount >= cap(env.AI_DAILY_GLOBAL_CAP)) return fallback('quota', 200, { cap: 'global' });
 
 	const facts = input.positions.map(buildFacts);
-	const { system, user } = buildPrompt({ side: input.side, positions: facts });
+	const { system, user } = buildPrompt({ side: input.side, positions: facts }, true);
 	await Promise.all([kv.put(ipKey, String(ipCount + 1), { expirationTtl: TWO_DAYS }), kv.put(globalKey, String(globalCount + 1), { expirationTtl: TWO_DAYS })]);
+	// one model at a time, fastest first: each gets START_MS to start answering, all of them TOTAL_MS
+	const deadline = Date.now() + TOTAL_MS;
+	let answer: string | null = null;
+	let busy = false;
+	for (const model of freeModels(env.AI_MODELS)) {
+		if (deadline - Date.now() < 2_000) break;
+		const tried = await ask(fetcher, env.OPENROUTER_API_KEY!, model, system, user, maxTokens(facts.length), deadline);
+		log({ model, ttfb_ms: tried.ttfb, outcome: tried.outcome });
+		if (tried.content !== undefined) {
+			answer = tried.content;
+			break;
+		}
+		busy ||= tried.outcome === 'no_start' || tried.outcome === 'cut' || tried.outcome === 'http_429';
+	}
+	if (answer === null) return fallback(busy ? 'ai_busy' : 'ai_error');
+	const checked = parseAiReviews(answer, facts);
+	if (typeof checked === 'string') return fallback('failed_checks', 200, { reason: checked });
+	// card, check and move only: never the AI's text
+	for (const f of checked.failed) log({ card: f.id, check: f.check, ...(f.move ? { move: f.move } : {}) });
+	if (!checked.reviews.size) return fallback('failed_checks');
+	log({ ok: true, cards: checked.reviews.size, of: facts.length });
+	return json({ reviews: [...checked.reviews].map(([id, review]) => ({ id, ...review })) });
+}
+
+/** How long a model may take to start answering, and the whole AI step. */
+export const START_MS = 15_000;
+export const TOTAL_MS = 44_000;
+/** Room for the answer: six short fields per card (about 450 tokens of JSON), plus a little reasoning the models may still do. */
+export const maxTokens = (cards: number) => 600 * cards + 400;
+
+type Attempt = { ttfb: number | null; outcome: string; content?: string };
+
+/** One model, streamed: the time to its first data chunk, and its whole answer if it finished before `deadline`. */
+async function ask(fetcher: typeof fetch, key: string, model: string, system: string, user: string, max: number, deadline: number): Promise<Attempt> {
 	const started = Date.now();
-	const res = await fetcher(OPENROUTER, {
-		method: 'POST',
-		headers: { authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'content-type': 'application/json', 'HTTP-Referer': 'https://themindtrail.com', 'X-Title': 'The Mindtrail imbalance review' },
-		// The free models all reason before answering, and reasoning counts against max_tokens: keep it short and
-		// leave room for the JSON (1200 tokens once ran out before any answer: finish "length", no content).
-		body: JSON.stringify({
-			models: freeModels(env.AI_MODELS),
-			response_format: { type: 'json_object' },
-			reasoning: { effort: 'low', exclude: true },
-			max_tokens: 6000,
-			messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-		}),
-		signal: AbortSignal.timeout(40_000),
-	}).catch((e: Error) => ({ failed: e?.name === 'TimeoutError' ? 'timeout' : 'unreachable' }) as const);
-	if ('failed' in res) return fallback('ai_error', 200, { upstream: res.failed, ms: Date.now() - started });
-	if (!res.ok) return fallback(res.status === 429 ? 'quota' : 'ai_error', 200, { upstream: res.status, ms: Date.now() - started });
-	let read = 'ok';
-	const data = (await res.json().catch((e: Error) => ((read = e?.name === 'TimeoutError' ? 'timeout' : 'unreadable'), null))) as { model?: unknown; choices?: { finish_reason?: unknown; message?: { content?: unknown } }[] } | null;
-	const content = data?.choices?.[0]?.message?.content;
-	const checked = typeof content === 'string' ? parseAiReviews(content, facts) : 'no_content';
-	const meta = { model: data?.model, finish: data?.choices?.[0]?.finish_reason, body: read, ms: Date.now() - started };
-	if (typeof checked === 'string') return fallback('failed_checks', 200, { reason: checked, ...meta });
-	log({ ok: true, ...meta });
-	return json({ reviews: [...checked].map(([id, review]) => ({ id, ...review })) });
+	const stop = new AbortController();
+	let timer = setTimeout(() => stop.abort(), Math.min(START_MS, deadline - started));
+	let ttfb: number | null = null;
+	try {
+		const res = await fetcher(OPENROUTER, {
+			method: 'POST',
+			headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'HTTP-Referer': 'https://themindtrail.com', 'X-Title': 'The Mindtrail imbalance review' },
+			body: JSON.stringify({
+				model,
+				stream: true,
+				response_format: { type: 'json_object' },
+				reasoning: { effort: 'low', exclude: true },
+				max_tokens: max,
+				messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+			}),
+			signal: stop.signal,
+		});
+		if (!res.ok || !res.body) return { ttfb: Date.now() - started, outcome: `http_${res.status}` };
+		const reader = res.body.getReader();
+		const decoder = new TextDecoder();
+		let buffer = '';
+		let content = '';
+		let finish: unknown = null;
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			buffer += decoder.decode(value, { stream: true });
+			let nl: number;
+			while ((nl = buffer.indexOf('\n')) >= 0) {
+				const line = buffer.slice(0, nl).trim();
+				buffer = buffer.slice(nl + 1);
+				// ": OPENROUTER PROCESSING" keep-alives are comments, not an answer starting
+				if (!line.startsWith('data:')) continue;
+				const data = line.slice(5).trim();
+				if (ttfb === null) {
+					ttfb = Date.now() - started;
+					clearTimeout(timer);
+					timer = setTimeout(() => stop.abort(), deadline - Date.now());
+				}
+				if (data === '[DONE]') continue;
+				let chunk: { choices?: { delta?: { content?: string }; finish_reason?: unknown }[]; error?: unknown };
+				try {
+					chunk = JSON.parse(data);
+				} catch {
+					continue;
+				}
+				const parsed = chunk;
+				if (parsed.error) return { ttfb, outcome: 'error' };
+				content += parsed.choices?.[0]?.delta?.content ?? '';
+				finish = parsed.choices?.[0]?.finish_reason ?? finish;
+			}
+		}
+		if (finish === 'length') return { ttfb, outcome: 'length' };
+		return content ? { ttfb, outcome: 'answered', content } : { ttfb, outcome: 'empty' };
+	} catch {
+		return { ttfb, outcome: stop.signal.aborted ? (ttfb === null ? 'no_start' : 'cut') : 'unreachable' };
+	} finally {
+		clearTimeout(timer);
+	}
 }

@@ -94,36 +94,56 @@ export function firstObject(text: string): string | null {
 	return null;
 }
 
-/** The AI's reviews by id, or a short reason (for the server log) when the answer breaks the schema or names a move it may not. */
-export function parseAiReviews(content: string, facts: PositionFacts[]): Map<number, Review> | string {
+/** A card whose AI text failed a check: its id, the check's name and, for a move check, the move (SAN). Never the AI's text. */
+export interface CardFailure {
+	id: number;
+	check: string;
+	move?: string;
+}
+
+/**
+ * The AI's reviews, card by card: the ones that pass every check, and a short failure record for each one that doesn't
+ * (that card keeps its rule-based text). A string only when the whole answer is unusable (not JSON, no positions array).
+ */
+export function parseAiReviews(content: string, facts: PositionFacts[]): { reviews: Map<number, Review>; failed: CardFailure[] } | string {
 	let json: unknown;
 	try {
 		json = JSON.parse(firstObject(content) ?? '');
 	} catch {
 		return 'not_json';
 	}
-	if (!isObj(json) || !onlyKeys(json, ['positions']) || !Array.isArray(json.positions) || json.positions.length !== facts.length) return 'schema';
-	const out = new Map<number, Review>();
-	for (const item of json.positions) {
-		if (!isObj(item) || !onlyKeys(item, ['id', ...REVIEW_KEYS])) return 'schema_keys';
-		const f = facts.find((p) => p.id === item.id);
-		if (!f || out.has(f.id)) return 'bad_id';
-		const allowed = new Set([f.played, f.best, ...f.line, ...f.reply, ...(f.idea ?? []), ...(f.planLines ?? []).flat()].map(strip));
-		const review = {} as Review;
-		for (const key of REVIEW_KEYS) {
-			const text = item[key];
-			if (!shortString(text, LIMIT[key])) return `length:${key}:${typeof text === 'string' ? text.length : typeof text}`;
-			// the plan text must keep the plan: moves only from its consensus line, and every break and route still named by its square
-			const own = key === 'plan' && f.plan?.themes.length ? new Set(lineToSan(f.fen, f.plan.line).map(strip)) : allowed;
-			const bad = movesIn(text).find((m) => !own.has(m));
-			if (bad) return `move:card${f.id}:${key}:${bad}`; // card, check and the move's SAN only: never the AI's text
-			if (key === 'plan' && f.plan) {
-				const dropped = f.plan.themes.find((t) => KEPT[t.kind] && !KEPT[t.kind]!(t).some((sq) => text.includes(sq)));
-				if (dropped) return `plan:card${f.id}:dropped:${dropped.kind}`;
-			}
-			review[key] = text;
-		}
-		out.set(f.id, review);
+	if (!isObj(json) || !Array.isArray(json.positions)) return 'schema';
+	const reviews = new Map<number, Review>();
+	const failed: CardFailure[] = [];
+	const items = new Map<number, unknown>();
+	for (const item of json.positions) if (isObj(item) && typeof item.id === 'number' && !items.has(item.id)) items.set(item.id, item);
+	for (const f of facts) {
+		const item = items.get(f.id);
+		const fail = cardFailure(item, f);
+		if (typeof fail === 'object' && 'check' in fail) failed.push({ id: f.id, ...fail });
+		else reviews.set(f.id, fail);
 	}
-	return out;
+	return { reviews, failed };
+}
+
+/** One card's checks: its review, or which check failed. */
+function cardFailure(item: unknown, f: PositionFacts): Review | { check: string; move?: string } {
+	if (item === undefined) return { check: 'missing' };
+	if (!isObj(item) || !onlyKeys(item, ['id', ...REVIEW_KEYS])) return { check: 'schema_keys' };
+	const allowed = new Set([f.played, f.best, ...f.line, ...f.reply, ...(f.idea ?? []), ...(f.planLines ?? []).flat()].map(strip));
+	const review = {} as Review;
+	for (const key of REVIEW_KEYS) {
+		const text = item[key];
+		if (!shortString(text, LIMIT[key])) return { check: `length:${key}` };
+		// the plan text must keep the plan: moves only from its consensus line, and every break and route still named by its square
+		const own = key === 'plan' && f.plan?.themes.length ? new Set(lineToSan(f.fen, f.plan.line).map(strip)) : allowed;
+		const bad = movesIn(text).find((m) => !own.has(m));
+		if (bad) return { check: `move:${key}`, move: bad };
+		if (key === 'plan' && f.plan) {
+			const dropped = f.plan.themes.find((t) => KEPT[t.kind] && !KEPT[t.kind]!(t).some((sq) => text.includes(sq)));
+			if (dropped) return { check: `plan_dropped:${dropped.kind}` };
+		}
+		review[key] = text;
+	}
+	return review;
 }

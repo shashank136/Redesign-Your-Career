@@ -11,11 +11,15 @@ import type { Eval } from '../../../lib/review/swings';
 
 const built = 'dist/client/blog/the-amateurs-mind/index.html';
 
-const engine = vi.hoisted(() => ({ started: 0, quit: 0, table: new Map<string, unknown>(), lines: new Map<string, string[][]>(), hold: null as null | Promise<void> }));
+const engine = vi.hoisted(() => ({ started: 0, quit: 0, opening: 0, table: new Map<string, unknown>(), lines: new Map<string, string[][]>(), hold: null as null | Promise<void> }));
 vi.mock('../engine', () => ({
+	GO_OPENING: 'go nodes 100000',
 	workerPort: () => ({}),
-	startEngine: async () => {
-		engine.started++;
+	startEngine: async (_port: unknown, go?: string) => {
+		// the graph's opening pass has its own engine, counted apart from the review's
+		const quick = go === 'go nodes 100000';
+		if (quick) engine.opening++;
+		else engine.started++;
 		return {
 			evaluate: async (fen: string, signal?: AbortSignal, multipv = 1) => {
 				if (engine.hold) await engine.hold;
@@ -23,7 +27,7 @@ vi.mock('../engine', () => ({
 				const lines = multipv > 1 ? engine.lines.get(fen) : undefined;
 				return lines ? { ...(engine.table.get(fen) as object), lines } : engine.table.get(fen);
 			},
-			quit: () => engine.quit++,
+			quit: () => (quick ? 0 : engine.quit++),
 		};
 	},
 }));
@@ -176,6 +180,7 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		// each fallback code has its own message
 		for (const [code, text] of [
 			['ai_error', 'The free AI is busy or down · showing rule-based review'],
+			['ai_busy', 'The free AI is busy right now · showing rule-based review'],
 			['failed_checks', "The AI's answer failed our move checks · showing rule-based review"],
 			['bot_check', "Couldn't confirm you're not a bot · showing rule-based review"],
 		]) {
@@ -184,6 +189,13 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 			await until(() => q('[data-role="ai-status"]').textContent === text);
 			expect(q('[data-role="ai-status"]').textContent).toBe(text);
 		}
+		// AI text for some cards only: the others keep their rule-based text, and the footer counts them
+		answer = { reviews: [{ id: 1, ...ai }] };
+		await submit(MOCKUP_GAME);
+		const n = document.querySelectorAll('.ir-card').length;
+		expect(n).toBeGreaterThan(1);
+		await until(() => q('[data-role="ai-status"]').textContent!.startsWith('AI text'));
+		expect(q('[data-role="ai-status"]').textContent).toBe(`AI text on 1 of ${n} cards · every move checked by code`);
 		// a Turnstile failure in the browser says so too, and sends nothing
 		urls.length = 0;
 		window.turnstile = { render: (_el, opts) => ((opts['error-callback'] as () => void)(), 'w2'), remove: () => {} };
@@ -259,6 +271,11 @@ describe.skipIf(!existsSync(built))('Imbalance Review UI', () => {
 		expect(open()).toEqual([false, false, true]);
 		document.querySelectorAll<HTMLButtonElement>('.ir-card .ir-row')[0].click();
 		expect(pressed()).toEqual(['true', 'false', 'false']);
+		// the opening is scored afterwards, for the graph only: the line then starts at the first position, the cards stay as they were
+		const frame = plot.querySelector('.ir-graph__frame')!;
+		await until(() => plot.querySelector('.ir-graph__line')!.getAttribute('d')!.startsWith(`M${Number(frame.getAttribute('x')).toFixed(1)} `));
+		expect(document.querySelectorAll('.ir-card')).toHaveLength(3);
+		expect(graph.querySelectorAll('.ir-graph__dot')).toHaveLength(3);
 		q('[data-side="w"]').click();
 	});
 
