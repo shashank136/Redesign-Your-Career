@@ -52,7 +52,7 @@ describe('ruleReview', () => {
 	it('from Black: words flip to the user', () => {
 		const f = buildFacts({ id: 2, fen: '2r2rk1/pp1Bq1pp/4pn2/3p1p2/3P1P2/2P1PN2/PP2Q1PP/2R2RK1 b - - 0 18', played: 'Qxd7', line: ['Nxd7', 'Ne5', 'Nxe5', 'dxe5'], reply: ['Ne5'], evalBefore: -100, evalAfter: -200 });
 		const r = ruleReview(f, 'b');
-		expect(r.better).toBe('18...Nxd7 was better: it removes the only piece attacking your rook on c8.'); // a line over 3 moves isn't shown
+		expect(r.better).toBe('18...Nxd7 was the right recapture: take with the f6 knight. It removes the only piece attacking your rook on c8.'); // a line over 3 moves isn't shown
 		expect(r.imbalances).toMatch(/^White is /);
 		expect(r.miss).toMatch(/^18\.\.\.Qxd7 .* Your evaluation went from −1\.0 to −2\.0\.$/);
 	});

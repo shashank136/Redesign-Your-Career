@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildFacts } from '../facts';
 import { missedTactic } from '../steps';
 import { ruleReview } from '../templates';
+import { RUY_INPUTS } from './fixtures';
 
 const RUY_A6 = 'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4';
 
@@ -26,5 +27,22 @@ describe('the better move as a tactic (replayed with chess.js)', () => {
 	});
 	it('a turning point on a castling move builds (the rook lands where nothing stood before)', () => {
 		expect(() => buildFacts({ id: 1, fen: RUY_A6, played: 'O-O', line: ['Ba4', 'Nf6'], reply: ['axb5', 'Nxe5'], evalBefore: 30, evalAfter: -300 })).not.toThrow();
+	});
+});
+
+describe('Ruy Lopez as White: "winning X" is measured against the move played', () => {
+	const cards = RUY_INPUTS.map(buildFacts);
+	it('13.Qe1 and 16.Bxf6 missed g4 (the played lines win nothing back)', () => {
+		expect(cards.slice(0, 2).map((f) => [f.tag, f.step, ruleReview(f, 'w').headline])).toEqual([
+			['tactical', 3, 'You missed 13.g4, winning the e5 pawn'],
+			['tactical', 3, 'You missed 16.g4, winning material'],
+		]);
+	});
+	it('17.Ncxe5 took on e5 too: no "missed", no step 3, the right recapture named', () => {
+		const f = cards[2];
+		const r = ruleReview(f, 'w');
+		expect([f.tag, f.step === 3, f.recapture]).toEqual(['positional', false, true]);
+		expect(r.headline).toBe('You took back with the wrong knight');
+		expect(r.better).toMatch(/^17\.Nfxe5 was the right recapture: take with the f3 knight\. /);
 	});
 });

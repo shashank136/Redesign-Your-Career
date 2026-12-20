@@ -628,6 +628,16 @@ export function whyWorse(f: PositionFacts, user: Color): string | null {
 
 /** "18.Ne5 was better: it …", never just a move: without a reason it says the edge is small. */
 function betterText(f: PositionFacts, user: Color, planned: boolean): string {
+	if (f.recapture) {
+		// same capture, other piece: say which piece, and what the played one allowed (the engine's line after it)
+		const from = new Chess(f.fen).move(f.best);
+		// the played line is a reason only when the opponent takes something or checks in it
+		const after = new Chess(f.fen).move(f.played).after;
+		const sharp = playLine(after, f.reply.slice(0, 3))?.san.some((m, i) => i % 2 === 0 && /[x+#]/.test(m));
+		const why = sharp ? ` ${f.movePrefix}${f.played} allowed ${formatLine(after, f.reply.slice(0, 3))}.` : '';
+		const reason = why || (bestReason(f, user) ? ` It ${bestReason(f, user)}.` : '');
+		return reason ? `${f.movePrefix}${f.best} was the right recapture: take with the ${from.from} ${PIECE[from.piece]}.${reason}` : `${f.movePrefix}${f.best} was better.`;
+	}
 	const line = f.line.length > 1 && f.line.length <= 3 ? ` The engine's line: ${formatLine(f.fen, f.line)}.` : '';
 	const reason = bestReason(f, user);
 	if (reason) return `${f.movePrefix}${f.best} was better: it ${reason}.${line}`;
@@ -684,7 +694,7 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 	const cause = whyWorse(f, user) ?? (effect ? MISS[effect](move, them, f.played) : `${move} didn't make use of the imbalances.`);
 	const file = effect?.startsWith('opened_file') ? openedFile(f.fen, new Chess(f.fen).move(f.played).lan, f.reply[0] ? new Chess(new Chess(f.fen).move(f.played).after).move(f.reply[0]).lan : undefined)?.file : null;
 	return {
-		headline: file ? `You opened the ${file}-file for ${them}` : f.missed ? `You missed ${f.movePrefix}${f.best}, ${f.missed}` : effect ? HEADLINE[effect](them) : "The move didn't fit the position",
+		headline: file ? `You opened the ${file}-file for ${them}` : f.recapture ? `You took back with the wrong ${PIECE[new Chess(f.fen).move(f.played).piece]}` : f.missed ? `You missed ${f.movePrefix}${f.best}, ${f.missed}` : effect ? HEADLINE[effect](them) : "The move didn't fit the position",
 		imbalances,
 		plan: planned,
 		miss: `${cause} ${evals}`,

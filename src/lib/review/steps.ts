@@ -70,7 +70,8 @@ export const TACTIC_PLIES = 6;
  * TACTIC_PLIES, counted after the opponent's replies), "taking the loose e5 pawn", "hitting the loose b4 bishop"
  * (with "a check that" in front for a check); null for a quiet move that does none of these.
  */
-export function missedTactic(fen: string, line: string[]): string | null {
+/** Captures in a line's first TACTIC_PLIES plies, and its net material for the side to move, counted after the opponent's replies. */
+function material(fen: string, line: string[]) {
 	const game = new Chess(fen);
 	const me = game.turn();
 	const taken: { mine: boolean; type: string; square: string }[] = [];
@@ -89,17 +90,40 @@ export function missedTactic(fen: string, line: string[]): string | null {
 		}
 		if (i % 2 === 1) settled = net; // after the opponent's reply: no hanging recapture left out
 	}
-	if (settled >= 1) {
-		// name the piece when exactly one capture of ours is left once equal trades cancel out
-		const mine = taken.filter((t) => t.mine);
-		const theirs = taken.filter((t) => !t.mine).map((t) => WORTH[t.type]);
-		const left = mine.filter((t) => {
+	return { taken, settled };
+}
+
+/**
+ * `played`: the move actually played and the engine's line after it. "Winning X" needs the better line to end at least a
+ * pawn up on the played one (same depth), and names what it gains beyond what the played line also took.
+ */
+export function missedTactic(fen: string, line: string[], played: string[] = []): string | null {
+	const better = material(fen, line);
+	const was = played.length ? material(fen, played) : { taken: [], settled: 0 };
+	if (better.settled - was.settled >= 1) {
+		// name the piece when exactly one capture of ours is left once equal trades (and the played line's own captures) cancel out
+		// each line's own equal trades cancel first; then what the played line still won counts against the better line
+		const settle = (taken: { mine: boolean; type: string; square: string }[]) => {
+			const theirs = taken.filter((t) => !t.mine);
+			const mine = taken.filter((t) => {
+				if (!t.mine) return false;
+				const j = theirs.findIndex((x) => WORTH[x.type] === WORTH[t.type]);
+				if (j < 0) return true;
+				theirs.splice(j, 1);
+				return false;
+			});
+			return { mine, theirs };
+		};
+		const b = settle(better.taken);
+		const p = settle(was.taken);
+		const theirs = [...b.theirs, ...p.mine].map((t) => WORTH[t.type]);
+		const left = [...b.mine, ...p.theirs.map((t) => ({ ...t, saved: true }))].filter((t) => {
 			const j = theirs.indexOf(WORTH[t.type]);
 			if (j < 0) return true;
 			theirs.splice(j, 1);
 			return false;
 		});
-		return left.length === 1 && !theirs.length && left[0].type !== 'k' ? `winning the ${left[0].square} ${NAMES[left[0].type]}` : 'winning material';
+		return left.length === 1 && !theirs.length && !('saved' in left[0]) && left[0].type !== 'k' ? `winning the ${left[0].square} ${NAMES[left[0].type]}` : 'winning material';
 	}
 	const first = new Chess(fen);
 	let m;
@@ -114,6 +138,7 @@ export function missedTactic(fen: string, line: string[]): string | null {
 		if (!back.attackers(m.to as Square, back.turn() === 'w' ? 'b' : 'w').length) return `taking the loose ${m.to} ${NAMES[m.captured]}`;
 	}
 	// a new attack by the moved piece on an undefended enemy piece (not a pawn, not the king)
+	const me = m.color;
 	const hit = first
 		.board()
 		.flat()
@@ -133,7 +158,8 @@ export function skippedStep(f: Omit<PositionFacts, 'step'>): StepNumber {
 	if (tactical && f.tactics.some((t) => t.effect === 'ignored_threat')) return 2;
 	if (tactical && f.tactics.some((t) => BLUNDER_CHECK.has(t.effect))) return 6;
 	const line = playLine(f.fen, f.line);
-	if (/[x+#]/.test(f.best) && line && tagSwing(f.fen, line.uci) === 'tactical') return 3;
+	// not when the played move took the same thing: that was the capture, made with the wrong piece
+	if (!f.recapture && /[x+#]/.test(f.best) && line && tagSwing(f.fen, line.uci) === 'tactical') return 3;
 	if (tactical) return 6;
 	const worst = worstPiece(f.fen);
 	if (worst && gain(f.fen, worst, f.best) >= MIN_GAIN + Math.max(0, gain(f.fen, worst, f.played))) return 5;
