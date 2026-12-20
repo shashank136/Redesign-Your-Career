@@ -184,15 +184,43 @@ describe('Sämisch–Nimzowitsch 1923, reviewed as White (frozen engine facts)',
 		expect(ruleReview(buildFacts(SAMISCH_E4), 'w').better).not.toMatch(/puts a bishop on|a bishop on f3/);
 	});
 
-	it('a slow slide gets its own card: the stretch, what it cost, the plan from its start and the imbalances step', () => {
-		const fen = (parseGame(SAMISCH_GAME) as { plies: { before: string }[] }).plies[24].before; // before 13.Nxc6
-		const f = buildFacts({ id: 1, fen, played: 'Nxc6', line: 'Nxd5 Nxd4 Nxe7+ Qxe7 Qe3 Bxg2'.split(' '), reply: 'Bxc6 Ne4 dxe4 Rxc6 Qxd4 Rd1'.split(' '), evalBefore: 27, evalAfter: -75, slide: 'Nxc6 Bxc6 h3 Qd7 Kh2 Nh5 Bd2 f5 Qd1'.split(' ') });
+	it('a slow slide gets its own card: the stretch, its costliest step, the plan from its start and the imbalances step', () => {
+		const plies = (parseGame(SAMISCH_GAME) as { plies: { before: string }[] }).plies;
+		const f = buildFacts({
+			id: 1,
+			fen: plies[24].before, // before 13.Nxc6
+			played: 'Nxc6',
+			line: 'Nxd5 Nxd5 Nxc6 Bxc6 Rxc6 Nxf4'.split(' '),
+			reply: 'Bxc6 Ne4 dxe4 Rxc6 Qxd4 Rd1'.split(' '),
+			evalBefore: 27,
+			evalAfter: -75,
+			idea: 'Nxd4 Qd1 Nf5 e3 Bd6 Nd3 Bxf4 exf4 Rc8 Ne5'.split(' '),
+			planLines: [
+				'Nxd5 Nxd5 Nxc6 Bxc6 Rxc6 Nxf4 gxf4 Qxd4 Rxe6 fxe6 Qxe6+ Kh8'.split(' '),
+				'Nxc6 Bxc6 Ne4 dxe4 Rxc6 Qxd4 Rd1 Qb4 Qxb4 Bxb4 Bg5 Rfc8'.split(' '),
+				'e3 Nxe5 Bxe5 Ng4 Bf4 g5 Bh3 h5 Qd1 b4 Na4 gxf4'.split(' '),
+			],
+			slide: 'Nxc6 Bxc6 h3 Qd7 Kh2 Nh5 Bd2 f5 Qd1'.split(' '),
+			// the costliest step, 17.Qd1, as its own small turning point
+			worst: { id: 1, fen: plies[32].before, played: 'Qd1', line: 'Nb1 a5 Qf3 Nf6 Rc2 b4'.split(' '), reply: 'b4 Nb1 Ba4 Qe1 a5 a3'.split(' '), evalBefore: -17, evalAfter: -73 },
+		});
 		const r = ruleReview(f, 'w');
 		expect([f.tag, f.step]).toEqual(['positional', 4]);
 		expect(r.headline).toBe('Moves 13–17: a slow slide');
-		expect(r.miss).toBe('No single move was a big mistake, but 13.Nxc6, 14.h3, 15.Kh2, 16.Bd2 and 17.Qd1 together took your evaluation from +0.3 to −0.8.');
+		expect(r.miss).toBe('No single move was a big mistake, but 13.Nxc6, 14.h3, 15.Kh2, 16.Bd2 and 17.Qd1 together took your evaluation from +0.3 to −0.8. Costliest step: 17.Qd1 (−0.6).');
+		// never a move the user played in the stretch: the Nxc6 trade is left out
+		expect(r.plan).not.toMatch(/Nxc6|c6 knight/);
+		expect(f.plan!.themes.some((t) => /e5[x-]c6/.test(t.moves))).toBe(false);
+		expect(f.plan!.setup[0]).not.toBe('e5c6'); // nor does the target setup start with it
+		// "better" is about the costliest step, and is never just a move
+		expect(r.better).toMatch(/^17\.Nb1 was better(: it |\. Small edge only: the engine prefers it, but there's no single reason\.)/);
 		expect(r.rule).toBe(step(4).rule);
 		// slow slides stay out of the AI prompt (the server reviews single moves only)
 		expect(buildPrompt({ side: 'w', positions: [f, buildFacts(SAMISCH_E4)] }).user).not.toContain('"played": "Nxc6"');
+	});
+
+	it('with no reason from the board, "better" says the edge is small instead of naming a bare move', () => {
+		const f = buildFacts({ ...SAMISCH_E4, played: 'Kh1', line: ['Qe1', 'a5'], reply: [], idea: [], planLines: [] });
+		expect(ruleReview(f, 'w').better).toBe("20.Qe1 was better. Small edge only: the engine prefers it, but there's no single reason. The engine's line: 20.Qe1 a5.");
 	});
 });

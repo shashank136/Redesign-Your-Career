@@ -304,7 +304,7 @@ export function keySquare(t: Theme): string {
 }
 
 /** The plan in MultiPV lines from `fen` (side to move's): themes 2 of 3 lines share, and where on the board the moves go. `idea` is the opponent's idea line, for prophylaxis. */
-export function extractPlan(fen: string, lines: string[][], idea: string[] = []): Plan | null {
+export function extractPlan(fen: string, lines: string[][], idea: string[] = [], avoid: string[] = []): Plan | null {
 	if (lines.length < CONSENSUS) return null;
 	const side = new Chess(fen).turn();
 	const cut = lines.map((l) => play(fen, l.slice(0, PLAN_PLIES)));
@@ -316,7 +316,13 @@ export function extractPlan(fen: string, lines: string[][], idea: string[] = [])
 	const count = new Map<string, number>();
 	for (const themes of per) for (const key of new Set(themes.map((t) => t.key))) count.set(key, (count.get(key) ?? 0) + 1);
 	const shared = (t: Theme) => count.get(t.key)! >= CONSENSUS;
-	const score = per.map((themes) => new Set(themes.filter(shared).map((t) => t.key)).size);
+	// a slow slide's plan never recommends a move the user played in the stretch (`avoid`: long moves like "Ne5-c6")
+	const plain = (m: string) => m.replace(/[…+#]/g, '').replace('x', '-');
+	const single = (t: Theme) => (t.kind === 'piece_route' ? t.squares.slice(1).map((sq, i) => `${t.moves.replace('…', '')[0]}${t.squares[i]}-${sq}`) : t.moves.split(' ').slice(0, 1)).map(plain);
+	const used = new Set(avoid.map(plain));
+	// nor follows a line that plays one: such a line is the target line only when every line does
+	const replays = cut.map((ms) => ms.some((m) => m.color === side && used.has(plain(longMove(m)))));
+	const score = per.map((themes, i) => new Set(themes.filter(shared).map((t) => t.key)).size - (replays[i] && !replays.every(Boolean) ? 100 : 0));
 	const best = score.indexOf(Math.max(...score));
 	const all: Theme[] = [];
 	for (const t of [...per[best], ...per.flat()]) if (shared(t) && !all.some((x) => x.key === t.key)) all.push(t);
@@ -357,6 +363,7 @@ export function extractPlan(fen: string, lines: string[][], idea: string[] = [])
 	const rank = (g: Theme[]) => Math.min(...g.map((t) => PRIORITY.indexOf(t.kind)));
 	const stops = (g: Theme[]) => (g.some((t) => t.kind !== 'trade' && wants.some((w) => covers(fen, t, w.square))) ? 1 : 0);
 	const groups = [...byGroup.values()].sort((a, b) => top(b) - top(a) || strong(b) - strong(a) || sum(b) - sum(a) || rank(a) - rank(b));
+	groups.splice(0, groups.length, ...groups.filter((g) => !g.some((t) => single(t).some((m) => used.has(m)))));
 	const main = groups.shift();
 	// the second group: the one that also stops what the opponent wants, if any
 	groups.sort((a, b) => top(b) - top(a) || stops(b) - stops(a) || strong(b) - strong(a) || sum(b) - sum(a) || rank(a) - rank(b));

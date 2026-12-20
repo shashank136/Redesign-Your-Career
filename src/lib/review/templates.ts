@@ -504,7 +504,7 @@ export function bestReason(f: PositionFacts, user: Color): string | null {
 		const kinds = new Set(['piece_route', 'pawn_break', 'outpost_reached', 'rook_to_file', 'pawn_kick']);
 		const plan = (t: Theme, fen: string, uci: string[]) => kinds.has(t.kind) && !(t.kind === 'pawn_break' && /x/.test(t.moves) && 'nbrq'.includes(movesOf(fen, uci)[t.ply]?.captured ?? 'p'));
 		const gone = mine && theirs && lineThemes(played.after, mine.uci, them).find((t) => plan(t, played.after, mine.uci) && !lineThemes(best.after, theirs.uci, them).some((x) => x.key === t.key));
-		if (gone) reasons.push(`stops ${gone.moves}`);
+		if (gone) reasons.push(`stops ${gone.moves}${gone.kind === 'piece_route' ? '' : ` (${gone.text})`}`);
 	}
 	// it starts the plan the engine's lines share, or a theme of its own (a real step: an outpost, a file, a break, not just a square)
 	if (!reasons.length) {
@@ -549,6 +549,14 @@ export function whyWorse(f: PositionFacts, user: Color): string | null {
 	return null;
 }
 
+/** "18.Ne5 was better: it …", never just a move: without a reason it says the edge is small. */
+function betterText(f: PositionFacts, user: Color, planned: boolean): string {
+	const line = f.line.length > 1 && f.line.length <= 3 ? ` The engine's line: ${formatLine(f.fen, f.line)}.` : '';
+	const reason = bestReason(f, user);
+	if (reason) return `${f.movePrefix}${f.best} was better: it ${reason}.${line}`;
+	return `${f.movePrefix}${f.best} was better. Small edge only: the engine prefers it, but there's no single reason.${planned ? ' Follow the plan above.' : ''}${line}`;
+}
+
 /** The rule-based review of one turning point. `user` is the colour the reader played. */
 export function ruleReview(f: PositionFacts, user: Color): Review {
 	const plan = f.plan;
@@ -561,9 +569,7 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 			? "The engine's plan doesn't rest on one imbalance."
 			: 'The position is balanced: no imbalance stands out.';
 	const evals = `Your evaluation went from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.`;
-	const line = f.line.length > 1 && f.line.length <= 3 ? ` The engine's line: ${formatLine(f.fen, f.line)}.` : '';
-	const reason = bestReason(f, user);
-	const better = `${f.movePrefix}${f.best} was better${reason ? `: it ${reason}` : ''}.${line}`;
+	const better = betterText(f.worst ?? f, user, !!plan?.groups.length);
 	const refuted = f.tag === 'tactical' ? refutation(f, user) : null;
 	if (refuted) {
 		// a tactical swing: lead with the opponent's refutation, not with an imbalance plan
@@ -593,7 +599,7 @@ export function ruleReview(f: PositionFacts, user: Color): Review {
 			headline: `Moves ${first}–${last}: a slow slide`,
 			imbalances,
 			plan: planned,
-			miss: `No single move was a big mistake, but ${listed(numbers)} together took your evaluation from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.`,
+			miss: `No single move was a big mistake, but ${listed(numbers)} together took your evaluation from ${formatEval(f.evalBefore)} to ${formatEval(f.evalAfter)}.${f.worst ? ` Costliest step: ${f.worst.movePrefix}${f.worst.played} (${formatEval(f.worst.evalAfter - f.worst.evalBefore)}).` : ''}`,
 			better,
 			rule: step(f.step).rule,
 		};

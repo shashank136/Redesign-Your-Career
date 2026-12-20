@@ -41,7 +41,7 @@ export interface Swing {
 	/** positional turning points: the engine's 3 best lines (MultiPV) from the position before the move, for the plan */
 	lines?: string[][];
 	/** a slow slide: `ply` is its first move; its last move, every move of the stretch (UCI) and the user's score after the last one */
-	slide?: { last: Ply; moves: string[]; endCp: number };
+	slide?: { last: Ply; moves: string[]; endCp: number; worst: Swing };
 }
 
 export interface SwingResult {
@@ -159,6 +159,7 @@ export function findSlide(moves: Swing[], plies: Ply[], evals: (Eval | undefined
 		winAfter: z.winAfter,
 		drop: best.sum,
 		tag: 'positional',
-		slide: { last: z.ply, moves: plies.slice(a.ply.index, z.ply.index + 1).map((p) => p.uci), endCp: -end.cp },
+		// the costliest move of the stretch: "better" is anchored on it
+		slide: { last: z.ply, moves: plies.slice(a.ply.index, z.ply.index + 1).map((p) => p.uci), endCp: -end.cp, worst: moves.slice(best.from, best.to + 1).reduce((w, m) => (m.drop > w.drop ? m : w)) },
 	};
 }
